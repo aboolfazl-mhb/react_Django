@@ -1,0 +1,30 @@
+services:
+
+  db:
+    image: postgres:14.1
+    container_name: postgres
+    ports:
+      - 5432:5432
+    environment:
+      - POSTGRES_DB=backend
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=user123
+    volumes:
+      - postgres-data:/var/lib/postgresql/data/
+
+  pgadmin:
+    container_name: pgadmin4_container
+    image: dpage/pgadmin4
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: 'pg_pass'
+    ports:
+      - "5050:80"
+
+
+
+volumes:
+    postgres-data:
+    redis-data:
+
