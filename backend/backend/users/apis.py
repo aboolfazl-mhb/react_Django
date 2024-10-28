@@ -1,38 +1,19 @@
-from rest_framework import status
+from django.core.validators import MinLengthValidator
+from drf_spectacular.utils import extend_schema
+from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework import serializers
+from rest_framework_simplejwt.tokens import RefreshToken
 
-from django.core.validators import MinLengthValidator
-from .validators import number_validator, special_char_validator, letter_validator
-from backend.users.models import BaseUser , Profile
-from backend.api.mixins import ApiAuthMixin
-from backend.users.selectors import get_profile
-from backend.users.services import register 
-from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
+from backend.users.models import BaseUser
+from backend.users.services import register
 
-from drf_spectacular.utils import extend_schema
-
-
-class ProfileApi(ApiAuthMixin, APIView):
-
-    class OutPutSerializer(serializers.ModelSerializer):
-        class Meta:
-            model = Profile 
-            fields = ("bio", "posts_count", "subscriber_count", "subscription_count")
-
-    @extend_schema(responses=OutPutSerializer)
-    def get(self, request):
-        query = get_profile(user=request.user)
-        return Response(self.OutPutSerializer(query, context={"request":request}).data)
+from .validators import letter_validator, number_validator, special_char_validator
 
 
 class RegisterApi(APIView):
-
-
     class InputRegisterSerializer(serializers.Serializer):
         email = serializers.EmailField(max_length=255)
-        bio = serializers.CharField(max_length=1000, required=False)
         password = serializers.CharField(
                 validators=[
                         number_validator,
@@ -85,7 +66,6 @@ class RegisterApi(APIView):
             user = register(
                     email=serializer.validated_data.get("email"),
                     password=serializer.validated_data.get("password"),
-                    bio=serializer.validated_data.get("bio"),
                     )
         except Exception as ex:
             return Response(
