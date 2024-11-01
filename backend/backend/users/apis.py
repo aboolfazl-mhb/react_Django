@@ -23,6 +23,8 @@ class RegisterApi(APIView):
                     ]
                 )
         confirm_password = serializers.CharField(max_length=255)
+        name = serializers.CharField(max_length=255)
+        last_name = serializers.CharField(max_length=255)
         
         def validate_email(self, email):
             if BaseUser.objects.filter(email=email).exists():
@@ -66,6 +68,8 @@ class RegisterApi(APIView):
             user = register(
                     email=serializer.validated_data.get("email"),
                     password=serializer.validated_data.get("password"),
+                    last_name=serializer.validated_data.get("last_name"),
+                    name=serializer.validated_data.get("password"),
                     )
         except Exception as ex:
             return Response(

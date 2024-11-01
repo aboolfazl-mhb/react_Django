@@ -8,11 +8,17 @@ from django.contrib.auth.models import PermissionsMixin
 
 
 class BaseUserManager(BUM):
-    def create_user(self, email, is_active=True, is_admin=False, password=None):
+    def create_user(self, email,name:str, last_name:str, is_active=True, is_admin=False, password=None):
         if not email:
             raise ValueError("Users must have an email address")
 
-        user = self.model(email=self.normalize_email(email.lower()), is_active=is_active, is_admin=is_admin)
+        user = self.model(
+            email=self.normalize_email(email.lower()),
+            is_active=is_active,
+            is_admin=is_admin,
+            name=name,
+            last_name=last_name,
+        )
 
         if password is not None:
             user.set_password(password)
@@ -24,7 +30,7 @@ class BaseUserManager(BUM):
 
         return user
 
-    def create_superuser(self, email, password=None):
+    def create_superuser(self, email, fname:str=None, lname:str=None, password=None):
         user = self.create_user(
             email=email,
             is_active=True,
@@ -44,6 +50,8 @@ class BaseUser(BaseModel, AbstractBaseUser, PermissionsMixin):
         verbose_name = "email address",
         unique=True
     )
+    name = models.CharField(max_length=255, default="")
+    last_name = models.CharField(max_length=255, default="")
 
     is_active = models.BooleanField(default=True)
     is_admin = models.BooleanField(default=False)
@@ -53,7 +61,7 @@ class BaseUser(BaseModel, AbstractBaseUser, PermissionsMixin):
     USERNAME_FIELD = "email"
 
     def __str__(self):
-        return self.email
+        return "%s %s" % (self.name, self.last_name)
 
     def is_staff(self):
         return self.is_admin
