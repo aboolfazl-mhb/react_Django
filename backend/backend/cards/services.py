@@ -3,8 +3,8 @@ from backend.cards.models import Card, Deck
 
 def upload_xls(file_uploaded, deck_name, user):
     df = pd.read_excel(file_uploaded, header=None)
-    print(user)
-    deck, _ = Deck.objects.get_or_create(name=deck_name, defaults={'is_all': True, 'user': user})
+    is_all = True if user.is_admin else False
+    deck, _ = Deck.objects.get_or_create(name=deck_name, defaults={'is_all': is_all, 'user': user})
 
     cards_to_create = []
     data = {}
