@@ -18,3 +18,5 @@ Faker
 factory-boy
 pytest
 pytest-django
+pandas
+openpyxl
