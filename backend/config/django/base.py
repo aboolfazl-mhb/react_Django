@@ -18,6 +18,7 @@ LOCAL_APPS = [
     'backend.common.apps.CommonConfig',
     'backend.users.apps.UsersConfig',
     'backend.authentication.apps.AuthenticationConfig',
+    'backend.cards.apps.CardsConfig',
 ]
 
 THIRD_PARTY_APPS = [

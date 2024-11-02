@@ -8,7 +8,7 @@ from django.contrib.auth.models import PermissionsMixin
 
 
 class BaseUserManager(BUM):
-    def create_user(self, email,name:str, last_name:str, is_active=True, is_admin=False, password=None):
+    def create_user(self, email,name:str="", last_name:str="", is_active=True, is_admin=False, password=None):
         if not email:
             raise ValueError("Users must have an email address")
 
@@ -30,7 +30,7 @@ class BaseUserManager(BUM):
 
         return user
 
-    def create_superuser(self, email, fname:str=None, lname:str=None, password=None):
+    def create_superuser(self, email, password=None):
         user = self.create_user(
             email=email,
             is_active=True,
@@ -50,8 +50,9 @@ class BaseUser(BaseModel, AbstractBaseUser, PermissionsMixin):
         verbose_name = "email address",
         unique=True
     )
-    name = models.CharField(max_length=255, default="")
-    last_name = models.CharField(max_length=255, default="")
+    name = models.CharField(max_length=255, default="", blank=True, null=True)
+    last_name = models.CharField(max_length=255, default="", blank=True, null=True)
+
 
     is_active = models.BooleanField(default=True)
     is_admin = models.BooleanField(default=False)
