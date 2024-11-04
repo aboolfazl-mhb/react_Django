@@ -69,7 +69,7 @@ class RegisterApi(APIView):
                     email=serializer.validated_data.get("email"),
                     password=serializer.validated_data.get("password"),
                     last_name=serializer.validated_data.get("last_name"),
-                    name=serializer.validated_data.get("password"),
+                    name=serializer.validated_data.get("name"),
                     )
         except Exception as ex:
             return Response(
