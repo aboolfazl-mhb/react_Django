@@ -6,9 +6,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from backend.users.models import BaseUser
-from backend.users.services import register
-
-from .validators import letter_validator, number_validator, special_char_validator
+from backend.users.services import register, send_mail_verify, verify_email
 
 
 class RegisterApi(APIView):
@@ -16,10 +14,7 @@ class RegisterApi(APIView):
         email = serializers.EmailField(max_length=255)
         password = serializers.CharField(
                 validators=[
-                        number_validator,
-                        letter_validator,
-                        special_char_validator,
-                        MinLengthValidator(limit_value=10)
+                        MinLengthValidator(limit_value=5)
                     ]
                 )
         confirm_password = serializers.CharField(max_length=255)
@@ -41,40 +36,61 @@ class RegisterApi(APIView):
 
 
     class OutPutRegisterSerializer(serializers.ModelSerializer):
-
-        token = serializers.SerializerMethodField("get_token")
-
         class Meta:
             model = BaseUser 
-            fields = ("email", "token", "created_at", "updated_at")
-
-        def get_token(self, user):
-            data = dict()
-            token_class = RefreshToken
-
-            refresh = token_class.for_user(user)
-
-            data["refresh"] = str(refresh)
-            data["access"] = str(refresh.access_token)
-
-            return data
-
+            fields = ("email", "created_at", "updated_at")
 
     @extend_schema(request=InputRegisterSerializer, responses=OutPutRegisterSerializer)
     def post(self, request):
         serializer = self.InputRegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        try:
-            user = register(
-                    email=serializer.validated_data.get("email"),
-                    password=serializer.validated_data.get("password"),
-                    last_name=serializer.validated_data.get("last_name"),
-                    name=serializer.validated_data.get("name"),
-                    )
-        except Exception as ex:
-            return Response(
-                    f"Database Error {ex}",
-                    status=status.HTTP_400_BAD_REQUEST
-                    )
+        # try:
+        user = register(
+            email=serializer.validated_data.get("email"),
+            password=serializer.validated_data.get("password"),
+            last_name=serializer.validated_data.get("last_name"),
+            name=serializer.validated_data.get("name"),
+        )
+        # except Exception as ex:
+        #     return Response(
+        #             f"Database Error {ex}",
+        #             status=status.HTTP_400_BAD_REQUEST
+        #             )
         return Response(self.OutPutRegisterSerializer(user, context={"request":request}).data)
 
+
+class VerifyEmailApi(APIView):
+    class InputVerifySerializer(serializers.Serializer):
+        email = serializers.EmailField(max_length=255)
+        verification_code = serializers.CharField(max_length=5, default=0)
+
+    class OutputSerializer(serializers.Serializer):
+        refresh = serializers.CharField()
+        access = serializers.CharField()
+
+    @extend_schema(request=InputVerifySerializer, responses=OutputSerializer)
+    def post(self, request):
+        serializer = self.InputVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data['email']
+        code = serializer.validated_data['verification_code']
+        user = BaseUser.objects.get(email=email)
+        if code == 0:
+            code = send_mail_verify(email=user.email)
+            user.verification_code = code
+            user.save()
+            return Response({'message': 'A verification code has been sent to your email.'})
+
+        # Check verification status
+        is_verified = verify_email(user=user, verify_code=code)
+        if is_verified:
+            # Create tokens if verification is successful
+            refresh = RefreshToken.for_user(user)
+            output_data = {
+                'access': str(refresh.access_token),
+            }
+            output_serializer = self.OutputSerializer(data=output_data)
+            output_serializer.is_valid(raise_exception=True)
+            return Response(output_serializer.data)
+        else:
+            return Response({'message': 'The verification code is invalid or has expired.'}, status=status.HTTP_400_BAD_REQUEST)
