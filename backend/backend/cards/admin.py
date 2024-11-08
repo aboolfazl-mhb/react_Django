@@ -1,6 +1,6 @@
 # admin.py
 from django.contrib import admin
-from .models import Deck, Card
+from .models import Deck, Card, LightnerBox, LightnerBoxCard
 
 @admin.register(Deck)
 class DeckAdmin(admin.ModelAdmin):
@@ -26,3 +26,6 @@ class CardAdmin(admin.ModelAdmin):
             'fields': ('deck',)
         }),
     )
+
+admin.site.register(LightnerBox)
+admin.site.register(LightnerBoxCard)

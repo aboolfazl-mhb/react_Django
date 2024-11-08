@@ -1,14 +1,41 @@
 # urls.py
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .apis import DeckViewSet, CardViewSet, UploadFileApi
+from rest_framework_nested import routers
 
+# Import all necessary viewsets and APIs
+from .apis import (
+    DeckViewSet,
+    CardViewSet,
+    UploadFileApi,
+    LightnerBoxViewSet,
+    ReviewViewSet
+)
+
+# Initialize the primary router
 router = DefaultRouter()
-router.register(r'decks', DeckViewSet)
-router.register(r'decks/(?P<deck_id>[^/.]+)/cards',
-                CardViewSet,
-                basename='deck-cards')
+router.register(r'decks', DeckViewSet, basename='deck')
+router.register(r'cards', CardViewSet, basename='card')
+router.register(r'lightner-boxes', LightnerBoxViewSet, basename='lightnerbox')
+
+# Nested router for cards under decks
+deck_router = routers.NestedDefaultRouter(router, r'decks', lookup='deck')
+deck_router.register(r'cards', CardViewSet, basename='deck-cards')
+
+# Nested router for reviews under lightner-boxes
+lightner_router = routers.NestedDefaultRouter(router, r'lightner-boxes', lookup='lightner_box')
+lightner_router.register(r'reviews', ReviewViewSet, basename='lightnerbox-reviews')
+
 urlpatterns = [
+    # Include the primary router URLs
     path('', include(router.urls)),
+    
+    # Include the nested router URLs for deck-cards
+    path('', include(deck_router.urls)),
+    
+    # Include the nested router URLs for lightnerbox-reviews
+    path('', include(lightner_router.urls)),
+    
+    # Additional standalone endpoints
     path('upload-excel/', UploadFileApi.as_view(), name='upload_excel'),
 ]

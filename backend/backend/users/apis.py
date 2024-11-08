@@ -65,7 +65,6 @@ class VerifyEmailApi(APIView):
         verification_code = serializers.CharField(max_length=5, default=0)
 
     class OutputSerializer(serializers.Serializer):
-        refresh = serializers.CharField()
         access = serializers.CharField()
 
     @extend_schema(request=InputVerifySerializer, responses=OutputSerializer)

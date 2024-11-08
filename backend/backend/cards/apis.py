@@ -1,15 +1,26 @@
 # views.py
 from django.db.models import Q
+from django.utils import timezone
+from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
+
+# views.py
 from rest_framework import serializers, status, viewsets
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from backend.api.mixins import ApiAuthMixin
 from backend.cards.services import upload_xls
 
-from .models import Card, Deck
-from .serializers import CardSerializer, DeckSerializer
+from .models import Card, Deck, LightnerBox, LightnerBoxCard
+from .serializers import (
+    CardSerializer,
+    DeckSerializer,
+    LightnerBoxCardSerializer,
+    LightnerBoxSerializer,
+    ReviewCardSerializer,
+)
 
 
 class DeckViewSet(ApiAuthMixin, viewsets.ModelViewSet):
@@ -69,3 +80,85 @@ class UploadFileApi(APIView):
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+class LightnerBoxViewSet(viewsets.ModelViewSet):
+    """
+    A viewset for viewing and editing LightnerBox instances.
+    """
+    serializer_class = LightnerBoxSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return LightnerBox.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        deck = serializer.validated_data['deck']
+        lightner_box = serializer.save(user=self.request.user)
+
+        # Initialize LightnerBoxCards for all cards in the selected deck
+        cards = Card.objects.filter(deck=deck)
+        lightner_box_cards = [
+            LightnerBoxCard(
+                lightner_box=lightner_box,
+                card=card,
+                stage=1,
+                next_review=timezone.now()
+            ) for card in cards
+        ]
+        LightnerBoxCard.objects.bulk_create(lightner_box_cards)
+
+class ReviewViewSet(viewsets.ViewSet):
+    """
+    A viewset for reviewing cards in a LightnerBox.
+    """
+    permission_classes = [IsAuthenticated]
+    filter_backends = [DjangoFilterBackend]
+    filterset_fields = ['stage']
+
+    def list(self, request, lightner_box_pk=None):
+        """
+        Retrieve cards that are due for review in the specified LightnerBox.
+        """
+        try:
+            lightner_box = LightnerBox.objects.get(pk=lightner_box_pk, user=request.user)
+        except LightnerBox.DoesNotExist:
+            return Response({"detail": "LightnerBox not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        now = timezone.now()
+        due_cards = LightnerBoxCard.objects.filter(
+            lightner_box=lightner_box,
+            next_review__lte=now
+        )
+
+        stage = request.query_params.get('stage')
+        if stage:
+            due_cards = due_cards.filter(stage=stage)
+
+        serializer = LightnerBoxCardSerializer(due_cards, many=True)
+        return Response(serializer.data)
+
+    def create(self, request, lightner_box_pk=None):
+        """
+        Submit a review for a card (approve or disapprove).
+        """
+        serializer = ReviewCardSerializer(data=request.data)
+        if serializer.is_valid():
+            lightner_box_card_id = serializer.validated_data['lightner_box_card_id']
+            action = serializer.validated_data['action']
+
+            try:
+                lightner_box_card = LightnerBoxCard.objects.get(
+                    id=lightner_box_card_id,
+                    lightner_box__pk=lightner_box_pk,
+                    lightner_box__user=request.user
+                )
+            except LightnerBoxCard.DoesNotExist:
+                return Response({"detail": "Card not found in this LightnerBox."}, status=status.HTTP_404_NOT_FOUND)
+
+            if action == 'approve':
+                lightner_box_card.approve()
+            elif action == 'disapprove':
+                lightner_box_card.disapprove()
+
+            return Response({"detail": "Card updated successfully."}, status=status.HTTP_200_OK)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

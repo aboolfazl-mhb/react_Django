@@ -21,3 +21,4 @@ pytest-django
 pandas
 openpyxl
 xlrd
+drf-nested-routers
