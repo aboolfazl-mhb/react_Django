@@ -1,11 +1,11 @@
 # views.py
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
-
-# views.py
 from rest_framework import serializers, status, viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -38,12 +38,23 @@ class CardViewSet(ApiAuthMixin, viewsets.ModelViewSet):
     serializer_class = CardSerializer
 
     def get_queryset(self):
-        deck_id = self.kwargs.get('deck_id')
+        deck_id = self.request.GET.get('deck_id')
         return Card.objects.filter(
-            Q(deck_id=deck_id) & (
+            Q(deck__id=deck_id) & (
                 Q(deck__user=self.request.user) | Q(deck__is_all=True)
             )
         )
+
+    def perform_create(self, serializer):
+        deck_id = self.request.data.get('deck_id')
+        if not deck_id:
+            raise serializers.ValidationError({"deck_id": "این فیلد الزامی است."})
+        
+        deck = get_object_or_404(Deck, id=deck_id)
+        if deck.user != self.request.user and not deck.is_all:
+            raise PermissionDenied("شما اجازه اضافه کردن کارت به این دسته را ندارید.")
+        
+        serializer.save(deck=deck)
     
 class UploadFileApi(APIView):
     class InputSerializer(serializers.Serializer):

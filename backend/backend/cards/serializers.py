@@ -12,12 +12,13 @@ class DeckSerializer(serializers.ModelSerializer):
             'user': {'required': False}
         }
 
-
-
 class CardSerializer(serializers.ModelSerializer):
     class Meta:
         model = Card
         fields = '__all__'
+        extra_kwargs = {
+            'deck': {'required': False}
+        }
 
 class LightnerBoxSerializer(serializers.ModelSerializer):
     deck = DeckSerializer(read_only=True)
