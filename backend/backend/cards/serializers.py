@@ -1,10 +1,9 @@
-# serializers.py
+from datetime import timedelta
 from rest_framework import serializers
-from .models import Deck, Card, LightnerBox, LightnerBoxCard
+from .models import Deck, Card, LightnerBox, LightnerBoxCard, StageInterval
 
 
 class DeckSerializer(serializers.ModelSerializer):
-
     class Meta:
         model = Deck
         fields = '__all__'
@@ -20,14 +19,6 @@ class CardSerializer(serializers.ModelSerializer):
             'deck': {'required': False}
         }
 
-class LightnerBoxSerializer(serializers.ModelSerializer):
-    deck = DeckSerializer(read_only=True)
-    deck_id = serializers.PrimaryKeyRelatedField(queryset=Deck.objects.all(), source='deck', write_only=True)
-
-    class Meta:
-        model = LightnerBox
-        fields = ['id', 'user', 'deck', 'deck_id', 'created_at']
-        read_only_fields = ['id', 'user', 'deck', 'created_at']
 
 class LightnerBoxCardSerializer(serializers.ModelSerializer):
     card = CardSerializer(read_only=True)
@@ -39,3 +30,60 @@ class LightnerBoxCardSerializer(serializers.ModelSerializer):
 class ReviewCardSerializer(serializers.Serializer):
     lightner_box_card_id = serializers.IntegerField()
     action = serializers.ChoiceField(choices=['approve', 'disapprove'])
+
+class StageIntervalSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StageInterval
+        fields = ['stage', 'interval']
+
+class LightnerBoxSerializer(serializers.ModelSerializer):
+    stage_intervals = StageIntervalSerializer(many=True, required=False)
+
+    class Meta:
+        model = LightnerBox
+        fields = ['id', 'deck', 'created_at', 'stage_intervals']
+        read_only_fields = ['id', 'created_at']
+
+    def create(self, validated_data):
+        stage_intervals_data = validated_data.pop('stage_intervals', None)
+        lightner_box = LightnerBox.objects.create(**validated_data)
+
+        # ایجاد فواصل زمانی
+        if stage_intervals_data:
+            for stage_interval_data in stage_intervals_data:
+                StageInterval.objects.create(lightner_box=lightner_box, **stage_interval_data)
+        else:
+            default_intervals = {
+                1: timedelta(days=1),
+                2: timedelta(days=2),
+                3: timedelta(days=4),
+                4: timedelta(days=7),
+                5: timedelta(days=14),
+                6: timedelta(days=30),
+                7: timedelta(days=60),
+                8: timedelta(days=120),
+            }
+            stage_intervals = [
+                StageInterval(
+                    lightner_box=lightner_box,
+                    stage=stage,
+                    interval=interval
+                ) for stage, interval in default_intervals.items()
+            ]
+            StageInterval.objects.bulk_create(stage_intervals)
+        return lightner_box
+
+    def update(self, instance, validated_data):
+        stage_intervals_data = validated_data.pop('stage_intervals', None)
+        instance = super().update(instance, validated_data)
+
+        if stage_intervals_data:
+            for stage_interval_data in stage_intervals_data:
+                stage = stage_interval_data.get('stage')
+                interval = stage_interval_data.get('interval')
+                StageInterval.objects.update_or_create(
+                    lightner_box=instance,
+                    stage=stage,
+                    defaults={'interval': interval}
+                )
+        return instance

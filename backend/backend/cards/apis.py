@@ -1,4 +1,4 @@
-# views.py
+from datetime import timedelta
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from backend.api.mixins import ApiAuthMixin
 from backend.cards.services import upload_xls
 
-from .models import Card, Deck, LightnerBox, LightnerBoxCard
+from .models import Card, Deck, LightnerBox, LightnerBoxCard, StageInterval
 from .serializers import (
     CardSerializer,
     DeckSerializer,
@@ -28,11 +28,42 @@ class DeckViewSet(ApiAuthMixin, viewsets.ModelViewSet):
     serializer_class = DeckSerializer
 
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
-
-    def get_queryset(self):
-        return Deck.objects.filter(user=self.request.user)
-
+        deck = serializer.save(user=self.request.user)
+        
+        # ایجاد LightnerBox مرتبط با Deck
+        lightner_box = LightnerBox.objects.create(user=self.request.user, deck=deck)
+        
+        # ایجاد StageInterval برای LightnerBox
+        default_intervals = {
+            1: timedelta(days=1),
+            2: timedelta(days=2),
+            3: timedelta(days=4),
+            4: timedelta(days=7),
+            5: timedelta(days=14),
+            6: timedelta(days=30),
+            7: timedelta(days=60),
+            8: timedelta(days=120),
+        }
+        stage_intervals = [
+            StageInterval(
+                lightner_box=lightner_box,
+                stage=stage,
+                interval=interval
+            ) for stage, interval in default_intervals.items()
+        ]
+        StageInterval.objects.bulk_create(stage_intervals)
+        
+        # ایجاد LightnerBoxCard برای تمام کارت‌های موجود در Deck
+        cards = Card.objects.filter(deck=deck)
+        lightner_box_cards = [
+            LightnerBoxCard(
+                lightner_box=lightner_box,
+                card=card,
+                stage=1,
+                next_review=timezone.now()
+            ) for card in cards
+        ]
+        LightnerBoxCard.objects.bulk_create(lightner_box_cards)
 
 class CardViewSet(ApiAuthMixin, viewsets.ModelViewSet):
     serializer_class = CardSerializer
@@ -40,9 +71,7 @@ class CardViewSet(ApiAuthMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         deck_id = self.request.GET.get('deck_id')
         return Card.objects.filter(
-            Q(deck__id=deck_id) & (
-                Q(deck__user=self.request.user) | Q(deck__is_all=True)
-            )
+            Q(deck__id=deck_id) & Q(deck__user=self.request.user)
         )
 
     def perform_create(self, serializer):
@@ -51,10 +80,22 @@ class CardViewSet(ApiAuthMixin, viewsets.ModelViewSet):
             raise serializers.ValidationError({"deck_id": "این فیلد الزامی است."})
         
         deck = get_object_or_404(Deck, id=deck_id)
-        if deck.user != self.request.user and not deck.is_all:
+        if deck.user != self.request.user:
             raise PermissionDenied("شما اجازه اضافه کردن کارت به این دسته را ندارید.")
         
-        serializer.save(deck=deck)
+        card = serializer.save(deck=deck)
+        
+        # ایجاد LightnerBoxCard برای LightnerBox‌های موجود
+        lightner_boxes = LightnerBox.objects.filter(deck=deck)
+        lightner_box_cards = [
+            LightnerBoxCard(
+                lightner_box=lightner_box,
+                card=card,
+                stage=1,
+                next_review=timezone.now()
+            ) for lightner_box in lightner_boxes
+        ]
+        LightnerBoxCard.objects.bulk_create(lightner_box_cards)
     
 class UploadFileApi(APIView):
     class InputSerializer(serializers.Serializer):
@@ -102,11 +143,9 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
         return LightnerBox.objects.filter(user=self.request.user)
 
     def perform_create(self, serializer):
-        deck = serializer.validated_data['deck']
         lightner_box = serializer.save(user=self.request.user)
-
-        # Initialize LightnerBoxCards for all cards in the selected deck
-        cards = Card.objects.filter(deck=deck)
+        # ایجاد LightnerBoxCard برای تمام کارت‌های موجود در دسته انتخاب شده
+        cards = Card.objects.filter(deck=lightner_box.deck)
         lightner_box_cards = [
             LightnerBoxCard(
                 lightner_box=lightner_box,
@@ -116,6 +155,9 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
             ) for card in cards
         ]
         LightnerBoxCard.objects.bulk_create(lightner_box_cards)
+
+    def perform_update(self, serializer):
+        serializer.save()
 
 class ReviewViewSet(viewsets.ViewSet):
     """
