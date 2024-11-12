@@ -38,11 +38,15 @@ class StageIntervalSerializer(serializers.ModelSerializer):
 
 class LightnerBoxSerializer(serializers.ModelSerializer):
     stage_intervals = StageIntervalSerializer(many=True, required=False)
+    deck_name = serializers.SerializerMethodField()
 
     class Meta:
         model = LightnerBox
-        fields = ['id', 'deck', 'created_at', 'stage_intervals']
+        fields = ['id', 'deck', 'deck_name', 'created_at', 'stage_intervals']
         read_only_fields = ['id', 'created_at']
+
+    def get_deck_name(self, obj):
+        return obj.deck.name if obj.deck else None
 
     def create(self, validated_data):
         stage_intervals_data = validated_data.pop('stage_intervals', None)
