@@ -15,10 +15,6 @@ class CardSerializer(serializers.ModelSerializer):
     class Meta:
         model = Card
         fields = '__all__'
-        extra_kwargs = {
-            'deck': {'required': False}
-        }
-
 
 class LightnerBoxCardSerializer(serializers.ModelSerializer):
     card = CardSerializer(read_only=True)
@@ -29,12 +25,17 @@ class LightnerBoxCardSerializer(serializers.ModelSerializer):
 
 class ReviewCardSerializer(serializers.Serializer):
     lightner_box_card_id = serializers.IntegerField()
-    action = serializers.ChoiceField(choices=['approve', 'disapprove'])
-
+    action = serializers.ChoiceField(choices=['approve', 'disapprove', 'remove', 'stage'])
+    stage = serializers.IntegerField(required=False)
 class StageIntervalSerializer(serializers.ModelSerializer):
+    counts = serializers.SerializerMethodField()
+
+    def get_counts(self, obj):
+        return LightnerBoxCard.objects.filter(lightner_box=obj.lightner_box, stage=obj.stage).count()
+
     class Meta:
         model = StageInterval
-        fields = ['stage', 'interval']
+        fields = ['stage', 'interval', 'counts']
 
 class LightnerBoxSerializer(serializers.ModelSerializer):
     stage_intervals = StageIntervalSerializer(many=True, required=False)
@@ -61,11 +62,10 @@ class LightnerBoxSerializer(serializers.ModelSerializer):
                 1: timedelta(days=1),
                 2: timedelta(days=2),
                 3: timedelta(days=4),
-                4: timedelta(days=7),
-                5: timedelta(days=14),
-                6: timedelta(days=30),
-                7: timedelta(days=60),
-                8: timedelta(days=120),
+                4: timedelta(days=8),
+                5: timedelta(days=16),
+                6: timedelta(days=32),
+                7: timedelta(days=64),
             }
             stage_intervals = [
                 StageInterval(

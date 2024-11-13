@@ -7,6 +7,7 @@ from rest_framework_nested import routers
 from .apis import (
     DeckViewSet,
     CardViewSet,
+    SyncLightnerBoxAPI,
     UploadFileApi,
     LightnerBoxViewSet,
     ReviewViewSet
@@ -38,4 +39,6 @@ urlpatterns = [
     
     # Additional standalone endpoints
     path('upload-excel/', UploadFileApi.as_view(), name='upload_excel'),
+    path('lightner-boxes/<int:lightner_box_id>/sync/', SyncLightnerBoxAPI.as_view(), name='sync_lightner_box')
+
 ]

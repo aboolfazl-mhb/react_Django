@@ -11,8 +11,6 @@ from backend.cards.models import (
 )
 
 def upload_xls(file_uploaded, deck_name, user):
-    
-
     df = pd.read_excel(file_uploaded, header=None)
     is_all = user.is_admin
     deck, created = Deck.objects.get_or_create(name=deck_name, defaults={'is_all': is_all, 'user': user})
@@ -25,11 +23,10 @@ def upload_xls(file_uploaded, deck_name, user):
             1: timedelta(days=1),
             2: timedelta(days=2),
             3: timedelta(days=4),
-            4: timedelta(days=7),
-            5: timedelta(days=14),
-            6: timedelta(days=30),
-            7: timedelta(days=60),
-            8: timedelta(days=120),
+            4: timedelta(days=8),
+            5: timedelta(days=16),
+            6: timedelta(days=32),
+            7: timedelta(days=64),
         }
         stage_intervals = [
             StageInterval(

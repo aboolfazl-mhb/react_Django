@@ -26,7 +26,7 @@ class Card(models.Model):
     deck = models.ForeignKey(Deck, on_delete=models.CASCADE, related_name="cards")
 
     def __str__(self):
-        return f"Card in {self.deck.name}"
+        return f"{self.front_grammar} Card in {self.deck.name}"
     
 class LightnerBox(models.Model):
     STAGE_CHOICES = [(i, f"Stage {i}") for i in range(1, 9)]
@@ -70,11 +70,10 @@ class LightnerBoxCard(models.Model):
                 1: timedelta(days=1),
                 2: timedelta(days=2),
                 3: timedelta(days=4),
-                4: timedelta(days=7),
-                5: timedelta(days=14),
-                6: timedelta(days=30),
-                7: timedelta(days=60),
-                8: timedelta(days=120),
+                4: timedelta(days=8),
+                5: timedelta(days=16),
+                6: timedelta(days=32),
+                7: timedelta(days=64),
             }
             interval = default_intervals.get(self.stage, timedelta(days=120))
         return interval
@@ -82,10 +81,12 @@ class LightnerBoxCard(models.Model):
     def approve(self):
         if self.stage < 8:
             self.stage += 1
-        self.last_reviewed = timezone.now()
-        interval = self.get_stage_interval()
-        self.next_review = timezone.now() + interval
-        self.save()
+            self.last_reviewed = timezone.now()
+            interval = self.get_stage_interval()
+            self.next_review = timezone.now() + interval
+            self.save()
+        elif self.stage == 8:
+            self.delete()
 
     def disapprove(self):
         self.stage = 1
