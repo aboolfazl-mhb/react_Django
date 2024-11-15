@@ -27,6 +27,9 @@ class DeckViewSet(ApiAuthMixin, viewsets.ModelViewSet):
     queryset = Deck.objects.all()
     serializer_class = DeckSerializer
 
+    def get_queryset(self):
+        return super().get_queryset().filter(user=self.request.user)
+
     def perform_create(self, serializer):
         deck = serializer.save(user=self.request.user)
         
