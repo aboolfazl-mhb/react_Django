@@ -192,6 +192,8 @@ class ReviewViewSet(viewsets.ViewSet):
             return Response({"detail": "LightnerBox not found."}, status=status.HTTP_404_NOT_FOUND)
 
         now = timezone.now()
+        print(now)
+        print(LightnerBoxCard.objects.first().next_review)
         due_cards = LightnerBoxCard.objects.filter(
             lightner_box=lightner_box,
             next_review__lte=now

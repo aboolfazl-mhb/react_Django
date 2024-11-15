@@ -91,6 +91,5 @@ class LightnerBoxCard(models.Model):
     def disapprove(self):
         self.stage = 1
         self.last_reviewed = timezone.now()
-        interval = self.get_stage_interval()
-        self.next_review = timezone.now() + interval
+        self.next_review = timezone.now()
         self.save()
