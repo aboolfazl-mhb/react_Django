@@ -21,6 +21,9 @@ services:
       - DATABASE_URL=psql://user:user123@db:5432/backend
       - EMAIL_HOST_USER=appleitner@gmail.com
       - EMAIL_HOST_PASSWORD=bjfg ruoh igcf puce
+      - CSRF_TRUSTED_ORIGINS=https://api.flashcardleitner.com,http://127.0.0.1
+      - CORS_ALLOWED_ORIGINS=https://api.flashcardleitner.com,http://127.0.0.1
+      - ALLOWED_HOSTS=api.flashcardleitner.com,127.0.0.1,localhost
     volumes:
       - .:/app
     ports:

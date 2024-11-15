@@ -9,9 +9,21 @@ SECRET_KEY = '=ug_ucl@yi6^mrcjyz%(u0%&g2adt#bz3@yos%#@*t#t!ypx=a'
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['*'])
-CSRF_TRUSTED_ORIGINS = env.list('RUSTED_ORIGINS', default=['http://127.0.0.1','http://*'])
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
+    'http://127.0.0.1',
+    'https://api.flashcardleitner.com',
+])
 
+CSRF_TRUSTED_ORIGINS = env.list('TRUSTED_ORIGINS', default=[
+    'http://127.0.0.1',
+    'https://api.flashcardleitner.com',
+])
+
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[
+    '127.0.0.1',
+    'localhost',
+    'api.flashcardleitner.com',
+])
 # Application definition
 LOCAL_APPS = [
     'backend.core.apps.CoreConfig',
