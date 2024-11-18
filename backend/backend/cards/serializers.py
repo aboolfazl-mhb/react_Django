@@ -53,7 +53,6 @@ class LightnerBoxSerializer(serializers.ModelSerializer):
         stage_intervals_data = validated_data.pop('stage_intervals', None)
         lightner_box = LightnerBox.objects.create(**validated_data)
 
-        # ایجاد فواصل زمانی
         if stage_intervals_data:
             for stage_interval_data in stage_intervals_data:
                 StageInterval.objects.create(lightner_box=lightner_box, **stage_interval_data)

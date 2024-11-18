@@ -1,7 +1,10 @@
 from datetime import timedelta
+
 from django.db.models import Q
+from django.forms import ValidationError
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.timezone import now
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status, viewsets
@@ -159,7 +162,6 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         lightner_box = serializer.save(user=self.request.user)
-        # ایجاد LightnerBoxCard برای تمام کارت‌های موجود در دسته انتخاب شده
         cards = Card.objects.filter(deck=lightner_box.deck)
         lightner_box_cards = [
             LightnerBoxCard(
@@ -172,6 +174,62 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
         LightnerBoxCard.objects.bulk_create(lightner_box_cards)
 
     def perform_update(self, serializer):
+        """
+        Update stage intervals and associated cards in the LightnerBox.
+        Remove stages not in the input, and move their cards to stage 1.
+        """
+        lightner_box = serializer.instance
+        stage_intervals = self.request.data.get('stage_intervals', None)
+        
+        if not stage_intervals:
+            raise ValidationError({"stage_intervals": "At least one stage must be provided."})
+
+        # Ensure stage 1 is included in the input
+        stages_in_input = [interval_data.get('stage') for interval_data in stage_intervals]
+        if 1 not in stages_in_input:
+            raise ValidationError({"stage_intervals": "Stage 1 must be included in the input."})
+
+        # Parse and process stage intervals
+        for interval_data in stage_intervals:
+            stage = interval_data.get('stage')
+            interval = interval_data.get('interval')
+
+            # Validate input
+            if stage is None or interval is None:
+                raise ValidationError({"stage_intervals": "Each stage must have both 'stage' and 'interval' fields."})
+
+            # Convert interval string to timedelta
+            try:
+                days, time_part = interval.split()
+                hours, minutes, seconds = map(int, time_part.split(":"))
+                interval_timedelta = timedelta(days=int(days), hours=hours, minutes=minutes, seconds=seconds)
+            except ValueError:
+                raise ValidationError({"interval": f"Invalid interval format: {interval}. Use 'days HH:MM:SS' format."})
+
+            # Update or create the stage interval
+            StageInterval.objects.update_or_create(
+                lightner_box=lightner_box,
+                stage=stage,
+                defaults={"interval": interval_timedelta},
+            )
+
+        # Handle stages not in the input
+        existing_stages = StageInterval.objects.filter(lightner_box=lightner_box).exclude(stage__in=stages_in_input)
+        for stage_interval in existing_stages:
+            # Move cards from this stage to stage 1
+            cards_to_update = LightnerBoxCard.objects.filter(
+                lightner_box=lightner_box,
+                stage=stage_interval.stage
+            )
+            for card in cards_to_update:
+                card.stage = 1
+                card.next_review = now()  # Reset review time
+                card.save()
+
+            # Delete the stage interval
+            stage_interval.delete()
+
+        # Save other serializer data
         serializer.save()
 
 class ReviewViewSet(viewsets.ViewSet):
@@ -192,8 +250,6 @@ class ReviewViewSet(viewsets.ViewSet):
             return Response({"detail": "LightnerBox not found."}, status=status.HTTP_404_NOT_FOUND)
 
         now = timezone.now()
-        print(now)
-        print(LightnerBoxCard.objects.first().next_review)
         due_cards = LightnerBoxCard.objects.filter(
             lightner_box=lightner_box,
             next_review__lte=now

@@ -1,12 +1,22 @@
 # admin.py
 from django.contrib import admin
-from .models import Deck, Card, LightnerBox, LightnerBoxCard
+from .models import Deck, Card, LightnerBox, LightnerBoxCard, StageInterval
 
 @admin.register(Deck)
 class DeckAdmin(admin.ModelAdmin):
     list_display = ('id', 'name', 'user')
     search_fields = ('name', 'user')
     ordering = ('id',)
+
+@admin.register(StageInterval)
+class StageIntervalAdmin(admin.ModelAdmin):
+    list_display = ('lightner_box', 'stage', 'interval')
+    list_filter = ('lightner_box', 'stage')
+    search_fields = ('lightner_box__name',)
+    ordering = ('lightner_box', 'stage')
+
+    class Meta:
+        model = StageInterval
 
 
 @admin.register(Card)
