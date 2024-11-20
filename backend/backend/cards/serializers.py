@@ -27,6 +27,7 @@ class ReviewCardSerializer(serializers.Serializer):
     lightner_box_card_id = serializers.IntegerField()
     action = serializers.ChoiceField(choices=['approve', 'disapprove', 'remove', 'stage'])
     stage = serializers.IntegerField(required=False)
+
 class StageIntervalSerializer(serializers.ModelSerializer):
     counts = serializers.SerializerMethodField()
 

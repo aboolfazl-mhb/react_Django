@@ -58,7 +58,6 @@ class DeckViewSet(ApiAuthMixin, viewsets.ModelViewSet):
         ]
         StageInterval.objects.bulk_create(stage_intervals)
         
-        # ایجاد LightnerBoxCard برای تمام کارت‌های موجود در Deck
         cards = Card.objects.filter(deck=deck)
         lightner_box_cards = [
             LightnerBoxCard(
@@ -206,12 +205,32 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
             except ValueError:
                 raise ValidationError({"interval": f"Invalid interval format: {interval}. Use 'days HH:MM:SS' format."})
 
-            # Update or create the stage interval
-            StageInterval.objects.update_or_create(
-                lightner_box=lightner_box,
-                stage=stage,
-                defaults={"interval": interval_timedelta},
-            )
+            # Update the stage interval and process cards
+            try:
+                stage_interval = lightner_box.stage_intervals.get(stage=stage)
+                previous_interval = stage_interval.interval
+
+                # Calculate the difference
+                add_interval = interval_timedelta - previous_interval
+                # Update stage interval
+                stage_interval.interval = interval_timedelta
+                stage_interval.save()
+
+                # Update cards in this stage
+                cards_to_update = LightnerBoxCard.objects.filter(
+                    lightner_box=lightner_box,
+                    stage=stage
+                )
+                for card in cards_to_update:
+                    if interval_timedelta.total_seconds() == 0:
+                        # If interval is zero, set next_review to now
+                        card.next_review = now()
+                    else:
+                        # Otherwise, add the difference
+                        card.next_review = card.next_review + add_interval
+                    card.save()
+            except StageInterval.DoesNotExist:
+                raise ValidationError({"stage_intervals": f"Stage {stage} does not exist in this LightnerBox."})
 
         # Handle stages not in the input
         existing_stages = StageInterval.objects.filter(lightner_box=lightner_box).exclude(stage__in=stages_in_input)
@@ -223,7 +242,7 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
             )
             for card in cards_to_update:
                 card.stage = 1
-                card.next_review = now()  # Reset review time
+                card.next_review = now()
                 card.save()
 
             # Delete the stage interval
