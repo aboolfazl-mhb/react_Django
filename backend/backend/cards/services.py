@@ -15,7 +15,6 @@ def upload_xls(file_uploaded, deck_name, user):
     is_all = user.is_admin
     deck, created = Deck.objects.get_or_create(name=deck_name, defaults={'is_all': is_all, 'user': user})
 
-    # ایجاد LightnerBox و StageInterval‌ها برای Deck جدید در صورت نبودن آن‌ها
     if created:
         lightner_box = LightnerBox.objects.create(user=user, deck=deck)
         

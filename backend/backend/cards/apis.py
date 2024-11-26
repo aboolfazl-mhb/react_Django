@@ -31,15 +31,18 @@ class DeckViewSet(ApiAuthMixin, viewsets.ModelViewSet):
     serializer_class = DeckSerializer
 
     def get_queryset(self):
-        return super().get_queryset().filter(user=self.request.user)
+        user = self.request.user
+        user_groups = user.group.all()
+
+        return super().get_queryset().filter(
+            Q(user=user) | Q(group__in=user_groups)
+        ).distinct()
 
     def perform_create(self, serializer):
         deck = serializer.save(user=self.request.user)
         
-        # ایجاد LightnerBox مرتبط با Deck
         lightner_box = LightnerBox.objects.create(user=self.request.user, deck=deck)
         
-        # ایجاد StageInterval برای LightnerBox
         default_intervals = {
             1: timedelta(days=1),
             2: timedelta(days=2),
@@ -97,7 +100,6 @@ class CardViewSet(ApiAuthMixin, viewsets.ModelViewSet):
         
         card = serializer.save(deck=deck)
         
-        # ایجاد LightnerBoxCard برای LightnerBox‌های موجود
         lightner_boxes = LightnerBox.objects.filter(deck=deck)
         lightner_box_cards = [
             LightnerBoxCard(
@@ -161,6 +163,14 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         lightner_box = serializer.save(user=self.request.user)
+        user_groups = self.request.user.group.all()
+        deck_user = lightner_box.deck.user
+        deck_group = lightner_box.deck.group
+
+        if not deck_user or deck_user != self.request.user:
+            if deck_group and deck_group not in user_groups:
+                raise PermissionDenied("User is not part of the group associated with this deck.")
+            
         cards = Card.objects.filter(deck=lightner_box.deck)
         lightner_box_cards = [
             LightnerBoxCard(

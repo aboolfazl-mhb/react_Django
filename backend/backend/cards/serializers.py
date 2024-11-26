@@ -4,12 +4,17 @@ from .models import Deck, Card, LightnerBox, LightnerBoxCard, StageInterval
 
 
 class DeckSerializer(serializers.ModelSerializer):
+    group = serializers.SerializerMethodField()
+
     class Meta:
         model = Deck
         fields = '__all__'
         extra_kwargs = {
             'user': {'required': False}
         }
+
+    def get_group(self, obj):
+        return [group.name for group in obj.group.all()]
 
 class CardSerializer(serializers.ModelSerializer):
     class Meta:

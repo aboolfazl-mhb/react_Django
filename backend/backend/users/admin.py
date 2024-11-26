@@ -1,6 +1,7 @@
 from django.contrib import admin
 from .models import BaseUser
 
+
 class BaseUserAdmin(admin.ModelAdmin):
     list_display = ('email', 'name', 'last_name', 'is_active', 'is_admin')
     search_fields = ('email', 'name', 'last_name')

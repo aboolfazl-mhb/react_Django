@@ -1,10 +1,8 @@
-from django.db import models
-from backend.common.models import BaseModel
-
-from django.contrib.auth.models import AbstractBaseUser
+from django.contrib.auth.models import AbstractBaseUser, Group, PermissionsMixin
 from django.contrib.auth.models import BaseUserManager as BUM
-from django.contrib.auth.models import PermissionsMixin
+from django.db import models
 
+from backend.common.models import BaseModel
 
 
 class BaseUserManager(BUM):
@@ -43,7 +41,6 @@ class BaseUserManager(BUM):
 
         return user
 
-
 class BaseUser(BaseModel, AbstractBaseUser, PermissionsMixin):
 
     email = models.EmailField(
@@ -53,6 +50,7 @@ class BaseUser(BaseModel, AbstractBaseUser, PermissionsMixin):
     name = models.CharField(max_length=255, default="", blank=True, null=True)
     last_name = models.CharField(max_length=255, default="", blank=True, null=True)
     verification_code = models.CharField(max_length=5, blank=True, null=True)
+    group = models.ManyToManyField(Group, related_name='users', blank=True)
 
     is_active = models.BooleanField(default=True)
     is_admin = models.BooleanField(default=False)

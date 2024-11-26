@@ -1,9 +1,16 @@
 from django.core.validators import MinLengthValidator
-from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
+from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework import viewsets
+
+from backend.api.mixins import ApiAuthMixin
+
+from .models import Group
+from .serializers import GroupSerializer, UpdateUserGroupsSerializer
+
 
 from backend.users.models import BaseUser
 from backend.users.services import register, send_mail_verify, verify_email
@@ -93,3 +100,28 @@ class VerifyEmailApi(APIView):
             return Response(output_serializer.data)
         else:
             return Response({'message': 'The verification code is invalid or has expired.'}, status=status.HTTP_400_BAD_REQUEST)
+
+class GroupViewSet(viewsets.ModelViewSet):
+    queryset = Group.objects.all()
+    serializer_class = GroupSerializer
+
+class UpdateUserGroupsView(APIView):
+    def post(self, request):
+        serializer = UpdateUserGroupsSerializer(data=request.data)
+        if serializer.is_valid():
+            user_id = serializer.validated_data["user_id"]
+            group_ids = serializer.validated_data["group_ids"]
+
+            user = BaseUser.objects.get(id=user_id)
+            groups = Group.objects.filter(id__in=group_ids)
+            user.groups.set(groups)
+            return Response(
+                {"message": "User groups updated successfully."},
+                status=status.HTTP_200_OK
+            )
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class IsAdminView(ApiAuthMixin, APIView):
+    def get(self, request):
+        return Response({"is_admin": request.user.is_admin}, status=status.HTTP_200_OK)

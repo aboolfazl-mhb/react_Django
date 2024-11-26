@@ -7,16 +7,18 @@ from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.timezone import now
 
+from backend.users.models import Group, BaseUser
+
 User = get_user_model()
+
 
 class Deck(models.Model):
     name = models.CharField(max_length=255)
     is_all = models.BooleanField(default=True)
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='decks')
-
+    user = models.ForeignKey(BaseUser, on_delete=models.CASCADE, related_name='decks')
+    group = models.ManyToManyField(Group, related_name='decks', blank=True)
     def __str__(self):
         return self.name
-
 
 class Card(models.Model):
     front_grammar = models.CharField(max_length=255)
