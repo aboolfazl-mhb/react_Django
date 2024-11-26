@@ -1,7 +1,9 @@
 from datetime import timedelta
 
 import pandas as pd
+from django.contrib.auth.models import Group
 from django.utils import timezone
+
 from backend.cards.models import (
     Card,
     Deck,
@@ -10,11 +12,29 @@ from backend.cards.models import (
     StageInterval,
 )
 
-def upload_xls(file_uploaded, deck_name, user):
+
+def upload_xls(file_uploaded, deck_name, user, group_ids):
     df = pd.read_excel(file_uploaded, header=None)
     is_all = user.is_admin
-    deck, created = Deck.objects.get_or_create(name=deck_name, defaults={'is_all': is_all, 'user': user})
+    if group_ids:
+        groups = Group.objects.filter(id__in=group_ids)
+        deck, created = Deck.objects.get_or_create(
+            name=deck_name,
+            defaults={
+                'is_all': is_all,
+                'user': user,
+            }
+        )
+        deck.group.set(groups)
 
+    else:
+        deck, created = Deck.objects.get_or_create(
+            name=deck_name,
+            defaults={
+                'is_all': is_all,
+                'user': user,
+            }
+        )
     if created:
         lightner_box = LightnerBox.objects.create(user=user, deck=deck)
         

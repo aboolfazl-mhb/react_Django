@@ -13,12 +13,33 @@ from backend.users.services import register, send_mail_verify, verify_email
 from .models import BaseUser, Group
 from .serializers import (
     GroupSerializer,
+    MultipleUsersToGroupSerializer,
     UpdateUserGroupsSerializer,
     UserGroupSerializer,
     UserGroupsListSerializer,
 )
 
 
+class AddUsersToGroupView(APIView):
+    def post(self, request):
+        if not request.user.is_admin:
+            return Response({"error": "You do not have permission to perform this action."},
+                            status=status.HTTP_403_FORBIDDEN)
+
+        serializer = MultipleUsersToGroupSerializer(data=request.data)
+        if serializer.is_valid():
+            user_ids = serializer.validated_data["user_ids"]
+            group = Group.objects.get(id=serializer.validated_data["group_id"])
+
+            users = BaseUser.objects.filter(id__in=user_ids)
+            for user in users:
+                user.groups.add(group)
+
+            return Response(
+                {"message": f"Users added to group '{group.name}' successfully."},
+                status=status.HTTP_200_OK
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 class AddUserToGroupView(ApiAuthMixin, APIView):
     def post(self, request):

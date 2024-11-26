@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from .apis import (
     AddUserToGroupView,
+    AddUsersToGroupView,
     GroupViewSet,
     IsAdminView,
     RegisterApi,
@@ -28,6 +29,7 @@ urlpatterns = [
     path('add-to-group/', AddUserToGroupView.as_view(), name='add-user-to-group'),
     path('remove-from-group/', RemoveUserFromGroupView.as_view(), name='remove-user-from-group'),
     path('<int:user_id>/groups/', UserGroupsListView.as_view(), name='user-groups-list'),
+    path('add-users-to-group/', AddUsersToGroupView.as_view(), name='add-users-to-group'),
 
     path('', include(router.urls)),
 ]

@@ -120,6 +120,7 @@ class UploadFileApi(APIView):
     class InputSerializer(serializers.Serializer):
         excel_file = serializers.FileField()
         deck_name = serializers.CharField(max_length=255)
+        group_ids = serializers.CharField(required=False)
 
     @extend_schema(
         request=InputSerializer,
@@ -139,9 +140,12 @@ class UploadFileApi(APIView):
                                 status=status.HTTP_400_BAD_REQUEST)
 
             deck_name = serializer.validated_data['deck_name']
+            group_ids = serializer.validated_data.get('group_ids')
+            if group_ids:
+                group_ids = group_ids.split(",")
             user = self.request.user
 
-            upload_xls(file_uploaded, deck_name, user)
+            upload_xls(file_uploaded, deck_name, user, group_ids)
             response = (
                 "Your upload was successful!"
                 f"You have uploaded the file '{file_uploaded.name}' of type '{content_type}'." 

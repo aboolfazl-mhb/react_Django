@@ -3,6 +3,30 @@ from rest_framework import serializers
 
 from .models import BaseUser
 
+class MultipleUsersToGroupSerializer(serializers.Serializer):
+    user_ids = serializers.CharField()
+    group_id = serializers.IntegerField()
+
+    def validate(self, attrs):
+        user_ids_str = attrs.get("user_ids")
+        group_id = attrs.get("group_id")
+
+        try:
+            user_ids = [int(uid.strip()) for uid in user_ids_str.split(',') if uid.strip().isdigit()]
+        except ValueError:
+            raise serializers.ValidationError("Invalid user_ids format. Ensure they are integers separated by commas.")
+
+        try:
+            Group.objects.get(id=group_id)
+        except Group.DoesNotExist:
+            raise serializers.ValidationError("Group does not exist.")
+
+        invalid_users = [uid for uid in user_ids if not BaseUser.objects.filter(id=uid).exists()]
+        if invalid_users:
+            raise serializers.ValidationError(f"Invalid user IDs: {invalid_users}")
+
+        attrs['user_ids'] = user_ids
+        return attrs
 
 class UserGroupSerializer(serializers.Serializer):
     user_id = serializers.IntegerField()
