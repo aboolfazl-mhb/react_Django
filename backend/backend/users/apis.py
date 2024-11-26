@@ -14,9 +14,10 @@ from .models import BaseUser, Group
 from .serializers import (
     GroupSerializer,
     MultipleUsersToGroupSerializer,
+    RemoveUsersFromGroupSerializer,
     UpdateUserGroupsSerializer,
-    UserGroupSerializer,
     UserGroupsListSerializer,
+    UserListSerializer,
 )
 
 
@@ -56,20 +57,24 @@ class AddUserToGroupView(ApiAuthMixin, APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class RemoveUserFromGroupView(ApiAuthMixin, APIView):
+class RemoveUsersFromGroupView(ApiAuthMixin, APIView):
     def post(self, request):
         if not request.user.is_admin:
             return Response({"error": "You do not have permission to perform this action."},
                             status=status.HTTP_403_FORBIDDEN)
 
-        serializer = UserGroupSerializer(data=request.data)
+        serializer = RemoveUsersFromGroupSerializer(data=request.data)
         if serializer.is_valid():
-            user = BaseUser.objects.get(id=serializer.validated_data["user_id"])
-            group = Group.objects.get(id=serializer.validated_data["group_id"])
-            user.groups.remove(group)
-            return Response({"message": "User removed from group successfully."}, status=status.HTTP_200_OK)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            group = serializer.validated_data["group_id"]
+            user_id_list = serializer.validated_data["user_ids"]
 
+            users = BaseUser.objects.filter(id__in=user_id_list)
+            for user in users:
+                user.groups.remove(group)
+
+            return Response({"message": "Users removed from group successfully."}, status=status.HTTP_200_OK)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 class UserGroupsListView(ApiAuthMixin, APIView):
     def get(self, request, user_id):
         try:
@@ -80,6 +85,17 @@ class UserGroupsListView(ApiAuthMixin, APIView):
         serializer = UserGroupsListSerializer(user)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+class GroupUsersListView(ApiAuthMixin, APIView):
+    def get(self, request, group_id):
+        try:
+            group = Group.objects.get(id=group_id)
+        except Group.DoesNotExist:
+            return Response({"error": "Group not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        users = group.users.all()
+        serializer = UserListSerializer(users, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+    
 class RegisterApi(APIView):
     class InputRegisterSerializer(serializers.Serializer):
         email = serializers.EmailField(max_length=255)

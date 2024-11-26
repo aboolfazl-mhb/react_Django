@@ -82,7 +82,6 @@ def upload_xls(file_uploaded, deck_name, user, group_ids):
     if cards_to_create:
         created_cards = Card.objects.bulk_create(cards_to_create)
         
-        # ایجاد LightnerBoxCard‌ها برای کارت‌های جدید
         lightner_box_cards = [
             LightnerBoxCard(
                 lightner_box=lightner_box,
