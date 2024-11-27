@@ -168,12 +168,17 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
         lightner_box = serializer.save(user=self.request.user)
         user_groups = self.request.user.groups.all()
         deck_user = lightner_box.deck.user
-        deck_group = lightner_box.deck.group.all()
+        deck_groups = lightner_box.deck.group.all()
+        group_match = False
+        for deck_group in deck_groups:
+            if deck_group in user_groups:
+                group_match = True
+                break
 
         if not deck_user or deck_user != self.request.user:
-            if deck_group and deck_group not in user_groups:
+            if deck_groups and not group_match:
                 raise PermissionDenied("User is not part of the group associated with this deck.")
-            
+
         cards = Card.objects.filter(deck=lightner_box.deck)
         lightner_box_cards = [
             LightnerBoxCard(
