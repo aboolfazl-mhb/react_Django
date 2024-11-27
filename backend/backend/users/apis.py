@@ -42,21 +42,6 @@ class AddUsersToGroupView(APIView):
             )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-class AddUserToGroupView(ApiAuthMixin, APIView):
-    def post(self, request):
-        if not request.user.is_admin:
-            return Response({"error": "You do not have permission to perform this action."},
-                            status=status.HTTP_403_FORBIDDEN)
-
-        serializer = UserGroupSerializer(data=request.data)
-        if serializer.is_valid():
-            user = BaseUser.objects.get(id=serializer.validated_data["user_id"])
-            group = Group.objects.get(id=serializer.validated_data["group_id"])
-            user.groups.add(group)
-            return Response({"message": "User added to group successfully."}, status=status.HTTP_200_OK)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-
 class RemoveUsersFromGroupView(ApiAuthMixin, APIView):
     def post(self, request):
         if not request.user.is_admin:
@@ -66,8 +51,7 @@ class RemoveUsersFromGroupView(ApiAuthMixin, APIView):
         serializer = RemoveUsersFromGroupSerializer(data=request.data)
         if serializer.is_valid():
             group = serializer.validated_data["group_id"]
-            user_id_list = serializer.validated_data["user_ids"]
-
+            user_id_list = serializer.validated_data["user_ids"].split(",")
             users = BaseUser.objects.filter(id__in=user_id_list)
             for user in users:
                 user.groups.remove(group)
@@ -92,10 +76,16 @@ class GroupUsersListView(ApiAuthMixin, APIView):
         except Group.DoesNotExist:
             return Response({"error": "Group not found."}, status=status.HTTP_404_NOT_FOUND)
 
-        users = group.users.all()
+        users = BaseUser.objects.filter(groups=group)
         serializer = UserListSerializer(users, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
-    
+
+class UserList(APIView):
+    def get(self, request):
+        users = BaseUser.objects.all()
+        serializer = UserListSerializer(users, many=True)
+        return Response(serializer.data)
+
 class RegisterApi(APIView):
     class InputRegisterSerializer(serializers.Serializer):
         email = serializers.EmailField(max_length=255)
@@ -107,7 +97,7 @@ class RegisterApi(APIView):
         confirm_password = serializers.CharField(max_length=255)
         name = serializers.CharField(max_length=255)
         last_name = serializers.CharField(max_length=255)
-        
+
         def validate_email(self, email):
             if BaseUser.objects.filter(email=email).exists():
                 raise serializers.ValidationError("email Already Taken")
@@ -116,7 +106,7 @@ class RegisterApi(APIView):
         def validate(self, data):
             if not data.get("password") or not data.get("confirm_password"):
                 raise serializers.ValidationError("Please fill password and confirm password")
-            
+
             if data.get("password") != data.get("confirm_password"):
                 raise serializers.ValidationError("confirm password is not equal to password")
             return data
@@ -124,7 +114,7 @@ class RegisterApi(APIView):
 
     class OutPutRegisterSerializer(serializers.ModelSerializer):
         class Meta:
-            model = BaseUser 
+            model = BaseUser
             fields = ("email", "created_at", "updated_at")
 
     @extend_schema(request=InputRegisterSerializer, responses=OutPutRegisterSerializer)

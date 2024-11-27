@@ -96,6 +96,11 @@ class UpdateUserGroupsSerializer(serializers.Serializer):
         return 
     
 class UserListSerializer(serializers.ModelSerializer):
+    groups = serializers.SlugRelatedField(
+        many=True,
+        read_only=True,
+        slug_field='name'
+    )
     class Meta:
         model = BaseUser
-        fields = ['id', 'username', 'email']
+        fields = ['id', 'email', 'name', 'last_name', 'groups']
