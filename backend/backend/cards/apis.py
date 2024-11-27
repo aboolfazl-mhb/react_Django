@@ -32,8 +32,7 @@ class DeckViewSet(ApiAuthMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        user_groups = user.group.all()
-
+        user_groups = user.groups.all()
         return super().get_queryset().filter(
             Q(user=user) | Q(group__in=user_groups)
         ).distinct()
@@ -167,7 +166,7 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         lightner_box = serializer.save(user=self.request.user)
-        user_groups = self.request.user.group.all()
+        user_groups = self.request.user.groups.all()
         deck_user = lightner_box.deck.user
         deck_group = lightner_box.deck.group
 
