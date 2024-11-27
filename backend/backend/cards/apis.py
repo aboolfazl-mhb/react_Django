@@ -168,7 +168,7 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
         lightner_box = serializer.save(user=self.request.user)
         user_groups = self.request.user.groups.all()
         deck_user = lightner_box.deck.user
-        deck_group = lightner_box.deck.group
+        deck_group = lightner_box.deck.group.all()
 
         if not deck_user or deck_user != self.request.user:
             if deck_group and deck_group not in user_groups:
