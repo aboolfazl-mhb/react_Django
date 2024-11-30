@@ -66,7 +66,8 @@ def upload_xls(file_uploaded, deck_name, user, group_ids):
         first_index, first_row = next(rows)
     
         # Check if the second column in the first row has a value
-        if first_row[1]:
+        
+        if first_row[1] != "nan":
             n = 1  # Initialize a counter for numbering the entries
             
             # Iterate over the remaining rows
