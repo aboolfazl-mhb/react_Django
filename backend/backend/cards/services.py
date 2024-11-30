@@ -60,14 +60,44 @@ def upload_xls(file_uploaded, deck_name, user, group_ids):
 
     cards_to_create = []
     data = {}
+    rows = df.iterrows()
+
+    try:
+        first_index, first_row = next(rows)
     
-    for _, row in df.iterrows():
-        cleaned_data = row[0].replace('<br>', '').replace("-", ".").strip()
-        if cleaned_data:
-            parts = cleaned_data.split('.')
-            if len(parts) == 2:
-                number, text = parts
-                data.setdefault(number, []).append(text.strip())
+        # Check if the second column in the first row has a value
+        if first_row[1]:
+            n = 1  # Initialize a counter for numbering the entries
+            
+            # Iterate over the remaining rows
+            for _, row in rows:
+                data1 = row[0]  # Extract data from the first column
+                data2 = row[1]  # Extract data from the second column
+                
+                # Check if both data1 and data2 are not empty or None
+                if data1 and data2:
+                    data[n] = [data1, data2]  # Store the data in the dictionary
+                    n += 1  # Increment the counter
+        else:
+            # Process the first row in the 'else' condition
+            cleaned_data = first_row[0].replace('<br>', '').replace("-", ".").strip()
+            if cleaned_data:
+                parts = cleaned_data.split('.')
+                if len(parts) == 2:
+                    number, text = parts
+                    data.setdefault(number, []).append(text.strip())
+            
+            # Iterate over the remaining rows
+            for _, row in rows:
+                cleaned_data = row[0].replace('<br>', '').replace("-", ".").strip()
+                if cleaned_data:
+                    parts = cleaned_data.split('.')
+                    if len(parts) == 2:
+                        number, text = parts
+                        data.setdefault(number, []).append(text.strip())
+
+    except StopIteration:
+        raise StopIteration("The DataFrame is empty.")
 
     for k, v in data.items():
         if len(v) == 2:

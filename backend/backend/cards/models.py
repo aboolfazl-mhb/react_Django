@@ -21,11 +21,11 @@ class Deck(models.Model):
         return self.name
 
 class Card(models.Model):
-    front_grammar = models.CharField(max_length=255)
+    front_grammar = models.CharField()
     front_photo = models.ImageField(upload_to='cards/photos/', null=True, blank=True)
     front_voice = models.FileField(upload_to='cards/voices/', null=True, blank=True)
     front_video = models.FileField(upload_to='cards/videos/', null=True, blank=True)
-    back_grammar = models.CharField(max_length=255)
+    back_grammar = models.CharField()
     back_photo = models.ImageField(upload_to='cards/photos/', null=True, blank=True)
     back_voice = models.FileField(upload_to='cards/voices/', null=True, blank=True)
     back_video = models.FileField(upload_to='cards/videos/', null=True, blank=True)
