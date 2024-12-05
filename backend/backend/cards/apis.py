@@ -43,13 +43,13 @@ class DeckViewSet(ApiAuthMixin, viewsets.ModelViewSet):
         lightner_box = LightnerBox.objects.create(user=self.request.user, deck=deck)
         
         default_intervals = {
-            1: timedelta(days=1),
-            2: timedelta(days=2),
-            3: timedelta(days=4),
-            4: timedelta(days=8),
-            5: timedelta(days=16),
-            6: timedelta(days=32),
-            7: timedelta(days=64),
+            1: timedelta(days=0),
+            2: timedelta(days=0),
+            3: timedelta(days=2),
+            4: timedelta(days=4),
+            5: timedelta(days=8),
+            6: timedelta(days=16),
+            7: timedelta(days=32),
         }
         stage_intervals = [
             StageInterval(
@@ -360,13 +360,13 @@ class SyncLightnerBoxAPI(APIView):
 
         # Reset StageIntervals to default values
         default_intervals = {
-            1: timedelta(days=1),
-            2: timedelta(days=2),
-            3: timedelta(days=4),
-            4: timedelta(days=8),
-            5: timedelta(days=16),
-            6: timedelta(days=32),
-            7: timedelta(days=64),
+            1: timedelta(days=0),
+            2: timedelta(days=0),
+            3: timedelta(days=2),
+            4: timedelta(days=4),
+            5: timedelta(days=8),
+            6: timedelta(days=16),
+            7: timedelta(days=32),
         }
 
         StageInterval.objects.filter(lightner_box=lightner_box).delete()

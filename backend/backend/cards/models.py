@@ -73,13 +73,13 @@ class LightnerBoxCard(models.Model):
             interval = self.lightner_box.stage_intervals.get(stage=self.stage).interval
         except StageInterval.DoesNotExist:
             default_intervals = {
-                1: timedelta(days=1),
-                2: timedelta(days=2),
-                3: timedelta(days=4),
-                4: timedelta(days=8),
-                5: timedelta(days=16),
-                6: timedelta(days=32),
-                7: timedelta(days=64),
+                1: timedelta(days=0),
+                2: timedelta(days=0),
+                3: timedelta(days=2),
+                4: timedelta(days=4),
+                5: timedelta(days=8),
+                6: timedelta(days=16),
+                7: timedelta(days=32),
             }
             interval = default_intervals.get(self.stage, timedelta(days=120))
         return interval
