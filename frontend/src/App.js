@@ -10,6 +10,7 @@ import AddCard from "./pages/addCard/AddCard.jsx";
 import TextEditor from "./pages/textEditor/TextEditor.jsx";
 import LeitnerSystem from "./pages/leitnerSystem/LeitnerSystem.jsx";
 import LightnerBox from "./pages/lightnerBox/LightnerBox.jsx";
+import ReviewCard from "./pages/reviewCard/ReviewCard.jsx";
 
 export default function App() {
 	return (
@@ -25,7 +26,14 @@ export default function App() {
 				<Route path="/add-card" element={<AddCard />} />
 				<Route path="/text-editor" element={<TextEditor />} />
 				<Route path="/leitner-system" element={<LeitnerSystem />} />
-				<Route path="/leitner-box/:id" element={<LightnerBox />} />
+				<Route
+					path="/leitner-box/:id/:deckId"
+					element={<LightnerBox />}
+				/>
+				<Route
+					path="/review-card/:encodedStageData"
+					element={<ReviewCard />}
+				/>
 			</Routes>
 		</Router>
 	);

@@ -49,6 +49,12 @@ module.exports = {
 					"2xl": "1600px", // Even wider for very large screens
 				},
 			},
+			rotate: {
+				"y-180": "rotateY(180deg)",
+			},
+			backfaceVisibility: {
+				hidden: "hidden",
+			},
 		},
 		screens: {
 			xs: "480px",

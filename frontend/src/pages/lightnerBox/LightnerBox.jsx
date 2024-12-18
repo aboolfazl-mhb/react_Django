@@ -1,16 +1,19 @@
 import React, { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { MdMoreVert } from "react-icons/md";
 import { getData, patchData } from "../../services/api"; // Adjust the path to your api.js file
 
 function LightnerBox() {
-	const { id } = useParams();
+	const navigate = useNavigate();
+
+	const { id, deckId } = useParams();
 	const [stages, setStages] = useState([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [showDialog, setShowDialog] = useState(false);
 	const [selectedStage, setSelectedStage] = useState(null);
 	const [newDays, setNewDays] = useState("");
 	const [uniqueStages, setUniqueStages] = useState([]); // New state for unique stages
+	const [responseData, setResponseData] = useState([]);
 
 	async function fetchStages() {
 		setIsLoading(true);
@@ -34,6 +37,9 @@ function LightnerBox() {
 			const response = await getData(
 				`leitner/lightner-boxes/${id}/reviews/`
 			);
+
+			// Store the response data in state
+			setResponseData(response);
 
 			// Filter out unique stages
 			const uniqueStages = response.reduce((acc, item) => {
@@ -158,6 +164,29 @@ function LightnerBox() {
 		}
 	};
 
+	// In LeitnerBox component:
+	const handleStageClick = (clickedStage) => {
+		const isClickable = uniqueStages.some(
+			(uniqueStage) => uniqueStage.stage === clickedStage.stage
+		);
+
+		if (isClickable) {
+			const matchingCards = responseData.filter(
+				(item) => item.stage === clickedStage.stage
+			);
+
+			const encodedCardsData = encodeURIComponent(
+				JSON.stringify({
+					stageNumber: clickedStage.stage,
+					cards: matchingCards,
+					stageId: id,
+				})
+			);
+
+			navigate(`/review-card/${encodedCardsData}`);
+		}
+	};
+
 	return (
 		<div className="font-Dana min-h-screen bg-[#0f130d] text-white p-4">
 			<div className="flex items-center justify-between px-4 py-3 bg-[#192017]">
@@ -173,45 +202,51 @@ function LightnerBox() {
 				</div>
 			) : (
 				<div className="mt-4">
-					{stages.map((stage) => (
-						<div
-							key={stage.stage}
-							className={`p-4 mb-4 rounded-lg shadow-md relative ${
-								uniqueStages.some(
-									(uniqueStage) =>
-										uniqueStage.stage === stage.stage
-								)
-									? "bg-[#A5D6A7]" // Green background if stage is in uniqueStages
-									: "bg-[#EF9A9A]" // Red background otherwise
-							}`}
-						>
-							{/* 3-dot menu */}
-							<MdMoreVert
-								className="absolute top-2 left-2 text-black cursor-pointer"
-								onClick={() => handleOpenDialog(stage)}
-							/>
+					{stages.map((stage) => {
+						const isClickable = uniqueStages.some(
+							(uniqueStage) => uniqueStage.stage === stage.stage
+						);
 
-							<p className="text-right font-bold text-black">
-								مرحله: {stage.stage}
-							</p>
-							<p className="text-right font-medium text-black">
-								تعداد کلمات: {stage.counts}
-							</p>
-							<p className="text-right font-medium text-black">
-								{stage.stage === 1 ? (
-									"Storage"
-								) : stage.stage === 2 ? (
-									"Free"
-								) : (
-									<>
-										{" "}
-										روز های مرور:{" "}
-										{stage.interval.split(" ")[0]} روز
-									</>
-								)}
-							</p>
-						</div>
-					))}
+						return (
+							<div
+								key={stage.stage}
+								className={`p-4 mb-4 rounded-lg shadow-md relative ${
+									isClickable
+										? "bg-[#A5D6A7] cursor-pointer" // Add cursor-pointer for clickable stages
+										: "bg-[#EF9A9A]"
+								}`}
+								onClick={() =>
+									isClickable && handleStageClick(stage)
+								}
+							>
+								<MdMoreVert
+									className="absolute top-2 left-2 text-black cursor-pointer"
+									onClick={(e) => {
+										e.stopPropagation(); // Prevent stage click when clicking menu
+										handleOpenDialog(stage);
+									}}
+								/>
+								<p className="text-right font-bold text-black">
+									مرحله: {stage.stage}
+								</p>
+								<p className="text-right font-medium text-black">
+									تعداد کلمات: {stage.counts}
+								</p>
+								<p className="text-right font-medium text-black">
+									{stage.stage === 1 ? (
+										"Storage"
+									) : stage.stage === 2 ? (
+										"Free"
+									) : (
+										<>
+											روز های مرور:{" "}
+											{stage.interval.split(" ")[0]} روز
+										</>
+									)}
+								</p>
+							</div>
+						);
+					})}
 				</div>
 			)}
 

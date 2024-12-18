@@ -75,3 +75,25 @@ export const patchData = async (endpoint, data) => {
 		throw error;
 	}
 };
+
+// DELETE request function
+export const deleteData = async (endpoint) => {
+	try {
+		const authToken = localStorage.getItem("authToken");
+
+		// If the token is available, include it in the request headers
+		const headers = authToken
+			? {
+					Authorization: `Bearer ${authToken}`,
+			  }
+			: {};
+
+		// Make the DELETE request with the Authorization header if the token is available
+		const response = await axios.delete(endpoint, { headers });
+
+		return response.data;
+	} catch (error) {
+		console.error("API DELETE Error:", error);
+		throw error;
+	}
+};

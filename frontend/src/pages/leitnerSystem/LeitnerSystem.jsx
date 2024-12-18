@@ -15,6 +15,8 @@ function LeitnerSystem() {
 			const data = await getData("leitner/lightner-boxes/");
 			const decks = await getData("leitner/decks/");
 
+			console.log(decks);
+
 			// Extract IDs from both responses
 			const dataDeckIds = data.map((item) => item.deck); // IDs from Leitner boxes
 			const missingDecks = decks.filter(
@@ -57,8 +59,8 @@ function LeitnerSystem() {
 		fetchCategories();
 	}, []);
 
-	const handleCategoryClick = (id) => {
-		navigate(`/leitner-box/${id}`);
+	const handleCategoryClick = (categoryId, deckId) => {
+		navigate(`/leitner-box/${categoryId}/${deckId}`);
 	};
 
 	return (
@@ -86,7 +88,9 @@ function LeitnerSystem() {
 						<div
 							key={category.id}
 							className="bg-[#1f241d] text-right text-white p-4 mb-4 rounded-lg shadow-md hover:bg-[#2a3227] cursor-pointer"
-							onClick={() => handleCategoryClick(category.id)}
+							onClick={() =>
+								handleCategoryClick(category.id, category.deck)
+							}
 						>
 							{category.deck_name}
 						</div>
