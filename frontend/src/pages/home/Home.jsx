@@ -58,11 +58,11 @@ const Home = () => {
 			route: "/leitner-system",
 		},
 		{ name: "تعیین سطح", color: "bg-cyan-500", route: "/level-check" },
-		{
-			name: "پشتیبان گیری از داده ها",
-			color: "bg-orange-500",
-			route: "/backup",
-		},
+		// {
+		// 	name: "پشتیبان گیری از داده ها",
+		// 	color: "bg-orange-500",
+		// 	route: "/backup",
+		// },
 		{
 			name: "لینک اینستاگرام",
 			color: "bg-purple-500",

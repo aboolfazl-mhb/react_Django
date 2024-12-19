@@ -105,6 +105,8 @@ function AddCard() {
 
 			if (response.status === 200 || response.status === 201) {
 				alert("Card added successfully!");
+				setFrontGrammar("");
+				setBackGrammar("");
 			} else {
 				alert("Error adding card. Please try again.");
 			}

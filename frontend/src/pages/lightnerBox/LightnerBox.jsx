@@ -109,7 +109,10 @@ function LightnerBox() {
 			const requestBody = {
 				stage_intervals: updatedStages.map((stage) => ({
 					stage: stage.stage,
-					interval: stage.interval,
+					interval:
+						stage.interval === "00:00:00"
+							? "0 00:00:00"
+							: stage.interval, // تغییر مقدار interval
 				})),
 			};
 
@@ -145,10 +148,15 @@ function LightnerBox() {
 			const requestBody = {
 				stage_intervals: updatedStages.map((stage) => ({
 					stage: stage.stage,
-					interval: stage.interval,
+					interval:
+						stage.interval === "00:00:00"
+							? "0 00:00:00"
+							: stage.interval, // تغییر مقدار interval
 					counts: stage.counts,
 				})),
 			};
+
+			console.log(requestBody);
 
 			// Send the updated stages to the API
 			const response = await patchData(
