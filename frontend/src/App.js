@@ -11,6 +11,7 @@ import TextEditor from "./pages/textEditor/TextEditor.jsx";
 import LeitnerSystem from "./pages/leitnerSystem/LeitnerSystem.jsx";
 import LightnerBox from "./pages/lightnerBox/LightnerBox.jsx";
 import ReviewCard from "./pages/reviewCard/ReviewCard.jsx";
+import EditCard from "./pages/editCard/EditCard.jsx";
 
 export default function App() {
 	return (
@@ -34,6 +35,7 @@ export default function App() {
 					path="/review-card/:encodedStageData"
 					element={<ReviewCard />}
 				/>
+				<Route path="/edit-card/:cardId" element={<EditCard />} />
 			</Routes>
 		</Router>
 	);

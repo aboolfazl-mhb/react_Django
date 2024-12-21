@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import axios from "axios"; // Make sure to import axios
 import {
 	BiArrowBack,
 	BiDotsVerticalRounded,
@@ -24,21 +25,41 @@ function ReviewCard() {
 	const [isAdmin, setIsAdmin] = useState(false);
 	const [showMasteryConfirm, setShowMasteryConfirm] = useState(false);
 	const [isReversed, setIsReversed] = useState(false);
+	const [showDeckModal, setShowDeckModal] = useState(false);
+	const [decks, setDecks] = useState([]);
+	const [selectedDeck, setSelectedDeck] = useState(null);
 
 	useEffect(() => {
 		try {
 			const decodedStageData = JSON.parse(
 				decodeURIComponent(encodedStageData)
 			);
+
+			// چک کردن وجود کارت ویرایش شده در localStorage
+			const currentCardId =
+				decodedStageData.cards[currentCardIndex]?.card.id;
+			const editedCardData = localStorage.getItem(
+				`editedCard_${currentCardId}`
+			);
+
+			if (editedCardData) {
+				// جایگزینی اطلاعات کارت با نسخه ویرایش شده
+				const editedCard = JSON.parse(editedCardData);
+				decodedStageData.cards[currentCardIndex].card = editedCard;
+				// پاک کردن داده از localStorage
+				localStorage.removeItem(`editedCard_${currentCardId}`);
+			}
+
 			console.log("Decoded stage data:", decodedStageData);
 			setStageData(decodedStageData);
 		} catch (error) {
 			console.error("Error parsing stage data:", error);
-			navigate("/"); // در صورت خطا به صفحه اصلی برگردد
+			navigate("/");
 		}
-	}, [encodedStageData, navigate]);
+	}, [encodedStageData, currentCardIndex, navigate]);
 
 	const currentCard = stageData?.cards[currentCardIndex];
+	console.log(currentCard);
 
 	const toggleMenu = () => {
 		setIsMenuOpen(!isMenuOpen);
@@ -120,6 +141,15 @@ function ReviewCard() {
 			setStages(response.stage_intervals || []);
 		} catch (error) {
 			console.error("Failed to fetch Lightner box stages:", error);
+		}
+	}
+
+	async function fetchDecks() {
+		try {
+			const decks = await getData("leitner/decks/");
+			setDecks(decks);
+		} catch (error) {
+			console.error("Failed to fetch decks ");
 		}
 	}
 
@@ -257,8 +287,65 @@ function ReviewCard() {
 		setIsMenuOpen(false); // بستن منو
 	};
 
+	const handleTransferCard = async () => {
+		if (!selectedDeck) return;
+
+		try {
+			const formData = new FormData();
+
+			// اضافه کردن داده‌های کارت به formData
+
+			formData.append("deckId", selectedDeck.toString());
+			formData.append("deck", selectedDeck.toString());
+			formData.append("front_grammar", currentCard.card.front_grammar);
+			formData.append("back_grammar", currentCard.card.back_grammar);
+			if (currentCard.card.front_photo)
+				formData.append("front_photo", currentCard.card.front_photo);
+			if (currentCard.card.front_voice)
+				formData.append("front_voice", currentCard.card.front_voice);
+			if (currentCard.card.front_video)
+				formData.append("front_video", currentCard.card.front_video);
+			if (currentCard.card.back_photo)
+				formData.append("back_photo", currentCard.card.back_photo);
+			if (currentCard.card.back_voice)
+				formData.append("back_voice", currentCard.card.back_voice);
+			if (currentCard.card.back_video)
+				formData.append("back_video", currentCard.card.back_video);
+
+			console.log(formData);
+			const response = await axios.post(
+				`https://api.flashcardleitner.com/api/leitner/decks/${selectedDeck}/cards/`,
+				formData,
+				{
+					headers: {
+						Authorization: `Bearer ${localStorage.getItem(
+							"authToken"
+						)}`,
+						"Content-Type": "multipart/form-data",
+					},
+				}
+			);
+
+			if (response.status === 201) {
+				alert("کارت با موفقیت منتقل شد");
+				setShowDeckModal(false);
+				setSelectedDeck(null);
+				// حرکت به کارت بعدی
+				if (currentCardIndex < stageData.cards.length - 1) {
+					setCurrentCardIndex((prev) => prev + 1);
+				} else {
+					navigate(-1);
+				}
+			}
+		} catch (error) {
+			console.error("Error transferring card:", error);
+			alert("خطا در انتقال کارت");
+		}
+	};
+
 	useEffect(() => {
 		checkAdminStatus();
+		fetchDecks();
 	}, []);
 
 	useEffect(() => {
@@ -289,18 +376,32 @@ function ReviewCard() {
 											? "(پشت به رو)"
 											: "(رو به پشت)"}
 									</button>
-									<button className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right">
+									<button
+										className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right"
+										onClick={() => {
+											fetchDecks();
+											setShowDeckModal(true);
+											setIsMenuOpen(false);
+										}}
+									>
 										ارسال به فصل‌های دیگر
 									</button>
-									<button className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right">
+									<button
+										className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right"
+										onClick={() =>
+											navigate(
+												`/edit-card/${currentCard.card.id}`
+											)
+										}
+									>
 										ویرایش کلمه
 									</button>
-									<button className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right">
+									{/* <button className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right">
 										تلفظ لحجه امریکایی
 									</button>
 									<button className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right">
 										تلفظ لحجه بریتانیایی
-									</button>
+									</button> */}
 								</div>
 							)}
 						</div>
@@ -463,6 +564,58 @@ function ReviewCard() {
 								onClick={handleMasteryConfirm}
 							>
 								بله
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{/* show decks */}
+			{showDeckModal && (
+				<div className="fixed inset-0 z-50 overflow-auto bg-black bg-opacity-50 flex items-center justify-center">
+					<div className="relative bg-[#1a2e1a] rounded-lg w-11/12 max-w-md mx-auto p-6">
+						<h2 className="text-2xl font-bold mb-6 text-white text-center">
+							انتخاب فصل
+						</h2>
+
+						<div className="space-y-3 max-h-[60vh] overflow-y-auto">
+							{decks.map((deck) => (
+								<button
+									key={deck.id}
+									onClick={() => setSelectedDeck(deck.id)}
+									className={`w-full text-right py-3 px-4 rounded-lg transition-colors
+                            ${
+								selectedDeck === deck.id
+									? "bg-[#90be90] text-white"
+									: "bg-[#2a3a2a] text-white hover:bg-[#3a4a3a]"
+							}`}
+								>
+									{deck.name}
+								</button>
+							))}
+						</div>
+
+						<div className="mt-6 flex justify-between">
+							<button
+								onClick={() => {
+									setShowDeckModal(false);
+									setSelectedDeck(null);
+								}}
+								className="px-6 py-2 bg-gray-500 text-white rounded-full hover:bg-gray-600 transition-colors"
+							>
+								بستن
+							</button>
+							<button
+								onClick={handleTransferCard}
+								disabled={!selectedDeck}
+								className={`px-6 py-2 rounded-full transition-colors
+                        ${
+							selectedDeck
+								? "bg-[#90be90] text-white hover:bg-[#80ae80]"
+								: "bg-gray-400 text-gray-200 cursor-not-allowed"
+						}`}
+							>
+								انتقال
 							</button>
 						</div>
 					</div>
