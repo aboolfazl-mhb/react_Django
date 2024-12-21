@@ -23,6 +23,7 @@ function ReviewCard() {
 	const [isModalOpen, setIsModalOpen] = useState(false);
 	const [isAdmin, setIsAdmin] = useState(false);
 	const [showMasteryConfirm, setShowMasteryConfirm] = useState(false);
+	const [isReversed, setIsReversed] = useState(false);
 
 	useEffect(() => {
 		try {
@@ -250,6 +251,12 @@ function ReviewCard() {
 		}
 	};
 
+	const handleDisplayOrderChange = () => {
+		setIsReversed((prev) => !prev);
+		setIsFlipped(false); // برگرداندن کارت به حالت اولیه
+		setIsMenuOpen(false); // بستن منو
+	};
+
 	useEffect(() => {
 		checkAdminStatus();
 	}, []);
@@ -271,10 +278,16 @@ function ReviewCard() {
 								<BiDotsVerticalRounded className="text-xl" />
 							</button>
 
-							{/* {isMenuOpen && (
+							{isMenuOpen && (
 								<div className="absolute left-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-10">
-									<button className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right">
-										تغییر ترتیب نمایش
+									<button
+										className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right"
+										onClick={handleDisplayOrderChange}
+									>
+										تغییر ترتیب نمایش{" "}
+										{isReversed
+											? "(پشت به رو)"
+											: "(رو به پشت)"}
 									</button>
 									<button className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right">
 										ارسال به فصل‌های دیگر
@@ -289,7 +302,7 @@ function ReviewCard() {
 										تلفظ لحجه بریتانیایی
 									</button>
 								</div>
-							)} */}
+							)}
 						</div>
 						<button
 							className="p-2 text-yellow-600 hover:text-yellow-700 transition-colors"
@@ -343,10 +356,18 @@ function ReviewCard() {
 								<h2 className="text-3xl">
 									{isFlipped
 										? stripHtml(
-												currentCard.card.back_grammar
+												isReversed
+													? currentCard.card
+															.front_grammar
+													: currentCard.card
+															.back_grammar
 										  )
 										: stripHtml(
-												currentCard.card.front_grammar
+												isReversed
+													? currentCard.card
+															.back_grammar
+													: currentCard.card
+															.front_grammar
 										  )}
 								</h2>
 							</div>

@@ -123,14 +123,14 @@ function LightnerBox() {
 			);
 
 			// Check the response for success
-			if (response.status === 200) {
+			if (response) {
 				console.log(
 					"Stage intervals successfully updated on the server."
 				);
 				setStages(updatedStages); // Update the state with the new stages
 				handleCloseDialog(); // Close the dialog
 			} else {
-				console.error("Failed to update stages:", response.data);
+				console.error("Failed to update stages:");
 			}
 		} catch (error) {
 			console.error("Error saving changes:", error);
