@@ -112,8 +112,8 @@ const Login = () => {
 				{/* Links */}
 				<div className="flex justify-between items-center mt-4">
 					<a
-						href="/forgot-password"
-						className="text-sm text-blue-600 hover:underline"
+						onClick={() => navigate("/forgot-password")}
+						className="text-sm text-blue-600 hover:underline cursor-pointer"
 					>
 						رمز عبور خود را فراموش کرده اید؟
 					</a>

@@ -12,6 +12,7 @@ import LeitnerSystem from "./pages/leitnerSystem/LeitnerSystem.jsx";
 import LightnerBox from "./pages/lightnerBox/LightnerBox.jsx";
 import ReviewCard from "./pages/reviewCard/ReviewCard.jsx";
 import EditCard from "./pages/editCard/EditCard.jsx";
+import ForgotPassword from "./pages/forgotPassword/ForgotPassword.jsx";
 
 export default function App() {
 	return (
@@ -21,6 +22,7 @@ export default function App() {
 				<Route path="/login" element={<Login />} />
 				<Route path="/signup" element={<Signup />} />
 				<Route path="/verify-email" element={<VerifyEmail />} />
+				<Route path="/forgot-password" element={<ForgotPassword />} />
 				<Route path="/home" element={<Home />} />
 				<Route path="/categories" element={<Categories />} />
 				<Route path="/upload-excel" element={<UploadExcel />} />
