@@ -208,6 +208,8 @@ function ReviewCard() {
 					`leitner/cards/${currentCard.card.id}/`
 				);
 
+				console.log(response);
+
 				if (response.status === 204 || response.status === 200) {
 					// حذف موفقیت‌آمیز بود
 					if (currentCardIndex < stageData.cards.length - 1) {
@@ -450,27 +452,22 @@ function ReviewCard() {
 					<div className="flex items-center justify-center h-full p-6">
 						{currentCard && (
 							<div
-								className={`w-full text-center ${
+								className={`w-full text-center overflow-auto max-h-full ${
 									isFlipped ? "" : ""
 								}`}
 							>
-								<h2 className="text-3xl">
-									{isFlipped
-										? stripHtml(
-												isReversed
-													? currentCard.card
-															.front_grammar
-													: currentCard.card
-															.back_grammar
-										  )
-										: stripHtml(
-												isReversed
-													? currentCard.card
-															.back_grammar
-													: currentCard.card
-															.front_grammar
-										  )}
-								</h2>
+								<h2
+									className="text-3xl break-words overflow-wrap-anywhere"
+									dangerouslySetInnerHTML={{
+										__html: isFlipped
+											? isReversed
+												? currentCard.card.front_grammar
+												: currentCard.card.back_grammar
+											: isReversed
+											? currentCard.card.back_grammar
+											: currentCard.card.front_grammar,
+									}}
+								/>
 							</div>
 						)}
 					</div>

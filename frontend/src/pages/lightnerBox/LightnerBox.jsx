@@ -248,7 +248,13 @@ function LightnerBox() {
 									) : (
 										<>
 											روز های مرور:{" "}
-											{stage.interval.split(" ")[0]} روز
+											{stage.interval.split(" ")[0] ===
+											"00:00:00"
+												? "0"
+												: stage.interval.split(
+														" "
+												  )[0]}{" "}
+											روز
 										</>
 									)}
 								</p>

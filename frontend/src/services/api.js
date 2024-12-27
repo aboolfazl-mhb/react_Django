@@ -91,7 +91,7 @@ export const deleteData = async (endpoint) => {
 		// Make the DELETE request with the Authorization header if the token is available
 		const response = await axios.delete(endpoint, { headers });
 
-		return response.data;
+		return response;
 	} catch (error) {
 		console.error("API DELETE Error:", error);
 		throw error;

@@ -110,6 +110,28 @@ function EditCard() {
 		setModalVisible(false);
 	};
 
+	const modules = {
+		toolbar: [
+			[{ size: [] }],
+			["bold", "italic", "underline"],
+			[{ color: [] }, { background: [] }],
+			["clean"],
+		],
+	};
+
+	const formats = [
+		"header",
+		"bold",
+		"italic",
+		"underline",
+		"strike",
+		"color",
+		"background",
+		"font",
+		"size",
+		"align",
+	];
+
 	return (
 		<div className="font-Dana min-h-screen bg-[#0f130d] text-white p-4">
 			{/* Top Bar */}
@@ -213,8 +235,10 @@ function EditCard() {
 						<ReactQuill
 							value={editorContent}
 							onChange={setEditorContent}
+							modules={modules}
+							formats={formats}
 							theme="snow"
-							style={{ height: "400px" }} // Increase height
+							style={{ height: "400px" }}
 						/>
 						<div className="mt-20 flex justify-end gap-2">
 							<button

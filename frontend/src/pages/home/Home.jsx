@@ -49,6 +49,49 @@ const Home = () => {
 		);
 	}
 
+	const handleInstagramClick = () => {
+		const instagramUrl =
+			"https://www.instagram.com/ielts_ghorbanian?igsh=cWN6czhxdDFqNnJq";
+		const instagramAppUrl = `instagram://user?username=ielts_ghorbanian`;
+
+		// برای تشخیص موبایل
+		const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+		if (isMobile) {
+			// ابتدا تلاش می‌کنیم اپ اینستاگرام را باز کنیم
+			window.location.href = instagramAppUrl;
+
+			// اگر اپ اینستاگرام نصب نبود، بعد از مدت کوتاهی لینک وب را باز می‌کنیم
+			setTimeout(() => {
+				window.location.href = instagramUrl;
+			}, 2000);
+		} else {
+			// در دسکتاپ مستقیم به صفحه وب می‌رویم
+			window.open(instagramUrl, "_blank");
+		}
+	};
+
+	const handleTelegramClick = () => {
+		const telegramUrl = "https://t.me/Cambridgeielts_13_18";
+		const telegramAppUrl = "tg://resolve?domain=Cambridgeielts_13_18";
+
+		// برای تشخیص موبایل
+		const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+		if (isMobile) {
+			// ابتدا تلاش می‌کنیم اپ تلگرام را باز کنیم
+			window.location.href = telegramAppUrl;
+
+			// اگر اپ تلگرام نصب نبود، بعد از مدت کوتاهی لینک وب را باز می‌کنیم
+			setTimeout(() => {
+				window.location.href = telegramUrl;
+			}, 2000);
+		} else {
+			// در دسکتاپ مستقیم به صفحه وب می‌رویم
+			window.open(telegramUrl, "_blank");
+		}
+	};
+
 	// Define the list of buttons for normal users
 	const items = [
 		{ name: "افزودن لغت", color: "bg-red-400", route: "/categories" },
@@ -66,10 +109,16 @@ const Home = () => {
 		{
 			name: "لینک اینستاگرام",
 			color: "bg-purple-500",
-			route: "/instagram-link",
+			route: "#",
+			onClick: handleInstagramClick,
 		},
 		{ name: "درباره برنامه", color: "bg-gray-700", route: "/about" },
-		{ name: "سوالات متداول", color: "bg-green-500", route: "/faq" },
+		{
+			name: "سوالات متداول",
+			color: "bg-green-500",
+			route: "#",
+			onClick: handleTelegramClick,
+		},
 	];
 
 	return (
@@ -85,7 +134,13 @@ const Home = () => {
 					<button
 						key={index}
 						className={`w-full py-3 rounded-lg text-white font-bold ${item.color} shadow-md hover:opacity-90`}
-						onClick={() => navigate(item.route)}
+						onClick={() => {
+							if (item.onClick) {
+								item.onClick();
+							} else {
+								navigate(item.route);
+							}
+						}}
 					>
 						{item.name}
 					</button>
