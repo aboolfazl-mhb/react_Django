@@ -11,18 +11,18 @@ DEBUG = True
 
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
     'http://127.0.0.1',
-    'https://api.flashcardleitner.com',
+    'https://apiweb.flashcardleitner.com',
 ])
 
 CSRF_TRUSTED_ORIGINS = env.list('TRUSTED_ORIGINS', default=[
     'http://127.0.0.1',
-    'https://api.flashcardleitner.com',
+    'https://apiweb.flashcardleitner.com',
 ])
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[
     '127.0.0.1',
     'localhost',
-    'api.flashcardleitner.com',
+    'apiweb.flashcardleitner.com',
 ])
 # Application definition
 LOCAL_APPS = [
