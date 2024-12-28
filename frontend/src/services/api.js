@@ -6,7 +6,6 @@ const axios = Axios.create({
 	baseURL: API_SERVER,
 	headers: {
 		"Content-Type": "application/json",
-		"X-Client-Type": "web",
 	},
 });
 
