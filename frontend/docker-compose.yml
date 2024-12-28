@@ -27,5 +27,4 @@ services:
       - "traefik.http.routers.frontend-secure.tls.options=default"
       - "traefik.http.routers.frontend-secure.tls.certresolver=mycert"
       - "traefik.http.routers.frontend-secure.service=frontend-secure"
-      - "traefik.http.routers.frontend-secure.rule=Headers(`X-Client-Type`, `web`)"
       - "traefik.http.services.frontend-secure.loadbalancer.server.port=3006"

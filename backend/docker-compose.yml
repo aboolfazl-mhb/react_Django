@@ -48,6 +48,7 @@ services:
       - "traefik.http.routers.backend-secure.tls.options=default"
       - "traefik.http.routers.backend-secure.tls.certresolver=mycert"
       - "traefik.http.routers.backend-secure.service=backend-secure"
+      - "traefik.http.routers.backend-secure.rule=Headers(`X-Client-Type`, `web`)"
       - "traefik.http.services.backend-secure.loadbalancer.server.port=8000"
 
 volumes:
