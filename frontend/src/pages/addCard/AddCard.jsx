@@ -91,7 +91,7 @@ function AddCard() {
 
 			// Send the request to the backend
 			const response = await axios.post(
-				`https://api.flashcardleitner.com/api/leitner/decks/${deckId}/cards/`,
+				`https://apiweb.flashcardleitner.com/api/leitner/decks/${deckId}/cards/`,
 				formData,
 				{
 					headers: {

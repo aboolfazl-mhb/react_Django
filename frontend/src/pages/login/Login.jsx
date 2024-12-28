@@ -112,7 +112,7 @@ const Login = () => {
 				{/* Links */}
 				<div className="flex justify-between items-center mt-4">
 					<a
-						onClick={() => navigate("/forgot-password")}
+						href="https://apiweb.flashcardleitner.com/password-reset/"
 						className="text-sm text-blue-600 hover:underline cursor-pointer"
 					>
 						رمز عبور خود را فراموش کرده اید؟

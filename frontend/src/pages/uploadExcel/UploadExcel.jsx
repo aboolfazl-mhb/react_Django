@@ -27,7 +27,7 @@ const UploadExcel = () => {
 		try {
 			setIsLoading(true);
 			const response = await axios.post(
-				`https://api.flashcardleitner.com/api/leitner/upload-excel/`,
+				`https://apiweb.flashcardleitner.com/api/leitner/upload-excel/`,
 				formData,
 				{
 					headers: {

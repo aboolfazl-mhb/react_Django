@@ -316,7 +316,7 @@ function ReviewCard() {
 
 			console.log(formData);
 			const response = await axios.post(
-				`https://api.flashcardleitner.com/api/leitner/decks/${selectedDeck}/cards/`,
+				`https://apiweb.flashcardleitner.com/api/leitner/decks/${selectedDeck}/cards/`,
 				formData,
 				{
 					headers: {
