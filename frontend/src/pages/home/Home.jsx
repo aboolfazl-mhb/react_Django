@@ -8,35 +8,26 @@ const Home = () => {
 	const [isAdmin, setIsAdmin] = useState(false);
 	const [loading, setLoading] = useState(true);
 
-	useEffect(() => {
-		const checkUserAdminStatus = async () => {
-			// Check if the user is logged in (assume authToken is stored in localStorage)
-			const authToken = localStorage.getItem("authToken");
+	const checkUserAdminStatus = async () => {
+		try {
+			// Make the API call to check admin status
+			const response = await getData("users/is-admin/");
 
-			if (!authToken) {
-				// If not logged in, redirect to the login page
-				navigate("/");
-				return;
-			}
-
-			try {
-				// Make the API call to check admin status
-				const response = await getData("users/is-admin/");
-
-				// If the response indicates the user is an admin, set the state to true
-				if (response.is_admin) {
-					setIsAdmin(true);
-				} else {
-					setIsAdmin(false);
-				}
-			} catch (error) {
-				console.error("Error checking admin status:", error);
+			// If the response indicates the user is an admin, set the state to true
+			if (response.is_admin) {
+				setIsAdmin(true);
+			} else {
 				setIsAdmin(false);
-			} finally {
-				setLoading(false); // Stop loading once the API call is completed
 			}
-		};
+		} catch (error) {
+			console.error("Error checking admin status:", error);
+			setIsAdmin(false);
+		} finally {
+			setLoading(false); // Stop loading once the API call is completed
+		}
+	};
 
+	useEffect(() => {
 		checkUserAdminStatus();
 	}, [navigate]);
 
@@ -101,11 +92,6 @@ const Home = () => {
 			route: "/leitner-system",
 		},
 		{ name: "تعیین سطح", color: "bg-cyan-500", route: "/level-check" },
-		// {
-		// 	name: "پشتیبان گیری از داده ها",
-		// 	color: "bg-orange-500",
-		// 	route: "/backup",
-		// },
 		{
 			name: "لینک اینستاگرام",
 			color: "bg-purple-500",

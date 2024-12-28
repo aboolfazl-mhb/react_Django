@@ -1,4 +1,9 @@
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import {
+	BrowserRouter as Router,
+	Routes,
+	Route,
+	Navigate,
+} from "react-router-dom";
 import LoginSignupScreen from "./pages/loginSignup/LoginSignup.jsx";
 import Login from "./pages/login/Login.jsx";
 import Signup from "./pages/signup/Signup.jsx";
@@ -13,31 +18,128 @@ import LightnerBox from "./pages/lightnerBox/LightnerBox.jsx";
 import ReviewCard from "./pages/reviewCard/ReviewCard.jsx";
 import EditCard from "./pages/editCard/EditCard.jsx";
 import ForgotPassword from "./pages/forgotPassword/ForgotPassword.jsx";
+import ProtectedRoute from "./components/ProtectedRoute";
+import Admin from "./pages/admin/Admin.jsx";
+import GroupManagement from "./pages/admin/GroupManagement.jsx";
 
 export default function App() {
+	const authToken = localStorage.getItem("authToken");
+
 	return (
 		<Router>
 			<Routes>
-				<Route path="/" element={<LoginSignupScreen />} />
+				{/* Root route with conditional rendering */}
+				<Route
+					path="/"
+					element={
+						authToken ? (
+							<Navigate to="/home" replace />
+						) : (
+							<LoginSignupScreen />
+						)
+					}
+				/>
+
+				{/* Auth routes */}
 				<Route path="/login" element={<Login />} />
 				<Route path="/signup" element={<Signup />} />
 				<Route path="/verify-email" element={<VerifyEmail />} />
 				<Route path="/forgot-password" element={<ForgotPassword />} />
-				<Route path="/home" element={<Home />} />
-				<Route path="/categories" element={<Categories />} />
-				<Route path="/upload-excel" element={<UploadExcel />} />
-				<Route path="/add-card" element={<AddCard />} />
-				<Route path="/text-editor" element={<TextEditor />} />
-				<Route path="/leitner-system" element={<LeitnerSystem />} />
+
+				{/* Protected routes */}
+				<Route
+					path="/home"
+					element={
+						<ProtectedRoute>
+							<Home />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/categories"
+					element={
+						<ProtectedRoute>
+							<Categories />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/upload-excel"
+					element={
+						<ProtectedRoute>
+							<UploadExcel />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/add-card"
+					element={
+						<ProtectedRoute>
+							<AddCard />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/text-editor"
+					element={
+						<ProtectedRoute>
+							<TextEditor />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/leitner-system"
+					element={
+						<ProtectedRoute>
+							<LeitnerSystem />
+						</ProtectedRoute>
+					}
+				/>
 				<Route
 					path="/leitner-box/:id/:deckId"
-					element={<LightnerBox />}
+					element={
+						<ProtectedRoute>
+							<LightnerBox />
+						</ProtectedRoute>
+					}
 				/>
 				<Route
 					path="/review-card/:encodedStageData"
-					element={<ReviewCard />}
+					element={
+						<ProtectedRoute>
+							<ReviewCard />
+						</ProtectedRoute>
+					}
 				/>
-				<Route path="/edit-card/:cardId" element={<EditCard />} />
+				<Route
+					path="/edit-card/:cardId"
+					element={
+						<ProtectedRoute>
+							<EditCard />
+						</ProtectedRoute>
+					}
+				/>
+
+				<Route
+					path="/admin"
+					element={
+						<ProtectedRoute>
+							<Admin />
+						</ProtectedRoute>
+					}
+				/>
+
+				<Route
+					path="/group-management/:groupId"
+					element={
+						<ProtectedRoute>
+							<GroupManagement />
+						</ProtectedRoute>
+					}
+				/>
+
+				{/* Catch all route */}
+				<Route path="*" element={<Navigate to="/" replace />} />
 			</Routes>
 		</Router>
 	);
