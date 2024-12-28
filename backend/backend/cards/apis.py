@@ -193,6 +193,7 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         """
         Update stage intervals and associated cards in the LightnerBox.
+        Add stages if they do not exist, and update their intervals.
         Remove stages not in the input, and move their cards to stage 1.
         """
         lightner_box = serializer.instance
@@ -223,32 +224,42 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
             except ValueError:
                 raise ValidationError({"interval": f"Invalid interval format: {interval}. Use 'days HH:MM:SS' format."})
 
-            # Update the stage interval and process cards
+            # Update or create the stage interval and process cards
             try:
+                # Try to get the existing StageInterval
                 stage_interval = lightner_box.stage_intervals.get(stage=stage)
                 previous_interval = stage_interval.interval
 
-                # Calculate the difference
+                # Calculate the difference in intervals
                 add_interval = interval_timedelta - previous_interval
-                # Update stage interval
+
+                # Update the stage interval
                 stage_interval.interval = interval_timedelta
                 stage_interval.save()
-
-                # Update cards in this stage
-                cards_to_update = LightnerBoxCard.objects.filter(
-                    lightner_box=lightner_box,
-                    stage=stage
-                )
-                for card in cards_to_update:
-                    if interval_timedelta.total_seconds() == 0:
-                        # If interval is zero, set next_review to now
-                        card.next_review = now()
-                    else:
-                        # Otherwise, add the difference
-                        card.next_review = card.next_review + add_interval
-                    card.save()
             except StageInterval.DoesNotExist:
-                raise ValidationError({"stage_intervals": f"Stage {stage} does not exist in this LightnerBox."})
+                # If the StageInterval doesn't exist, create it
+                stage_interval = StageInterval.objects.create(
+                    lightner_box=lightner_box,
+                    stage=stage,
+                    interval=interval_timedelta
+                )
+                # Since it didn't exist before, the previous interval is zero
+                previous_interval = timedelta(seconds=0)
+                add_interval = interval_timedelta - previous_interval
+
+            # Update cards in this stage
+            cards_to_update = LightnerBoxCard.objects.filter(
+                lightner_box=lightner_box,
+                stage=stage
+            )
+            for card in cards_to_update:
+                if interval_timedelta.total_seconds() == 0:
+                    # If interval is zero, set next_review to now
+                    card.next_review = now()
+                else:
+                    # Otherwise, adjust the next_review by the difference
+                    card.next_review = card.next_review + add_interval
+                card.save()
 
         # Handle stages not in the input
         existing_stages = StageInterval.objects.filter(lightner_box=lightner_box).exclude(stage__in=stages_in_input)
