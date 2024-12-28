@@ -332,7 +332,7 @@ class ReviewViewSet(viewsets.ViewSet):
                 if lightner_box_card.stage < stage:
                     intervals = StageInterval.objects.filter(
                         lightner_box=lightner_box_card.lightner_box,
-                        stage__range=(lightner_box_card.stage, stage - 1)
+                        stage__range=(lightner_box_card.stage, stage)
                     ).values_list('interval', flat=True)
 
                     total_interval = sum((interval.total_seconds() for interval in intervals), 0)

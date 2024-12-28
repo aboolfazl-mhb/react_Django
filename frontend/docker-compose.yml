@@ -1,0 +1,31 @@
+networks:
+  default:
+    name: web_net
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ui
+    restart: always
+    ports:
+      - "6060:6060"
+    command: sh -c "npm start"
+    environment:
+      - REACT_APP_frontend_SERVER=django:8000/api/
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web_net"
+      - "traefik.http.routers.frontend.entrypoints=http"
+      - "traefik.http.routers.frontend.rule=Host(`flashcardleitner.com`)"
+      - "traefik.http.routers.frontend.service=frontend-secure"
+      - "traefik.http.routers.frontend.middlewares=https-redirect"
+      - "traefik.http.routers.frontend-secure.entrypoints=https"
+      - "traefik.http.routers.frontend-secure.rule=Host(`flashcardleitner.com`)"
+      - "traefik.http.routers.frontend-secure.tls=true"
+      - "traefik.http.routers.frontend-secure.tls.options=default"
+      - "traefik.http.routers.frontend-secure.tls.certresolver=mycert"
+      - "traefik.http.routers.frontend-secure.service=frontend-secure"
+      - "traefik.http.routers.frontend-secure.rule=Headers(`X-Client-Type`, `web`)"
+      - "traefik.http.services.frontend-secure.loadbalancer.server.port=3006"
