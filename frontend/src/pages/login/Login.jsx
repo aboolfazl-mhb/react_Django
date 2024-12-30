@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { MdVisibility, MdVisibilityOff } from "react-icons/md";
 // files
@@ -20,7 +21,7 @@ const Login = () => {
 		setErrorMessage("");
 
 		try {
-			const response = await postData("auth/jwt/login/", {
+			const response = await axios.post("auth/jwt/login/", {
 				email: userName,
 				password: password,
 			});

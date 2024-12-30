@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { MdVisibility, MdVisibilityOff } from "react-icons/md";
 import { postData } from "../../services/api"; // Import the postData function
@@ -51,7 +52,7 @@ const Signup = () => {
 			};
 
 			// Send the signup request to the backend
-			await postData("users/register/", requestData);
+			await axios.post("users/register/", requestData);
 
 			setSuccessMessage("ثبت نام با موفقیت انجام شد!");
 			setTimeout(

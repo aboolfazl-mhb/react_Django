@@ -183,13 +183,6 @@ function ReviewCard() {
 	};
 
 	const checkAdminStatus = async () => {
-		const authToken = localStorage.getItem("authToken");
-
-		if (!authToken) {
-			navigate("/");
-			return;
-		}
-
 		try {
 			const response = await getData("users/is-admin/");
 			setIsAdmin(response.is_admin);
