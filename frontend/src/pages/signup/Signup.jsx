@@ -52,7 +52,7 @@ const Signup = () => {
 			};
 
 			// Send the signup request to the backend
-			await axios.post("users/register/", requestData);
+			await postData("users/register/", requestData);
 
 			setSuccessMessage("ثبت نام با موفقیت انجام شد!");
 			setTimeout(

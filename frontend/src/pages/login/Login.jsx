@@ -21,7 +21,7 @@ const Login = () => {
 		setErrorMessage("");
 
 		try {
-			const response = await axios.post("auth/jwt/login/", {
+			const response = await postData("auth/jwt/login/", {
 				email: userName,
 				password: password,
 			});
