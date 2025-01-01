@@ -162,7 +162,7 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return LightnerBox.objects.filter(user=self.request.user)
+        return LightnerBox.objects.filter(user=self.request.user, deck__group__in=self.request.user.groups.all())
 
     def perform_create(self, serializer):
         lightner_box = serializer.save(user=self.request.user)
@@ -293,14 +293,19 @@ class ReviewViewSet(viewsets.ViewSet):
         Retrieve cards that are due for review in the specified LightnerBox.
         """
         try:
-            lightner_box = LightnerBox.objects.get(pk=lightner_box_pk, user=request.user)
+            
+            lightner_box = LightnerBox.objects.get(
+                pk=lightner_box_pk,
+                user=request.user,
+                deck__group__in=self.request.user.groups.all(),
+            )
         except LightnerBox.DoesNotExist:
             return Response({"detail": "LightnerBox not found."}, status=status.HTTP_404_NOT_FOUND)
 
         now = timezone.now()
         due_cards = LightnerBoxCard.objects.filter(
             lightner_box=lightner_box,
-            next_review__lte=now
+            next_review__lte=now,
         )
 
         stage = request.query_params.get('stage')
