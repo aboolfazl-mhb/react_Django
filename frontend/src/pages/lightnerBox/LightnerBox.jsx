@@ -183,15 +183,18 @@ function LightnerBox() {
 				(item) => item.stage === clickedStage.stage
 			);
 
-			const encodedCardsData = encodeURIComponent(
-				JSON.stringify({
-					stageNumber: clickedStage.stage,
-					cards: matchingCards,
-					stageId: id,
-				})
+			const stageData = {
+				stageNumber: clickedStage.stage,
+				cards: matchingCards,
+				stageId: id,
+			};
+
+			// ابتدا داده را به UTF-8 encode می‌کنیم و سپس به Base64 تبدیل می‌کنیم
+			const encodedData = btoa(
+				encodeURIComponent(JSON.stringify(stageData))
 			);
 
-			navigate(`/review-card/${encodedCardsData}`);
+			navigate(`/review-card/${encodedData}`);
 		}
 	};
 

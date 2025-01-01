@@ -63,7 +63,7 @@ const Home = () => {
 	};
 
 	const handleTelegramClick = () => {
-		const telegramUrl = "https://t.me/Cambridgeielts_13_18";
+		const telegramUrl = "https://t.me/+1NjakGyNo50yYjU0";
 		const telegramAppUrl = "tg://resolve?domain=Cambridgeielts_13_18";
 
 		// برای تشخیص موبایل

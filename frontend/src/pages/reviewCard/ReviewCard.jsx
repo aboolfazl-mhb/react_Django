@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios"; // Make sure to import axios
 import {
 	BiArrowBack,
@@ -29,11 +29,12 @@ function ReviewCard() {
 	const [decks, setDecks] = useState([]);
 	const [selectedDeck, setSelectedDeck] = useState(null);
 
+	// در ReviewCard component:
 	useEffect(() => {
 		try {
-			const decodedStageData = JSON.parse(
-				decodeURIComponent(encodedStageData)
-			);
+			// ابتدا از Base64 decode می‌کنیم و سپس از UTF-8 decode می‌کنیم
+			const decodedJson = decodeURIComponent(atob(encodedStageData));
+			const decodedStageData = JSON.parse(decodedJson);
 
 			// چک کردن وجود کارت ویرایش شده در localStorage
 			const currentCardId =
@@ -43,10 +44,8 @@ function ReviewCard() {
 			);
 
 			if (editedCardData) {
-				// جایگزینی اطلاعات کارت با نسخه ویرایش شده
 				const editedCard = JSON.parse(editedCardData);
 				decodedStageData.cards[currentCardIndex].card = editedCard;
-				// پاک کردن داده از localStorage
 				localStorage.removeItem(`editedCard_${currentCardId}`);
 			}
 
