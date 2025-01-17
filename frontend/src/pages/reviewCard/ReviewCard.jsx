@@ -29,14 +29,14 @@ function ReviewCard() {
 	const [decks, setDecks] = useState([]);
 	const [selectedDeck, setSelectedDeck] = useState(null);
 
-	// در ReviewCard component:
+	// Decode data from URL params and handle edited card (if any)
 	useEffect(() => {
 		try {
-			// ابتدا از Base64 decode می‌کنیم و سپس از UTF-8 decode می‌کنیم
+			// Decode Base64
 			const decodedJson = decodeURIComponent(atob(encodedStageData));
 			const decodedStageData = JSON.parse(decodedJson);
 
-			// چک کردن وجود کارت ویرایش شده در localStorage
+			// Check if there's an edited card in localStorage
 			const currentCardId =
 				decodedStageData.cards[currentCardIndex]?.card.id;
 			const editedCardData = localStorage.getItem(
@@ -60,19 +60,23 @@ function ReviewCard() {
 	const currentCard = stageData?.cards[currentCardIndex];
 	console.log(currentCard);
 
+	// Toggle menu (3 dots)
 	const toggleMenu = () => {
 		setIsMenuOpen(!isMenuOpen);
 	};
 
+	// Flip card
 	const handleCardFlip = () => {
 		setIsFlipped(!isFlipped);
 	};
 
+	// Strips HTML tags to plain text
 	const stripHtml = (html) => {
 		const doc = new DOMParser().parseFromString(html, "text/html");
 		return doc.body.textContent || "";
 	};
 
+	// Approve/disapprove card (move to next stage, or reset, etc.)
 	const submitReview = async (action) => {
 		try {
 			let requestBody;
@@ -97,22 +101,17 @@ function ReviewCard() {
 
 			console.log("API Response:", response);
 
-			// اگر پاسخ موفقیت‌آمیز بود (با بررسی detail)
 			if (
 				response &&
 				(response.detail === "Card stage updated successfully." ||
 					response.detail === "Card updated successfully.")
 			) {
-				// حرکت به کارت بعدی
+				// Move to next card
 				if (currentCardIndex < stageData.cards.length - 1) {
-					setCurrentCardIndex((prev) => {
-						console.log("Moving to next card:", prev + 1);
-						return prev + 1;
-					});
-					setIsFlipped(false); // برگرداندن کارت به حالت اول
+					setCurrentCardIndex((prev) => prev + 1);
+					setIsFlipped(false);
 				} else {
-					// اگر آخرین کارت بود
-					console.log("No more cards, navigating back");
+					// If it was the last card, go back
 					navigate(-1);
 				}
 			} else {
@@ -127,22 +126,21 @@ function ReviewCard() {
 		console.log("Current card index changed to:", currentCardIndex);
 	}, [currentCardIndex]);
 
+	// Fetch stages from the backend
 	async function fetchStages() {
+		if (!stageData) return;
 		try {
-			// Fetch the Lightner box data for the given deck ID
 			const response = await getData(
 				`leitner/lightner-boxes/${stageData.stageId}/`
 			);
-
 			console.log(response.stage_intervals);
-
-			// Update the state with the fetched stages
 			setStages(response.stage_intervals || []);
 		} catch (error) {
 			console.error("Failed to fetch Lightner box stages:", error);
 		}
 	}
 
+	// Fetch all decks (to transfer a card to another deck)
 	async function fetchDecks() {
 		try {
 			const decks = await getData("leitner/decks/");
@@ -152,6 +150,7 @@ function ReviewCard() {
 		}
 	}
 
+	// Move card to a specific stage
 	const handleGoToStage = async (selectedStage) => {
 		try {
 			const requestBody = {
@@ -166,7 +165,7 @@ function ReviewCard() {
 			);
 
 			if (response.detail) {
-				// Move to next card after successful stage update
+				// Move to next card
 				if (currentCardIndex < stageData.cards.length - 1) {
 					setCurrentCardIndex((prev) => prev + 1);
 					setIsFlipped(false);
@@ -177,10 +176,11 @@ function ReviewCard() {
 		} catch (error) {
 			console.error("Error updating stage:", error);
 		} finally {
-			setIsModalOpen(false); // Close modal after action
+			setIsModalOpen(false);
 		}
 	};
 
+	// Check if user is admin
 	const checkAdminStatus = async () => {
 		try {
 			const response = await getData("users/is-admin/");
@@ -191,6 +191,7 @@ function ReviewCard() {
 		}
 	};
 
+	// Delete current card (admin only)
 	const handleDeleteCard = async () => {
 		if (!currentCard || !isAdmin) return;
 
@@ -203,12 +204,10 @@ function ReviewCard() {
 				console.log(response);
 
 				if (response.status === 204 || response.status === 200) {
-					// حذف موفقیت‌آمیز بود
+					// Move to next card or go back if last card
 					if (currentCardIndex < stageData.cards.length - 1) {
-						// رفتن به کارت بعدی
 						setCurrentCardIndex((prev) => prev + 1);
 					} else {
-						// برگشت به صفحه قبل اگر آخرین کارت بود
 						navigate(-1);
 					}
 				}
@@ -219,11 +218,13 @@ function ReviewCard() {
 		}
 	};
 
+	// Returns highest stage number
 	const getHighestStage = () => {
 		if (!stages || stages.length === 0) return null;
 		return Math.max(...stages.map((stage) => stage.stage));
 	};
 
+	// User claims mastery (move card to highest stage)
 	const handleTrophyClick = () => {
 		setShowMasteryConfirm(true);
 	};
@@ -248,7 +249,7 @@ function ReviewCard() {
 			);
 
 			if (response.detail) {
-				// Move to next card after successful update
+				// Move to next card
 				if (currentCardIndex < stageData.cards.length - 1) {
 					setCurrentCardIndex((prev) => prev + 1);
 					setIsFlipped(false);
@@ -264,41 +265,41 @@ function ReviewCard() {
 		}
 	};
 
+	// Go to previous card
 	const handlePreviousCard = () => {
 		if (currentCardIndex > 0) {
 			setCurrentCardIndex((prev) => prev - 1);
-			setIsFlipped(false); // برگرداندن کارت به حالت اولیه
+			setIsFlipped(false);
 		} else {
-			// اگر در اولین کارت هستیم، می‌توانیم یک پیام نمایش دهیم
 			alert("این اولین کارت است");
-			// یا از یک toast استفاده کنید
 		}
 	};
 
+	// Change the display order (front-back or back-front)
 	const handleDisplayOrderChange = () => {
 		setIsReversed((prev) => !prev);
-		setIsFlipped(false); // برگرداندن کارت به حالت اولیه
-		setIsMenuOpen(false); // بستن منو
+		setIsFlipped(false);
+		setIsMenuOpen(false);
 	};
 
+	// Transfer card to another deck
 	const handleTransferCard = async () => {
 		if (!selectedDeck) return;
 
 		try {
 			const formData = new FormData();
-
-			// اضافه کردن داده‌های کارت به formData
-
 			formData.append("deckId", selectedDeck.toString());
 			formData.append("deck", selectedDeck.toString());
 			formData.append("front_grammar", currentCard.card.front_grammar);
 			formData.append("back_grammar", currentCard.card.back_grammar);
+
 			if (currentCard.card.front_photo)
 				formData.append("front_photo", currentCard.card.front_photo);
 			if (currentCard.card.front_voice)
 				formData.append("front_voice", currentCard.card.front_voice);
 			if (currentCard.card.front_video)
 				formData.append("front_video", currentCard.card.front_video);
+
 			if (currentCard.card.back_photo)
 				formData.append("back_photo", currentCard.card.back_photo);
 			if (currentCard.card.back_voice)
@@ -307,6 +308,7 @@ function ReviewCard() {
 				formData.append("back_video", currentCard.card.back_video);
 
 			console.log(formData);
+
 			const response = await axios.post(
 				`https://apiweb.flashcardleitner.com/api/leitner/decks/${selectedDeck}/cards/`,
 				formData,
@@ -324,7 +326,7 @@ function ReviewCard() {
 				alert("کارت با موفقیت منتقل شد");
 				setShowDeckModal(false);
 				setSelectedDeck(null);
-				// حرکت به کارت بعدی
+
 				if (currentCardIndex < stageData.cards.length - 1) {
 					setCurrentCardIndex((prev) => prev + 1);
 				} else {
@@ -337,11 +339,13 @@ function ReviewCard() {
 		}
 	};
 
+	// On mount, check if user is admin and fetch decks
 	useEffect(() => {
 		checkAdminStatus();
 		fetchDecks();
 	}, []);
 
+	// Fetch stages whenever stageData is ready
 	useEffect(() => {
 		if (stageData) {
 			fetchStages();
@@ -353,12 +357,13 @@ function ReviewCard() {
 			{/* Header */}
 			<div className="bg-white shadow px-4 py-2">
 				<div className="flex items-center justify-between">
+					{/* Left Section (buttons) */}
 					<div className="flex items-center">
 						<div className="relative">
 							<button className="p-2" onClick={toggleMenu}>
-								<BiDotsVerticalRounded className="text-xl" />
+								<BiDotsVerticalRounded className="text-xl text-gray-800" />
 							</button>
-
+							{/* Menu Dropdown */}
 							{isMenuOpen && (
 								<div className="absolute left-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-10">
 									<button
@@ -384,21 +389,16 @@ function ReviewCard() {
 										className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right"
 										onClick={() =>
 											navigate(
-												`/edit-card/${currentCard.card.id}`
+												`/edit-card/${currentCard?.card?.id}`
 											)
 										}
 									>
 										ویرایش کلمه
 									</button>
-									{/* <button className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right">
-										تلفظ لحجه امریکایی
-									</button>
-									<button className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right">
-										تلفظ لحجه بریتانیایی
-									</button> */}
 								</div>
 							)}
 						</div>
+
 						<button
 							className="p-2 text-yellow-600 hover:text-yellow-700 transition-colors"
 							onClick={handleTrophyClick}
@@ -427,8 +427,12 @@ function ReviewCard() {
 							</button>
 						)}
 					</div>
+
+					{/* Title */}
 					<div className="flex items-center">
-						<h1 className="text-xl mr-4">بررسی کارت</h1>
+						<h1 className="text-xl mr-4 text-gray-800">
+							بررسی کارت
+						</h1>
 					</div>
 				</div>
 			</div>
@@ -436,20 +440,16 @@ function ReviewCard() {
 			{/* Main Card */}
 			<div className="flex-1 flex items-center justify-center p-4">
 				<div
-					className={`w-full max-w-md aspect-[3/4] bg-white rounded-xl shadow-lg cursor-pointer transform transition-transform duration-500 ${
-						isFlipped ? "rotate-y-180" : ""
-					}`}
+					className={`w-full max-w-md aspect-[3/4] bg-white rounded-xl shadow-lg 
+                      cursor-pointer transform transition-transform duration-500 
+                      ${isFlipped ? "rotate-y-180" : ""}`}
 					onClick={handleCardFlip}
 				>
 					<div className="flex items-center justify-center h-full p-6">
 						{currentCard && (
-							<div
-								className={`w-full text-center overflow-auto max-h-full ${
-									isFlipped ? "" : ""
-								}`}
-							>
+							<div className="w-full text-center overflow-auto max-h-full">
 								<h2
-									className="text-3xl break-words overflow-wrap-anywhere"
+									className="text-3xl break-words"
 									dangerouslySetInnerHTML={{
 										__html: isFlipped
 											? isReversed
@@ -470,19 +470,19 @@ function ReviewCard() {
 			<div className="bg-gray-200 p-4">
 				<div className="flex justify-around max-w-md mx-auto">
 					<button
-						className="bg-red-500 text-white px-8 py-2 rounded-full"
+						className="bg-red-500 text-white px-8 py-2 rounded-full hover:bg-red-600 transition-colors"
 						onClick={() => submitReview("disapprove")}
 					>
 						<BiX className="text-2xl" />
 					</button>
 					<button
-						className="bg-blue-900 text-white px-8 py-2 rounded-full"
+						className="bg-blue-900 text-white px-8 py-2 rounded-full hover:bg-blue-800 transition-colors"
 						onClick={() => setIsModalOpen(true)}
 					>
 						برو به
 					</button>
 					<button
-						className="bg-green-500 text-white px-8 py-2 rounded-full"
+						className="bg-green-500 text-white px-8 py-2 rounded-full hover:bg-green-600 transition-colors"
 						onClick={() => submitReview("approve")}
 					>
 						<BiCheck className="text-2xl" />
@@ -490,20 +490,20 @@ function ReviewCard() {
 				</div>
 			</div>
 
-			{/* Custom Modal */}
+			{/* Custom Modal (Select Stage) */}
 			{isModalOpen && (
 				<div className="fixed inset-0 z-50 overflow-auto bg-black bg-opacity-50 flex items-center justify-center">
-					<div className="relative bg-[#1a2e1a] rounded-lg w-11/12 max-w-md mx-auto p-6">
+					<div className="relative bg-white text-gray-800 rounded-lg w-11/12 max-w-md mx-auto p-6">
 						{/* Close button */}
 						<button
 							onClick={() => setIsModalOpen(false)}
-							className="absolute top-4 left-4 text-gray-400 hover:text-white"
+							className="absolute top-4 left-4 text-gray-400 hover:text-gray-600 transition-colors"
 						>
 							<BiX className="text-2xl" />
 						</button>
 
 						{/* Modal Header */}
-						<h2 className="text-2xl font-bold mb-6 text-white text-center">
+						<h2 className="text-2xl font-bold mb-6 text-center">
 							انتخاب استیج
 						</h2>
 
@@ -516,7 +516,9 @@ function ReviewCard() {
 										handleGoToStage(stage.stage);
 										setIsModalOpen(false);
 									}}
-									className="w-full text-right py-3 px-4 bg-[#2a3a2a] hover:bg-[#3a4a3a] text-white rounded-lg transition-colors"
+									className="w-full text-right py-3 px-4 bg-gray-100 
+                             hover:bg-gray-200 text-gray-800 
+                             rounded-lg transition-colors"
 								>
 									<span>برو به مرحله:‌ {stage.stage}</span>
 								</button>
@@ -526,7 +528,7 @@ function ReviewCard() {
 						{/* Close Button at Bottom */}
 						<button
 							onClick={() => setIsModalOpen(false)}
-							className="mt-6 w-full py-2 bg-[#90be90] hover:bg-[#80ae80] text-white rounded-full transition-colors"
+							className="mt-6 w-full py-2 bg-green-500 text-white hover:bg-green-600 rounded-full transition-colors"
 						>
 							بستن
 						</button>
@@ -534,22 +536,22 @@ function ReviewCard() {
 				</div>
 			)}
 
-			{/* Confirmation Modal */}
+			{/* Confirmation Modal (Trophy) */}
 			{showMasteryConfirm && (
 				<div className="fixed inset-0 z-50 overflow-auto bg-black bg-opacity-50 flex items-center justify-center">
-					<div className="bg-white rounded-lg p-6 max-w-sm mx-4">
+					<div className="bg-white rounded-lg p-6 max-w-sm mx-4 text-gray-800">
 						<h3 className="text-lg font-semibold mb-4 text-right">
 							آیا مطمئن هستید به این کلمه مسلط هستید؟
 						</h3>
 						<div className="flex justify-end space-x-4">
 							<button
-								className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
+								className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 transition-colors"
 								onClick={() => setShowMasteryConfirm(false)}
 							>
 								خیر
 							</button>
 							<button
-								className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 mr-4"
+								className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 transition-colors mr-4"
 								onClick={handleMasteryConfirm}
 							>
 								بله
@@ -559,11 +561,11 @@ function ReviewCard() {
 				</div>
 			)}
 
-			{/* show decks */}
+			{/* Deck Selection Modal (Transfer card) */}
 			{showDeckModal && (
 				<div className="fixed inset-0 z-50 overflow-auto bg-black bg-opacity-50 flex items-center justify-center">
-					<div className="relative bg-[#1a2e1a] rounded-lg w-11/12 max-w-md mx-auto p-6">
-						<h2 className="text-2xl font-bold mb-6 text-white text-center">
+					<div className="relative bg-white text-gray-800 rounded-lg w-11/12 max-w-md mx-auto p-6">
+						<h2 className="text-2xl font-bold mb-6 text-center">
 							انتخاب فصل
 						</h2>
 
@@ -573,11 +575,11 @@ function ReviewCard() {
 									key={deck.id}
 									onClick={() => setSelectedDeck(deck.id)}
 									className={`w-full text-right py-3 px-4 rounded-lg transition-colors
-                            ${
-								selectedDeck === deck.id
-									? "bg-[#90be90] text-white"
-									: "bg-[#2a3a2a] text-white hover:bg-[#3a4a3a]"
-							}`}
+                    ${
+						selectedDeck === deck.id
+							? "bg-blue-500 text-white"
+							: "bg-gray-100 text-gray-800 hover:bg-gray-200"
+					}`}
 								>
 									{deck.name}
 								</button>
@@ -590,7 +592,7 @@ function ReviewCard() {
 									setShowDeckModal(false);
 									setSelectedDeck(null);
 								}}
-								className="px-6 py-2 bg-gray-500 text-white rounded-full hover:bg-gray-600 transition-colors"
+								className="px-6 py-2 bg-gray-400 text-white rounded-full hover:bg-gray-500 transition-colors"
 							>
 								بستن
 							</button>
@@ -598,11 +600,11 @@ function ReviewCard() {
 								onClick={handleTransferCard}
 								disabled={!selectedDeck}
 								className={`px-6 py-2 rounded-full transition-colors
-                        ${
-							selectedDeck
-								? "bg-[#90be90] text-white hover:bg-[#80ae80]"
-								: "bg-gray-400 text-gray-200 cursor-not-allowed"
-						}`}
+                  ${
+						selectedDeck
+							? "bg-green-500 text-white hover:bg-green-600"
+							: "bg-gray-300 text-gray-500 cursor-not-allowed"
+					}`}
 							>
 								انتقال
 							</button>

@@ -8,6 +8,7 @@ function LeitnerSystem() {
 	const [categories, setCategories] = useState([]);
 	const [isLoading, setIsLoading] = useState(true);
 
+	// Fetch categories from backend and update Leitner boxes if needed
 	async function fetchCategories() {
 		setIsLoading(true);
 		try {
@@ -15,20 +16,22 @@ function LeitnerSystem() {
 			const data = await getData("leitner/lightner-boxes/");
 			const decks = await getData("leitner/decks/");
 
-			console.log(decks);
+			console.log("Fetched decks:", decks);
 
-			// Extract IDs from both responses
-			const dataDeckIds = data.map((item) => item.deck); // IDs from Leitner boxes
+			// Extract deck IDs from Leitner boxes response
+			const dataDeckIds = data.map((item) => item.deck);
+			// Filter decks to find which ones are missing in Leitner boxes
 			const missingDecks = decks.filter(
 				(deck) => !dataDeckIds.includes(deck.id)
-			); // Find missing decks
+			);
 
 			// For each missing deck, call the API to add it to Leitner
 			for (const deck of missingDecks) {
-				await addDeckToLeitner(deck.id); // Call the POST API for each missing deck
+				await addDeckToLeitner(deck.id);
 			}
 
-			setCategories(data); // Set categories from Leitner boxes
+			// Set categories from the Leitner boxes
+			setCategories(data);
 		} catch (error) {
 			console.error(
 				"Failed to fetch categories or update Leitner boxes:",
@@ -39,7 +42,7 @@ function LeitnerSystem() {
 		}
 	}
 
-	// Function to call the POST API
+	// Function to call the POST API to add a deck to Leitner
 	async function addDeckToLeitner(deckId) {
 		try {
 			const response = await postData("leitner/lightner-boxes/", {
@@ -59,22 +62,23 @@ function LeitnerSystem() {
 		fetchCategories();
 	}, []);
 
+	// Navigate to the specific Leitner box
 	const handleCategoryClick = (categoryId, deckId) => {
 		navigate(`/leitner-box/${categoryId}/${deckId}`);
 	};
 
 	return (
-		<div className="font-Dana min-h-screen bg-[#0f130d] text-white p-4">
+		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800 p-4">
 			{/* Top Bar */}
-			<div className="flex items-center justify-end px-4 py-3 bg-[#192017]">
+			<div className="flex items-center justify-end px-4 py-3 bg-white shadow-md">
 				<h1 className="text-lg font-bold text-right">فصل‌ها</h1>
 			</div>
 
 			{/* Loading Indicator */}
 			{isLoading ? (
 				<div className="flex justify-center items-center h-[80vh]">
-					<div className="loader"></div>{" "}
 					{/* Replace with a spinner or loader */}
+					<div className="loader"></div>
 				</div>
 			) : categories.length === 0 ? (
 				// No categories found
@@ -87,7 +91,9 @@ function LeitnerSystem() {
 					{categories.map((category) => (
 						<div
 							key={category.id}
-							className="bg-[#1f241d] text-right text-white p-4 mb-4 rounded-lg shadow-md hover:bg-[#2a3227] cursor-pointer"
+							className="bg-blue-50 text-blue-900 p-4 mb-4 
+                 rounded-lg shadow-md hover:bg-blue-100 
+                 cursor-pointer transition-colors text-right"
 							onClick={() =>
 								handleCategoryClick(category.id, category.deck)
 							}

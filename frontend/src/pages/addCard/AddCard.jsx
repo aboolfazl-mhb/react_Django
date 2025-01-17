@@ -25,6 +25,7 @@ function AddCard() {
 	const [currentEditing, setCurrentEditing] = useState(""); // "front" or "back"
 	const [editorContent, setEditorContent] = useState("");
 
+	// Handle image upload
 	const handleImageUpload = (event, side) => {
 		const file = event.target.files[0];
 		if (side === "front") {
@@ -34,6 +35,7 @@ function AddCard() {
 		}
 	};
 
+	// Handle audio upload
 	const handleAudioUpload = (event, side) => {
 		const file = event.target.files[0];
 		if (side === "front") {
@@ -43,15 +45,15 @@ function AddCard() {
 		}
 	};
 
+	// Open modal for either front or back grammar editing
 	const openModal = (type) => {
-		// Open the modal and load the appropriate grammar content
 		setCurrentEditing(type);
 		setEditorContent(type === "front" ? frontGrammar : backGrammar);
 		setModalVisible(true);
 	};
 
+	// Save changes from modal editor
 	const handleModalSave = () => {
-		// Save the content from the editor to the respective grammar state
 		if (currentEditing === "front") {
 			setFrontGrammar(editorContent);
 		} else if (currentEditing === "back") {
@@ -60,20 +62,20 @@ function AddCard() {
 		setModalVisible(false);
 	};
 
+	// Save card (send data to the backend)
 	const handleSave = async () => {
 		try {
 			console.log("Front Grammar:", frontGrammar);
 			console.log("Back Grammar:", backGrammar);
 
 			const formData = new FormData();
-
-			// Add text fields to the FormData
+			// Add text fields
 			formData.append("deckId", deckId.toString());
 			formData.append("deck", deckId.toString());
 			formData.append("front_grammar", frontGrammar);
 			formData.append("back_grammar", backGrammar);
 
-			// Add files to the FormData if they exist
+			// Add files if exist
 			if (frontPhoto) {
 				formData.append("frontPhoto", frontPhoto);
 			}
@@ -89,7 +91,6 @@ function AddCard() {
 
 			console.log(formData);
 
-			// Send the request to the backend
 			const response = await axios.post(
 				`https://apiweb.flashcardleitner.com/api/leitner/decks/${deckId}/cards/`,
 				formData,
@@ -116,50 +117,96 @@ function AddCard() {
 		}
 	};
 
+	// Extended ReactQuill configuration with more toolbar options
 	const modules = {
 		toolbar: [
+			// Header and font size
+			[{ header: [1, 2, 3, 4, 5, 6, false] }],
 			[{ size: [] }],
-			["bold", "italic", "underline"],
+
+			// Text style
+			["bold", "italic", "underline", "strike"],
+
+			// Blockquotes and code blocks
+			["blockquote", "code-block"],
+
+			// Lists (ordered, bullet) and Indent
+			[{ list: "ordered" }, { list: "bullet" }],
+			[{ indent: "-1" }, { indent: "+1" }],
+
+			// Text direction (e.g. RTL)
+			[{ direction: "rtl" }],
+
+			// Align
+			[{ align: [] }],
+
+			// Colors
 			[{ color: [] }, { background: [] }],
+
+			// Links, images, videos
+			["link"],
+
+			// Remove formatting
 			["clean"],
 		],
 	};
 
 	const formats = [
+		// Headers
 		"header",
+		"size",
+
+		// Basic text styles
 		"bold",
 		"italic",
 		"underline",
 		"strike",
+
+		// Blockquotes & code blocks
+		"blockquote",
+		"code-block",
+
+		// Lists, indent
+		"list",
+		"bullet",
+		"indent",
+
+		// Text direction
+		"direction",
+
+		// Align
+		"align",
+
+		// Colors
 		"color",
 		"background",
-		"font",
-		"size",
-		"align",
+
+		// Media
+		"link",
 	];
 
 	return (
-		<div className="font-Dana min-h-screen bg-[#0f130d] text-white p-4">
+		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800 p-4">
 			{/* Top Bar */}
-			<div className="flex items-center justify-between px-2 py-4 bg-[#192017]">
+			<div className="flex items-center justify-between px-2 py-4 bg-white shadow-md">
 				<button
 					onClick={handleSave}
-					className="bg-[#90C78B] text-black py-2 px-4 rounded-lg shadow-md hover:bg-[#80B87C]"
+					className="bg-blue-500 text-white py-2 px-4 rounded-lg shadow-md hover:bg-blue-600 transition-colors"
 				>
 					Save
 				</button>
-				<h1 className="text-lg font-bold text-right flex-grow">
+				<h1 className="text-lg font-bold text-right flex-grow ml-4">
 					Add Flash Cards
 				</h1>
 			</div>
 
 			{/* Question Section */}
 			<div className="mt-6">
-				<p className="text-center mb-2">question</p>
+				<p className="text-center mb-2 text-gray-800">question</p>
 				<div className="flex justify-center">
 					<button
 						onClick={() => openModal("front")}
-						className="w-[400px] py-3 bg-[#90C78B] text-black text-center rounded-lg shadow-md hover:bg-[#80B87C]"
+						className="w-[400px] py-3 bg-blue-500 text-white text-center rounded-lg shadow-md hover:bg-blue-600 transition-colors"
 					>
 						Front
 					</button>
@@ -169,47 +216,48 @@ function AddCard() {
 				<div className="flex justify-center gap-4 items-center mt-4 px-4">
 					{/* Audio Upload */}
 					<button
-						className="bg-[#90C78B] p-4 rounded-lg shadow-md hover:bg-[#80B87C]"
-						onClick={() => audioInputRef.current.click()} // Trigger file input for audio
+						className="bg-green-500 p-4 rounded-lg shadow-md hover:bg-green-600 transition-colors"
+						onClick={() => audioInputRef.current.click()}
 					>
-						<MdRecordVoiceOver className="w-7 h-7 mx-auto text-black" />
+						<MdRecordVoiceOver className="w-7 h-7 mx-auto text-white" />
 					</button>
 					{/* Image Upload */}
 					<button
-						className="bg-[#90C78B] p-4 rounded-lg shadow-md hover:bg-[#80B87C]"
-						onClick={() => imageInputRef.current.click()} // Trigger file input for image
+						className="bg-green-500 p-4 rounded-lg shadow-md hover:bg-green-600 transition-colors"
+						onClick={() => imageInputRef.current.click()}
 					>
-						<MdOutlineAddAPhoto className="w-7 h-7 mx-auto text-black" />
+						<MdOutlineAddAPhoto className="w-7 h-7 mx-auto text-white" />
 					</button>
 				</div>
 			</div>
 
 			{/* Answer Section */}
 			<div className="mt-6">
-				<p className="text-center mb-2">answer</p>
+				<p className="text-center mb-2 text-gray-800">answer</p>
 				<div className="flex justify-center">
 					<button
 						onClick={() => openModal("back")}
-						className="w-[400px] py-3 bg-[#90C78B] text-black text-center rounded-lg shadow-md hover:bg-[#80B87C]"
+						className="w-[400px] py-3 bg-blue-500 text-white text-center rounded-lg shadow-md hover:bg-blue-600 transition-colors"
 					>
 						Back
 					</button>
 				</div>
+
 				{/* Icons for adding audio and image */}
 				<div className="flex justify-center gap-4 items-center mt-4 px-4">
 					{/* Audio Upload */}
 					<button
-						className="bg-[#90C78B] p-4 rounded-lg shadow-md hover:bg-[#80B87C]"
-						onClick={() => audioInputRef.current.click()} // Trigger file input for audio
+						className="bg-green-500 p-4 rounded-lg shadow-md hover:bg-green-600 transition-colors"
+						onClick={() => audioInputRef.current.click()}
 					>
-						<MdRecordVoiceOver className="w-7 h-7 mx-auto text-black" />
+						<MdRecordVoiceOver className="w-7 h-7 mx-auto text-white" />
 					</button>
 					{/* Image Upload */}
 					<button
-						className="bg-[#90C78B] p-4 rounded-lg shadow-md hover:bg-[#80B87C]"
-						onClick={() => imageInputRef.current.click()} // Trigger file input for image
+						className="bg-green-500 p-4 rounded-lg shadow-md hover:bg-green-600 transition-colors"
+						onClick={() => imageInputRef.current.click()}
 					>
-						<MdOutlineAddAPhoto className="w-7 h-7 mx-auto text-black" />
+						<MdOutlineAddAPhoto className="w-7 h-7 mx-auto text-white" />
 					</button>
 				</div>
 			</div>
@@ -233,7 +281,7 @@ function AddCard() {
 			{/* Modal */}
 			{modalVisible && (
 				<div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center">
-					<div className="bg-white text-black p-6 rounded-lg shadow-lg w-[90%] max-w-[600px]">
+					<div className="bg-white text-gray-800 p-6 rounded-lg shadow-lg w-[90%] max-w-[600px]">
 						<h2 className="text-xl font-bold mb-4">
 							Edit {currentEditing === "front" ? "Front" : "Back"}{" "}
 							Text
@@ -249,13 +297,13 @@ function AddCard() {
 						<div className="mt-20 flex justify-end gap-2">
 							<button
 								onClick={() => setModalVisible(false)}
-								className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
+								className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400 transition-colors"
 							>
 								Cancel
 							</button>
 							<button
 								onClick={handleModalSave}
-								className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600"
+								className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
 							>
 								Save
 							</button>

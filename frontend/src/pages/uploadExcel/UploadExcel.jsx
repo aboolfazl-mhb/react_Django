@@ -51,9 +51,9 @@ const UploadExcel = () => {
 	};
 
 	return (
-		<div className="font-Dana min-h-screen bg-[#0f130d] text-white p-4">
+		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800">
 			{/* Top Bar */}
-			<div className="flex items-center justify-end px-4 py-3 bg-[#192017]">
+			<div className="flex items-center justify-end px-4 py-3 bg-white shadow-md">
 				<h1 className="text-lg font-bold">آپلود فایل اکسل</h1>
 			</div>
 
@@ -66,7 +66,12 @@ const UploadExcel = () => {
 				<input
 					type="text"
 					placeholder="نام فصل"
-					className="w-full max-w-md p-3 bg-[#0f130d] border border-[#98a399] rounded-md text-right text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#98a399]"
+					className="w-full max-w-md p-3 
+                     bg-white border border-gray-300 
+                     rounded-md text-right text-gray-800 
+                     placeholder-gray-400 
+                     focus:outline-none focus:ring-2 
+                     focus:ring-blue-300"
 					value={chapterName}
 					onChange={(e) => setChapterName(e.target.value)}
 				/>
@@ -75,7 +80,8 @@ const UploadExcel = () => {
 					{/* File Selection Button */}
 					<label
 						htmlFor="excelFile"
-						className="block w-full p-3 text-center bg-[#98a399] text-[#0f130d] rounded-md cursor-pointer hover:bg-[#a8b4a6]"
+						className="block w-full p-3 text-center bg-blue-500 text-white 
+                       rounded-md cursor-pointer hover:bg-blue-600 transition-colors"
 					>
 						انتخاب فایل اکسل
 					</label>
@@ -90,7 +96,7 @@ const UploadExcel = () => {
 
 				{/* Display Selected File */}
 				{selectedFile && (
-					<p className="mt-3 text-sm text-gray-400">
+					<p className="mt-3 text-sm text-gray-600">
 						فایل انتخاب‌شده: {selectedFile.name}
 					</p>
 				)}
@@ -99,11 +105,13 @@ const UploadExcel = () => {
 				<button
 					type="submit"
 					disabled={isLoading}
-					className={`mt-6 w-full max-w-md p-3 text-center text-[#0f130d] rounded-md ${
-						isLoading
-							? "bg-gray-500 cursor-not-allowed"
-							: "bg-[#98a399] hover:bg-[#a8b4a6]"
-					}`}
+					className={`mt-6 w-full max-w-md p-3 text-center rounded-md 
+                      text-white transition-colors 
+                      ${
+							isLoading
+								? "bg-gray-400 cursor-not-allowed"
+								: "bg-blue-500 hover:bg-blue-600"
+						}`}
 				>
 					{isLoading ? "در حال ارسال..." : "ارسال"}
 				</button>

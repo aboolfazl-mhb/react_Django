@@ -15,13 +15,11 @@ function LightnerBox() {
 	const [uniqueStages, setUniqueStages] = useState([]); // New state for unique stages
 	const [responseData, setResponseData] = useState([]);
 
+	// Fetch Lightner box data
 	async function fetchStages() {
 		setIsLoading(true);
 		try {
-			// Fetch the Lightner box data for the given deck ID
 			const response = await getData(`leitner/lightner-boxes/${id}/`);
-
-			// Update the state with the fetched stages
 			setStages(response.stage_intervals || []);
 		} catch (error) {
 			console.error("Failed to fetch Lightner box stages:", error);
@@ -30,29 +28,25 @@ function LightnerBox() {
 		}
 	}
 
+	// Fetch additional data for coloring stages
 	async function fetchStagesColor() {
 		setIsLoading(true);
 		try {
-			// Fetch the Lightner box data for the given deck ID
 			const response = await getData(
 				`leitner/lightner-boxes/${id}/reviews/`
 			);
-
-			// Store the response data in state
 			setResponseData(response);
 
-			// Filter out unique stages
+			// Get unique stages from response
 			const uniqueStages = response.reduce((acc, item) => {
 				if (!acc.some((stage) => stage.stage === item.stage)) {
 					acc.push(item);
 				}
 				return acc;
 			}, []);
-
-			// Update the unique stages state
 			setUniqueStages(uniqueStages);
 
-			// Update the stages state with unique data if needed
+			// Merge uniqueStages info into main stages if needed
 			setStages((prevStages) =>
 				prevStages.map((stage) => {
 					const matched = uniqueStages.find(
@@ -73,62 +67,52 @@ function LightnerBox() {
 		fetchStagesColor();
 	}, [id]);
 
+	// Open dialog for editing interval or deleting stage
 	const handleOpenDialog = (stage) => {
 		setSelectedStage(stage);
 		setShowDialog(true);
 	};
 
+	// Close dialog
 	const handleCloseDialog = () => {
 		setShowDialog(false);
 		setNewDays("");
 	};
 
+	// Save changes (PATCH request)
 	const handleSaveChanges = async () => {
 		try {
-			// Log the stages before updating
-			console.log("Before Update:", stages);
-			console.log(
-				`Saving new interval for stage ${selectedStage.stage}: ${newDays}`
-			);
-
-			// Update the interval of the selected stage
 			const updatedStages = stages.map((stage) => {
 				if (stage.stage === selectedStage.stage) {
 					return {
 						...stage,
-						interval: `${newDays} 00:00:00`, // Update the interval
+						interval: `${newDays} 00:00:00`,
 					};
 				}
 				return stage;
 			});
 
-			// Log the updated stages to confirm changes
-			console.log("After Update:", updatedStages);
-
-			// Prepare the request body for the PATCH request
 			const requestBody = {
 				stage_intervals: updatedStages.map((stage) => ({
 					stage: stage.stage,
 					interval:
 						stage.interval === "00:00:00"
 							? "0 00:00:00"
-							: stage.interval, // تغییر مقدار interval
+							: stage.interval,
 				})),
 			};
 
-			// Send the updated stages to the API
 			const response = await patchData(
 				`leitner/lightner-boxes/${id}/`,
 				requestBody
 			);
 
-			// Check the response for success
 			if (response) {
 				console.log(
 					"Stage intervals successfully updated on the server."
 				);
-				setStages(updatedStages); // Update the state with the new stages
-				handleCloseDialog(); // Close the dialog
+				setStages(updatedStages);
+				handleCloseDialog();
 			} else {
 				console.error("Failed to update stages:");
 			}
@@ -137,42 +121,34 @@ function LightnerBox() {
 		}
 	};
 
+	// Delete stage
 	const handleDeleteStage = async () => {
 		try {
-			// Remove the selected stage from the list
 			const updatedStages = stages.filter(
 				(stage) => stage.stage !== selectedStage.stage
 			);
 
-			// Prepare the request body for the PATCH request
 			const requestBody = {
 				stage_intervals: updatedStages.map((stage) => ({
 					stage: stage.stage,
 					interval:
 						stage.interval === "00:00:00"
 							? "0 00:00:00"
-							: stage.interval, // تغییر مقدار interval
+							: stage.interval,
 					counts: stage.counts,
 				})),
 			};
 
-			console.log(requestBody);
-
-			// Send the updated stages to the API
-			const response = await patchData(
-				`leitner/lightner-boxes/${id}/`,
-				requestBody
-			);
-
+			await patchData(`leitner/lightner-boxes/${id}/`, requestBody);
 			console.log("Stage successfully updated on the server.");
-			setStages(updatedStages); // Update the state with the new stages
-			handleCloseDialog(); // Close the dialog
+			setStages(updatedStages);
+			handleCloseDialog();
 		} catch (error) {
 			console.error("Error deleting stage:", error);
 		}
 	};
 
-	// In LeitnerBox component:
+	// Clickable stage => go to review page
 	const handleStageClick = (clickedStage) => {
 		const isClickable = uniqueStages.some(
 			(uniqueStage) => uniqueStage.stage === clickedStage.stage
@@ -189,7 +165,7 @@ function LightnerBox() {
 				stageId: id,
 			};
 
-			// ابتدا داده را به UTF-8 encode می‌کنیم و سپس به Base64 تبدیل می‌کنیم
+			// Encode data in Base64
 			const encodedData = btoa(
 				encodeURIComponent(JSON.stringify(stageData))
 			);
@@ -199,8 +175,9 @@ function LightnerBox() {
 	};
 
 	return (
-		<div className="font-Dana min-h-screen bg-[#0f130d] text-white p-4">
-			<div className="flex items-center justify-between px-4 py-3 bg-[#192017]">
+		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800 p-4">
+			{/* Top Bar */}
+			<div className="flex items-center justify-between px-4 py-3 bg-white shadow-md">
 				<h1 className="text-lg font-bold text-right flex-grow">
 					لایتنر باکس‌ها
 				</h1>
@@ -217,15 +194,16 @@ function LightnerBox() {
 						const isClickable = uniqueStages.some(
 							(uniqueStage) => uniqueStage.stage === stage.stage
 						);
-
 						return (
 							<div
 								key={stage.stage}
-								className={`p-4 mb-4 rounded-lg shadow-md relative ${
-									isClickable
-										? "bg-[#A5D6A7] cursor-pointer" // Add cursor-pointer for clickable stages
-										: "bg-[#EF9A9A]"
-								}`}
+								className={`p-4 mb-4 rounded-lg shadow-md relative 
+                  ${
+						isClickable
+							? "bg-[#A5D6A7] cursor-pointer" // Green for clickable
+							: "bg-[#EF9A9A]" // Red for non-clickable
+					}
+                `}
 								onClick={() =>
 									isClickable && handleStageClick(stage)
 								}
@@ -233,7 +211,7 @@ function LightnerBox() {
 								<MdMoreVert
 									className="absolute top-2 left-2 text-black cursor-pointer"
 									onClick={(e) => {
-										e.stopPropagation(); // Prevent stage click when clicking menu
+										e.stopPropagation(); // Prevent stage click
 										handleOpenDialog(stage);
 									}}
 								/>
@@ -270,7 +248,8 @@ function LightnerBox() {
 			{/* Dialog */}
 			{showDialog && (
 				<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-					<div className="bg-[#1f241d] text-white p-6 rounded-lg shadow-lg w-4/5 max-w-md">
+					{/* Dialog background and content in light mode */}
+					<div className="bg-white text-gray-800 p-6 rounded-lg shadow-lg w-4/5 max-w-md">
 						<h2 className="text-lg font-bold text-center mb-4">
 							تغییر تعداد روزها یا حذف لایتنر باکس
 						</h2>
@@ -279,7 +258,7 @@ function LightnerBox() {
 						</p>
 						<input
 							type="number"
-							className="w-full p-2 rounded-lg text-black text-right"
+							className="w-full p-2 rounded-lg border border-gray-300 focus:outline-none text-gray-800 text-right"
 							placeholder="تعداد روز"
 							value={newDays}
 							onChange={(e) => setNewDays(e.target.value)}
@@ -288,24 +267,24 @@ function LightnerBox() {
 							<button
 								onClick={handleSaveChanges}
 								disabled={!newDays}
-								className={`px-4 py-2 rounded-lg ${
+								className={`px-4 py-2 rounded-lg transition-colors ${
 									newDays
-										? "bg-[#A5D6A7] text-black"
-										: "bg-gray-500 text-gray-300"
+										? "bg-green-500 text-white hover:bg-green-600"
+										: "bg-gray-300 text-gray-600 cursor-not-allowed"
 								}`}
 							>
 								ذخیره
 							</button>
 							<button
 								onClick={handleCloseDialog}
-								className="bg-gray-500 text-white px-4 py-2 rounded-lg"
+								className="bg-gray-400 text-white px-4 py-2 rounded-lg hover:bg-gray-500 transition-colors"
 							>
 								لغو
 							</button>
 						</div>
 						<button
 							onClick={handleDeleteStage}
-							className="bg-red-600 text-white w-full py-2 rounded-lg mt-4"
+							className="bg-red-600 text-white w-full py-2 rounded-lg mt-4 hover:bg-red-700 transition-colors"
 						>
 							حذف لایتنر باکس
 						</button>
