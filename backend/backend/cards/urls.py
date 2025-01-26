@@ -10,7 +10,8 @@ from .apis import (
     SyncLightnerBoxAPI,
     UploadFileApi,
     LightnerBoxViewSet,
-    ReviewViewSet
+    ReviewViewSet,
+    VersionAPI
 )
 
 # Initialize the primary router
@@ -39,6 +40,7 @@ urlpatterns = [
     
     # Additional standalone endpoints
     path('upload-excel/', UploadFileApi.as_view(), name='upload_excel'),
-    path('lightner-boxes/<int:lightner_box_id>/sync/', SyncLightnerBoxAPI.as_view(), name='sync_lightner_box')
+    path('lightner-boxes/<int:lightner_box_id>/sync/', SyncLightnerBoxAPI.as_view(), name='sync_lightner_box'),
+    path('version/', VersionAPI.as_view(), name='version')
 
 ]

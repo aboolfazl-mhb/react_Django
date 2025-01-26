@@ -1,5 +1,7 @@
 from datetime import timedelta
+import os
 
+from django.conf import settings
 from django.db.models import Q
 from django.forms import ValidationError
 from django.shortcuts import get_object_or_404
@@ -415,3 +417,17 @@ class SyncLightnerBoxAPI(APIView):
         return Response({
             "detail": f"Successfully reset and added {len(lightner_box_cards)} cards to the LightnerBox with default stages and intervals."
         }, status=status.HTTP_200_OK)
+    
+class VersionAPI(APIView):
+    def get(self, request):
+        path_file = os.path.join(settings.BASE_DIR, 'version.txt')
+        with open(path_file, 'r') as f:
+            version = f.read().strip()
+        return Response({"version": version}, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        path_file = os.path.join(settings.BASE_DIR, 'version.txt')
+        version = request.data.get('version')
+        with open(path_file, 'w') as f:
+            f.write(version)
+        return Response({"detail": "Version updated successfully."}, status=status.HTTP_200_OK)
