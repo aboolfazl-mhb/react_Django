@@ -164,7 +164,7 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return LightnerBox.objects.filter(Q(user=self.request.user)|Q(deck__group__in=self.request.user.groups.all()))
+        return LightnerBox.objects.filter(user=self.request.user)
 
     def perform_create(self, serializer):
         lightner_box = serializer.save(user=self.request.user)
