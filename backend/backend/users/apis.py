@@ -21,7 +21,7 @@ from .serializers import (
 )
 
 
-class AddUsersToGroupView(APIView):
+class AddUsersToGroupView(ApiAuthMixin, APIView):
     def post(self, request):
         if not request.user.is_admin:
             return Response({"error": "You do not have permission to perform this action."},
@@ -80,8 +80,11 @@ class GroupUsersListView(ApiAuthMixin, APIView):
         serializer = UserListSerializer(users, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class UserList(APIView):
+class UserList(ApiAuthMixin, APIView):
     def get(self, request):
+        if not request.user.is_admin:
+            return Response({"error": "You do not have permission to perform this action."},
+                            status=status.HTTP_403_FORBIDDEN)
         users = BaseUser.objects.all()
         serializer = UserListSerializer(users, many=True)
         return Response(serializer.data)
