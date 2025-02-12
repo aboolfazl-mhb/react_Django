@@ -313,8 +313,9 @@ class ReviewViewSet(viewsets.ViewSet):
         if stage:
             due_cards = due_cards.filter(stage=stage)
 
-        serializer = LightnerBoxCardSerializer(due_cards, many=True)
+        serializer = LightnerBoxCardSerializer(due_cards, many=True, context={'request': request})
         return Response(serializer.data)
+        
 
     def create(self, request, lightner_box_pk=None):
         """
@@ -341,7 +342,7 @@ class ReviewViewSet(viewsets.ViewSet):
                 lightner_box_card.disapprove()
             elif action == 'remove':
                 lightner_box_card.delete()
-                return Response({"detail": "Card removed successfully."}, status=status.HTTP_200_OK)
+                return Response({"detail": "Card removed successfully."}, status=status.HTTP_200_OK, )
             elif action == 'stage':
                 if stage is None:
                     return Response({"detail": "Stage must be provided for this action."}, status=status.HTTP_400_BAD_REQUEST)
