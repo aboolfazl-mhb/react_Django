@@ -2,6 +2,7 @@ from django.contrib.auth.models import Group
 from django.core.validators import MinLengthValidator
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status, viewsets
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -174,9 +175,16 @@ class VerifyEmailApi(APIView):
         else:
             return Response({'message': 'The verification code is invalid or has expired.'}, status=status.HTTP_400_BAD_REQUEST)
 
+
+
+class IsAdmin(BasePermission):
+    def has_permission(self, request, view):
+        return request.user and getattr(request.user, 'is_admin', False)
+
 class GroupViewSet(viewsets.ModelViewSet):
     queryset = Group.objects.all()
     serializer_class = GroupSerializer
+    permission_classes = [IsAdmin]
 
 class UpdateUserGroupsView(APIView):
     def post(self, request):
