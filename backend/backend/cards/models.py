@@ -84,15 +84,49 @@ class LightnerBoxCard(models.Model):
             interval = default_intervals.get(self.stage, timedelta(days=120))
         return interval
 
-    def approve(self):
+    def get_next_stage(self):
+        """
+        Returns the first available stage that is greater than the current stage 
+        based on the LightnerBox's stage_intervals settings.
+        If no custom stage is found, it defaults to the sequence [1, 2, 3, 4, 5, 6, 7].
+        If still no stage is found and the current stage is less than 8,
+        it returns self.stage + 1.
+        """
+        # Retrieve available stages from the LightnerBox's custom stage_intervals settings
+        available_stages = list(self.lightner_box.stage_intervals.all().values_list('stage', flat=True))
+        available_stages = sorted(set(available_stages))
+        # Use default stages if no custom settings are available
+        if not available_stages:
+            available_stages = [1, 2, 3, 4, 5, 6, 7]
+        # Find the first stage greater than the current stage
+        for stg in available_stages:
+            if stg > self.stage:
+                return stg
+        # If no next stage is found and current stage is less than 8, default to self.stage + 1
         if self.stage < 8:
-            self.stage += 1
+            return self.stage + 1
+        return None
+
+    def approve(self):
+        """
+        Approve the card review:
+        - If the current stage is 8, delete the card.
+        - Otherwise, promote the card to the next available stage, update review times, 
+            and set the next review time based on the stage interval.
+        """
+        if self.stage == 8:
+            self.delete()
+        else:
+            next_stage = self.get_next_stage()
+            # If get_next_stage returns None, default to self.stage + 1
+            if next_stage is None:
+                next_stage = self.stage + 1
+            self.stage = next_stage
             self.last_reviewed = timezone.now()
+            # Get the interval for the new stage
             interval = self.get_stage_interval()
             self.next_review = timezone.now() + interval
             self.save()
-        elif self.stage == 8:
-            self.delete()
 
     def disapprove(self):
         self.stage = 2
