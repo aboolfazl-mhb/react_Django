@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { IoMenu } from "react-icons/io5";
 import { AiOutlinePlus } from "react-icons/ai";
 import { SiMicrosoftexcel } from "react-icons/si";
+import { FaFolderOpen } from "react-icons/fa6";
 // files
 import { getData, postData } from "../../services/api"; // Your existing getData function
 
@@ -13,6 +14,7 @@ const Categories = () => {
 	const [newCategoryName, setNewCategoryName] = useState(""); // Input state for new category name
 	const menuRef = useRef(null);
 	const [categories, setCategories] = useState([]);
+	const [expandedFolders, setExpandedFolders] = useState({});
 
 	// Close dropdown when clicking outside
 	useEffect(() => {
@@ -55,6 +57,35 @@ const Categories = () => {
 		}
 	};
 
+	const groupCategories = (categories) => {
+		const grouped = {};
+
+		categories.forEach(category => {
+			if (category.name.startsWith('/')) {
+				const [, folder, subCategory] = category.name.split('/');
+				if (!grouped[folder]) {
+					grouped[folder] = [];
+				}
+				grouped[folder].push({
+					name: subCategory,
+					id: category.id,
+					group: category.group
+				});
+			} else {
+				if (!grouped['بدون دسته']) {
+					grouped['بدون دسته'] = [];
+				}
+				grouped['بدون دسته'].push({
+					name: category.name,
+					id: category.id,
+					group: category.group
+				});
+			}
+		});
+
+		return grouped;
+	};
+
 	// Function to fetch categories from the backend
 	const fetchCategories = async () => {
 		try {
@@ -83,7 +114,6 @@ const Categories = () => {
 		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800">
 			{/* Top Bar */}
 			<div className="relative flex items-center justify-between px-4 py-3 bg-white shadow-md">
-				{/* Menu Icon on the Left */}
 				<div className="relative" ref={menuRef}>
 					<button
 						onClick={() => setMenuOpen((prev) => !prev)}
@@ -99,7 +129,7 @@ const Categories = () => {
 								className="flex items-center justify-end gap-x-2 w-full px-3 py-2 text-gray-800 hover:bg-gray-200 rounded-lg"
 								onClick={() => {
 									setMenuOpen(false);
-									setModalOpen(true); // Open modal
+									setModalOpen(true);
 								}}
 							>
 								<span>ساخت دسته جدید</span>
@@ -123,28 +153,45 @@ const Categories = () => {
 					)}
 				</div>
 
-				{/* Title on the Right */}
 				<h1 className="text-lg font-bold text-right flex-grow">
 					دسته‌ها
 				</h1>
 			</div>
 
 			{/* Categories List */}
-			<div className="p-4">
-				{categories.map((category) => (
-					<button
-						key={category.id}
-						className="w-full p-4 mb-4 
-                 bg-blue-50        /* Light background for distinction */
-                 text-right text-gray-800 
-                 rounded-lg shadow-md 
-                 hover:bg-blue-100 /* Slightly darker background on hover */"
-						onClick={() =>
-							navigate(`/add-card?deckId=${category.id}`)
-						} // Pass deckId as query param
+			<div className="p-4 text-right" dir="rtl">
+				{Object.entries(groupCategories(categories)).map(([folder, items]) => (
+					<div
+						key={folder}
+						className="mb-4 bg-[#FFE4B5] rounded-lg p-4 cursor-pointer"
+						onClick={() => setExpandedFolders(prev => ({
+							...prev,
+							[folder]: !prev[folder]
+						}))}
 					>
-						{category.name}
-					</button>
+						<div className="flex items-center gap-2">
+							<FaFolderOpen className="text-2xl text-yellow-600" />
+							<span className="mr-2">{folder}</span>
+						</div>
+
+						{expandedFolders[folder] && (
+							<div className="mt-4 space-y-2">
+								{items.map((item) => (
+									<div
+										key={item.id}
+										className={`p-3 rounded-lg ${item.group?.length ? 'bg-[#B0E57C]' : 'bg-white'
+											} shadow text-right`}
+										onClick={(e) => {
+											e.stopPropagation();
+											navigate(`/add-card?deckId=${item.id}`);
+										}}
+									>
+										{item.name}
+									</div>
+								))}
+							</div>
+						)}
+					</div>
 				))}
 			</div>
 
