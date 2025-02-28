@@ -50,6 +50,7 @@ class StageInterval(models.Model):
     interval = models.DurationField()
     
     class Meta:
+        ordering = ['stage']
         unique_together = ('lightner_box', 'stage')
 
     def __str__(self):
