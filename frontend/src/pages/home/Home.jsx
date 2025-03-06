@@ -2,11 +2,52 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { getData } from "../../services/api"; // Your existing getData function
 
+// LogoutModal Component defined within the same file
+const LogoutModal = ({ isOpen, onClose, onLogout }) => {
+	if (!isOpen) return null;
+
+	return (
+		<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+			<div className="bg-white rounded-lg p-6 w-full max-w-md">
+				<h2 className="text-xl font-bold text-gray-800 text-center mb-4">
+					خروج از حساب کاربری
+				</h2>
+				<p className="text-gray-600 text-center mb-6">
+					آیا مطمئن هستید که می‌خواهید از حساب کاربری خود خارج شوید؟
+				</p>
+				<div className="flex justify-center gap-4">
+					<button
+						onClick={onLogout}
+						className="px-6 py-2 bg-red-500 text-white rounded-md hover:bg-red-600"
+					>
+						بله، می‌خواهم خارج شوم
+					</button>
+					<button
+						onClick={onClose}
+						className="px-6 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300"
+					>
+						خیر، منصرف شدم
+					</button>
+				</div>
+			</div>
+		</div>
+	);
+};
+
 const Home = () => {
 	const navigate = useNavigate();
 
 	const [isAdmin, setIsAdmin] = useState(false);
 	const [loading, setLoading] = useState(true);
+
+	const [showLogoutModal, setShowLogoutModal] = useState(false);
+
+	const handleLogout = () => {
+		// پاک کردن توکن از localStorage
+		localStorage.removeItem("authToken");
+		// انتقال کاربر به صفحه لاگین
+		navigate("/login");
+	};
 
 	// Function to check if user is admin
 	const checkUserAdminStatus = async () => {
@@ -125,6 +166,12 @@ const Home = () => {
 			route: "#",
 			onClick: handleTelegramClick,
 		},
+		{
+			name: "حساب کاربری",
+			bgColor: "#EBF0FA",
+			textColor: "#1E407C",
+			onClick: () => setShowLogoutModal(true),
+		},
 	];
 
 	return (
@@ -162,6 +209,13 @@ const Home = () => {
 					</button>
 				)}
 			</div>
+
+			{/* Modal خروج */}
+			<LogoutModal
+				isOpen={showLogoutModal}
+				onClose={() => setShowLogoutModal(false)}
+				onLogout={handleLogout}
+			/>
 		</div>
 	);
 };

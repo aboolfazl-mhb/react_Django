@@ -4,8 +4,41 @@ import { IoMenu } from "react-icons/io5";
 import { AiOutlinePlus } from "react-icons/ai";
 import { SiMicrosoftexcel } from "react-icons/si";
 import { FaFolderOpen } from "react-icons/fa6";
+import { BsThreeDotsVertical } from "react-icons/bs"; // اضافه کردن آیکن سه نقطه
 // files
-import { getData, postData } from "../../services/api"; // Your existing getData function
+import { getData, postData, deleteData } from "../../services/api"; // Your existing getData function
+
+// DeleteModal Component
+const DeleteModal = ({ isOpen, onClose, onConfirm }) => {
+	if (!isOpen) return null;
+
+	return (
+		<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
+			<div className="bg-white rounded-lg p-6 w-[90%] max-w-md">
+				<h2 className="text-lg font-bold text-right text-gray-800 mb-4">
+					حذف دسته
+				</h2>
+				<p className="text-right text-gray-600 mb-6">
+					آیا از حذف این دسته مطمئن هستید؟
+				</p>
+				<div className="flex justify-between">
+					<button
+						onClick={onConfirm}
+						className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
+					>
+						تایید
+					</button>
+					<button
+						onClick={onClose}
+						className="px-6 py-2 text-gray-500 border border-gray-500 rounded-lg hover:bg-gray-100"
+					>
+						لغو
+					</button>
+				</div>
+			</div>
+		</div>
+	);
+};
 
 const Categories = () => {
 	const navigate = useNavigate();
@@ -15,6 +48,27 @@ const Categories = () => {
 	const menuRef = useRef(null);
 	const [categories, setCategories] = useState([]);
 	const [expandedFolders, setExpandedFolders] = useState({});
+
+	const [selectedCategoryId, setSelectedCategoryId] = useState(null);
+	const [showDeleteModal, setShowDeleteModal] = useState(false);
+	const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+
+	const handleDeleteCategory = async () => {
+		try {
+			await deleteData(`leitner/decks/${selectedCategoryId}/`);
+			// بروزرسانی لیست دسته‌ها
+			setCategories(
+				categories.filter((cat) => cat.id !== selectedCategoryId)
+			);
+			// بستن مودال و ریست کردن selectedCategoryId
+			setDeleteModalOpen(false);
+			setSelectedCategoryId(null);
+			alert("دسته با موفقیت حذف شد!");
+		} catch (error) {
+			console.error("Error deleting category:", error);
+			alert("خطا در حذف دسته. لطفاً مجدداً تلاش کنید.");
+		}
+	};
 
 	// Close dropdown when clicking outside
 	useEffect(() => {
@@ -60,25 +114,25 @@ const Categories = () => {
 	const groupCategories = (categories) => {
 		const grouped = {};
 
-		categories.forEach(category => {
-			if (category.name.startsWith('/')) {
-				const [, folder, subCategory] = category.name.split('/');
+		categories.forEach((category) => {
+			if (category.name.startsWith("/")) {
+				const [, folder, subCategory] = category.name.split("/");
 				if (!grouped[folder]) {
 					grouped[folder] = [];
 				}
 				grouped[folder].push({
 					name: subCategory,
 					id: category.id,
-					group: category.group
+					group: category.group,
 				});
 			} else {
-				if (!grouped['بدون دسته']) {
-					grouped['بدون دسته'] = [];
+				if (!grouped["بدون دسته"]) {
+					grouped["بدون دسته"] = [];
 				}
-				grouped['بدون دسته'].push({
+				grouped["بدون دسته"].push({
 					name: category.name,
 					id: category.id,
-					group: category.group
+					group: category.group,
 				});
 			}
 		});
@@ -160,39 +214,83 @@ const Categories = () => {
 
 			{/* Categories List */}
 			<div className="p-4 text-right" dir="rtl">
-				{Object.entries(groupCategories(categories)).map(([folder, items]) => (
-					<div
-						key={folder}
-						className="mb-4 bg-[#FFE4B5] rounded-lg p-4 cursor-pointer"
-						onClick={() => setExpandedFolders(prev => ({
-							...prev,
-							[folder]: !prev[folder]
-						}))}
-					>
-						<div className="flex items-center gap-2">
-							<FaFolderOpen className="text-2xl text-yellow-600" />
-							<span className="mr-2">{folder}</span>
-						</div>
-
-						{expandedFolders[folder] && (
-							<div className="mt-4 space-y-2">
-								{items.map((item) => (
-									<div
-										key={item.id}
-										className={`p-3 rounded-lg ${item.group?.length ? 'bg-[#B0E57C]' : 'bg-white'
-											} shadow text-right`}
-										onClick={(e) => {
-											e.stopPropagation();
-											navigate(`/add-card?deckId=${item.id}`);
-										}}
-									>
-										{item.name}
-									</div>
-								))}
+				{Object.entries(groupCategories(categories)).map(
+					([folder, items]) => (
+						<div
+							key={folder}
+							className="mb-4 bg-[#FFE4B5] rounded-lg p-4 cursor-pointer"
+							onClick={() =>
+								setExpandedFolders((prev) => ({
+									...prev,
+									[folder]: !prev[folder],
+								}))
+							}
+						>
+							<div className="flex items-center gap-2">
+								<FaFolderOpen className="text-2xl text-yellow-600" />
+								<span className="mr-2">{folder}</span>
 							</div>
-						)}
-					</div>
-				))}
+
+							{expandedFolders[folder] && (
+								<div className="mt-4 space-y-2">
+									{items.map((item) => (
+										<div
+											key={item.id}
+											className={`p-3 rounded-lg ${
+												item.group?.length
+													? "bg-[#B0E57C] cursor-not-allowed"
+													: "bg-white cursor-pointer"
+											} shadow text-right relative`}
+										>
+											<div className="flex justify-between items-center">
+												<span
+													onClick={(e) => {
+														e.stopPropagation();
+														if (
+															item.group?.length
+														) {
+															alert(
+																"نمی‌توانید به دسته کلمه‌ای اضافه کنید زیرا مربوط به ادمین است."
+															);
+														} else {
+															navigate(
+																`/add-card?deckId=${item.id}`
+															);
+														}
+													}}
+												>
+													{item.name}
+												</span>
+												<button
+													onClick={(e) => {
+														e.stopPropagation();
+														if (
+															!item.group?.length
+														) {
+															setSelectedCategoryId(
+																item.id
+															);
+															setDeleteModalOpen(
+																true
+															);
+														}
+													}}
+													className={`p-2 ${
+														item.group?.length
+															? "hidden"
+															: ""
+													}`}
+												>
+													<BsThreeDotsVertical />
+												</button>
+											</div>
+										</div>
+									))}
+								</div>
+							)}
+						</div>
+					)
+				)}
 			</div>
 
 			{/* Modal for Creating New Category */}
@@ -226,6 +324,16 @@ const Categories = () => {
 					</div>
 				</div>
 			)}
+
+			{/* Delete Modal */}
+			<DeleteModal
+				isOpen={deleteModalOpen}
+				onClose={() => {
+					setDeleteModalOpen(false);
+					setSelectedCategoryId(null);
+				}}
+				onConfirm={handleDeleteCategory}
+			/>
 		</div>
 	);
 };

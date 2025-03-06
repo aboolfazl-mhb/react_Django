@@ -9,7 +9,7 @@ const LoginSignup = () => {
 			<div className="w-full max-w-md text-center">
 				{/* Title */}
 				<h1 className="text-2xl font-bold text-blue-600 mb-8">
-					جعبه لایتنر
+					Leitner Box
 				</h1>
 
 				{/* Login Button */}
@@ -17,7 +17,7 @@ const LoginSignup = () => {
 					onClick={() => navigate("/login")}
 					className="w-full py-3 mb-4 text-lg font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
 				>
-					ورود
+					Login
 				</button>
 
 				{/* Signup Button */}
@@ -25,7 +25,7 @@ const LoginSignup = () => {
 					onClick={() => navigate("/signup")}
 					className="w-full py-3 text-lg font-bold text-blue-600 border-2 border-blue-600 rounded-lg hover:bg-blue-50"
 				>
-					ثبت نام
+					Sign Up
 				</button>
 			</div>
 		</div>

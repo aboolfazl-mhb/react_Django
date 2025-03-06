@@ -45,11 +45,9 @@ const Login = () => {
 			<div className="w-full max-w-md bg-white p-6 shadow rounded-lg">
 				{/* Welcome Text */}
 				<div className="text-center mb-6">
-					<h2 className="text-xl font-bold text-gray-700">
-						خوش آمدید
-					</h2>
+					<h2 className="text-xl font-bold text-gray-700">Welcome</h2>
 					<p className="text-sm text-gray-500">
-						با حساب خود وارد شوید
+						Sign in to Your account
 					</p>
 				</div>
 
@@ -65,10 +63,10 @@ const Login = () => {
 					<input
 						type="text"
 						id="username"
-						placeholder="نام کاربری"
+						placeholder="Email"
 						value={userName}
 						onChange={(e) => setUserName(e.target.value)}
-						className="w-full p-3 border rounded-md bg-gray-50 text-right placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+						className="w-full p-3 border rounded-md bg-gray-50 text-left placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
 					/>
 				</div>
 
@@ -77,15 +75,15 @@ const Login = () => {
 					<input
 						type={isPasswordVisible ? "text" : "password"}
 						id="password"
-						placeholder="رمز عبور"
+						placeholder="Password"
 						value={password}
 						onChange={(e) => setPassword(e.target.value)}
-						className="w-full p-3 border rounded-md bg-gray-50 text-right placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+						className="w-full p-3 pr-10 border rounded-md bg-gray-50 text-left placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
 					/>
 					<button
 						type="button"
 						onClick={() => setIsPasswordVisible(!isPasswordVisible)}
-						className="absolute top-4 left-3 text-gray-500"
+						className="absolute top-1/2 right-3 transform -translate-y-1/2 text-gray-500"
 					>
 						<span className="material-icons">
 							{isPasswordVisible ? (
@@ -107,7 +105,7 @@ const Login = () => {
 							: "bg-gray-300 cursor-not-allowed"
 					}`}
 				>
-					{isLoading ? "در حال ورود..." : "ورود"}
+					{isLoading ? "در حال ورود..." : "Login"}
 				</button>
 
 				{/* Links */}
@@ -116,13 +114,13 @@ const Login = () => {
 						href="https://apiweb.flashcardleitner.com/password-reset/"
 						className="text-sm text-blue-600 hover:underline cursor-pointer"
 					>
-						رمز عبور خود را فراموش کرده اید؟
+						Forgot your password
 					</a>
 					<button
 						onClick={() => navigate("/signup")}
 						className="text-sm text-blue-600 hover:underline"
 					>
-						ثبت نام
+						Sign Up
 					</button>
 				</div>
 			</div>

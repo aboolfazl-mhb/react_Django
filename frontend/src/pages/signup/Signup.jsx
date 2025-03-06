@@ -73,11 +73,9 @@ const Signup = () => {
 			<div className="w-full max-w-md bg-white p-6 shadow rounded-lg">
 				{/* Welcome Text */}
 				<div className="text-center mb-6">
-					<h2 className="text-xl font-bold text-gray-700">
-						به ما بپیوندید
-					</h2>
+					<h2 className="text-xl font-bold text-gray-700">Join Us</h2>
 					<p className="text-sm text-gray-500">
-						لطفا اطلاعات خود را وارد کنید
+						Please enter your details
 					</p>
 				</div>
 
@@ -99,42 +97,43 @@ const Signup = () => {
 				<div className="mb-4">
 					<input
 						type="text"
-						placeholder="نام"
+						placeholder="First Name"
 						value={firstName}
 						onChange={(e) => setFirstName(e.target.value)}
-						className="w-full p-3 border rounded-md bg-gray-50 text-right placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+						className="w-full p-3 border rounded-md bg-gray-50 text-مثبف placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
 					/>
 				</div>
 				<div className="mb-4">
 					<input
 						type="text"
-						placeholder="نام خانوادگی"
+						placeholder="Last Name"
 						value={lastName}
 						onChange={(e) => setLastName(e.target.value)}
-						className="w-full p-3 border rounded-md bg-gray-50 text-right placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+						className="w-full p-3 border rounded-md bg-gray-50 text-مثبف placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
 					/>
 				</div>
 				<div className="mb-4">
 					<input
 						type="email"
-						placeholder="ایمیل"
+						placeholder="Email"
 						value={email}
 						onChange={(e) => setEmail(e.target.value)}
-						className="w-full p-3 border rounded-md bg-gray-50 text-right placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+						className="w-full p-3 border rounded-md bg-gray-50 text-مثبف placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
 					/>
 				</div>
+				{/* Password Field */}
 				<div className="mb-4 relative">
 					<input
 						type={isPasswordVisible ? "text" : "password"}
-						placeholder="رمز عبور"
+						placeholder="Password"
 						value={password}
 						onChange={(e) => setPassword(e.target.value)}
-						className="w-full p-3 border rounded-md bg-gray-50 text-right placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+						className="w-full p-3 border rounded-md bg-gray-50 text-left placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
 					/>
 					<button
 						type="button"
 						onClick={() => setIsPasswordVisible(!isPasswordVisible)}
-						className="absolute top-4 left-3 text-gray-500"
+						className="absolute top-1/2 right-3 transform -translate-y-1/2 text-gray-500"
 					>
 						{isPasswordVisible ? (
 							<MdVisibility />
@@ -143,13 +142,15 @@ const Signup = () => {
 						)}
 					</button>
 				</div>
+
+				{/* Confirm Password Field */}
 				<div className="mb-4 relative">
 					<input
 						type={isConfirmPasswordVisible ? "text" : "password"}
-						placeholder="تکرار رمز عبور"
+						placeholder="Confirm Password"
 						value={confirmPassword}
 						onChange={(e) => setConfirmPassword(e.target.value)}
-						className="w-full p-3 border rounded-md bg-gray-50 text-right placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+						className="w-full p-3 border rounded-md bg-gray-50 text-left placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
 					/>
 					<button
 						type="button"
@@ -158,7 +159,7 @@ const Signup = () => {
 								!isConfirmPasswordVisible
 							)
 						}
-						className="absolute top-4 left-3 text-gray-500"
+						className="absolute top-1/2 right-3 transform -translate-y-1/2 text-gray-500"
 					>
 						{isConfirmPasswordVisible ? (
 							<MdVisibility />
@@ -167,9 +168,9 @@ const Signup = () => {
 						)}
 					</button>
 				</div>
-				<p className="text-sm text-gray-500 mb-4 text-right">
-					* رمز عبور باید حداقل ۱۰ کاراکتر، شامل حروف بزرگ، حروف کوچک
-					و عدد باشد.
+				<p className="text-sm text-gray-500 mb-4 text-مثبف">
+					Password must be at least 10 characters, includeing *
+					uppercase, lowercase, and a number
 				</p>
 
 				{/* Signup Button */}
@@ -182,20 +183,18 @@ const Signup = () => {
 							: "bg-gray-300 cursor-not-allowed"
 					}`}
 				>
-					{isLoading ? "در حال ثبت نام..." : "ثبت نام"}
+					{isLoading ? "در حال ثبت نام..." : "Sign Up"}
 				</button>
 
 				{/* Links */}
 				<div className="flex justify-center items-center mt-4 gap-x-2">
+					<p className="text-sm text-gray-600">Already registered?</p>
 					<button
 						onClick={() => navigate("/login")}
 						className="text-sm text-blue-600 hover:underline ml-2"
 					>
-						ورود
+						Login
 					</button>
-					<p className="text-sm text-gray-600">
-						قبلاً ثبت نام کرده‌اید؟
-					</p>
 				</div>
 			</div>
 		</div>
