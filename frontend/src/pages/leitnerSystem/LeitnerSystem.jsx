@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+// icons
+import { FaFolderOpen } from "react-icons/fa6";
 // files
 import { getData, postData } from "../../services/api"; // Adjust the path to your api.js file
 
@@ -7,6 +9,38 @@ function LeitnerSystem() {
 	const navigate = useNavigate();
 	const [categories, setCategories] = useState([]);
 	const [isLoading, setIsLoading] = useState(true);
+	const [expandedFolders, setExpandedFolders] = useState({});
+
+	const groupCategories = (categories) => {
+		const grouped = {};
+
+		categories.forEach((category) => {
+			if (category.deck_name.startsWith("/")) {
+				const [, folder, subCategory] = category.deck_name.split("/");
+				if (!grouped[folder]) {
+					grouped[folder] = [];
+				}
+				grouped[folder].push({
+					name: subCategory,
+					id: category.id,
+					deck: category.deck,
+					deck_name: category.deck_name,
+				});
+			} else {
+				if (!grouped["بدون دسته"]) {
+					grouped["بدون دسته"] = [];
+				}
+				grouped["بدون دسته"].push({
+					name: category.deck_name,
+					id: category.id,
+					deck: category.deck,
+					deck_name: category.deck_name,
+				});
+			}
+		});
+
+		return grouped;
+	};
 
 	// Fetch categories from backend and update Leitner boxes if needed
 	async function fetchCategories() {
@@ -68,7 +102,7 @@ function LeitnerSystem() {
 	};
 
 	return (
-		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800 p-4">
+		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800">
 			{/* Top Bar */}
 			<div className="flex items-center justify-end px-4 py-3 bg-white shadow-md">
 				<h1 className="text-lg font-bold text-right">فصل‌ها</h1>
@@ -77,30 +111,54 @@ function LeitnerSystem() {
 			{/* Loading Indicator */}
 			{isLoading ? (
 				<div className="flex justify-center items-center h-[80vh]">
-					{/* Replace with a spinner or loader */}
 					<div className="loader"></div>
 				</div>
 			) : categories.length === 0 ? (
-				// No categories found
 				<div className="flex justify-center items-center h-[80vh]">
 					<p className="text-lg text-gray-400">هیچ فصلی یافت نشد</p>
 				</div>
 			) : (
-				// Categories List
-				<div className="mt-4">
-					{categories.map((category) => (
-						<div
-							key={category.id}
-							className="bg-blue-50 text-blue-900 p-4 mb-4 
-                 rounded-lg shadow-md hover:bg-blue-100 
-                 cursor-pointer transition-colors text-right"
-							onClick={() =>
-								handleCategoryClick(category.id, category.deck)
-							}
-						>
-							{category.deck_name}
-						</div>
-					))}
+				// Categories List with Folders
+				<div className="p-4 text-right" dir="rtl">
+					{Object.entries(groupCategories(categories)).map(
+						([folder, items]) => (
+							<div
+								key={folder}
+								className="mb-4 bg-[#FFE4B5] rounded-lg p-4 cursor-pointer"
+								onClick={() =>
+									setExpandedFolders((prev) => ({
+										...prev,
+										[folder]: !prev[folder],
+									}))
+								}
+							>
+								<div className="flex items-center gap-2">
+									<FaFolderOpen className="text-2xl text-yellow-600" />
+									<span className="mr-2">{folder}</span>
+								</div>
+
+								{expandedFolders[folder] && (
+									<div className="mt-4 space-y-2">
+										{items.map((item) => (
+											<div
+												key={item.id}
+												className="p-3 rounded-lg bg-white cursor-pointer shadow text-right"
+												onClick={(e) => {
+													e.stopPropagation();
+													handleCategoryClick(
+														item.id,
+														item.deck
+													);
+												}}
+											>
+												{item.name}
+											</div>
+										))}
+									</div>
+								)}
+							</div>
+						)
+					)}
 				</div>
 			)}
 		</div>

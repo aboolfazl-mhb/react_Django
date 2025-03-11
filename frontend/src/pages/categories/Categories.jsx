@@ -1,12 +1,15 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
+
 import { IoMenu } from "react-icons/io5";
 import { AiOutlinePlus } from "react-icons/ai";
 import { SiMicrosoftexcel } from "react-icons/si";
 import { FaFolderOpen } from "react-icons/fa6";
+import { MdEdit } from "react-icons/md";
 import { BsThreeDotsVertical } from "react-icons/bs"; // اضافه کردن آیکن سه نقطه
 // files
-import { getData, postData, deleteData } from "../../services/api"; // Your existing getData function
+import { getData, postData, deleteData, patchData } from "../../services/api"; // Your existing getData function
 
 // DeleteModal Component
 const DeleteModal = ({ isOpen, onClose, onConfirm }) => {
@@ -53,6 +56,17 @@ const Categories = () => {
 	const [showDeleteModal, setShowDeleteModal] = useState(false);
 	const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
+	const [isInGroup, setIsInGroup] = useState(false);
+	const [selectedGroup, setSelectedGroup] = useState(null);
+	const [newGroupName, setNewGroupName] = useState("");
+	const [existingGroups, setExistingGroups] = useState([]);
+
+	const [showEditModal, setShowEditModal] = useState(false);
+	const [editingCategory, setEditingCategory] = useState(null);
+	const [selectedGroupForEdit, setSelectedGroupForEdit] = useState(null);
+	const [isInGroupForEdit, setIsInGroupForEdit] = useState(false);
+	const [newGroupNameForEdit, setNewGroupNameForEdit] = useState("");
+
 	const handleDeleteCategory = async () => {
 		try {
 			await deleteData(`leitner/decks/${selectedCategoryId}/`);
@@ -85,22 +99,17 @@ const Categories = () => {
 	}, []);
 
 	// Handle creating a new category
-	const handleCreateCategory = async () => {
-		if (newCategoryName.trim()) {
+	const handleCreateCategory = async (categoryName) => {
+		if (categoryName.trim()) {
 			try {
-				// Create the request body
-				const requestBody = { name: newCategoryName };
-
-				// Send the POST request to create the new category (deck)
-				const response = await postData("leitner/decks/", requestBody); // POST API endpoint
-
-				// Update categories list with the new category
+				const requestBody = { name: categoryName };
+				const response = await postData("leitner/decks/", requestBody);
 				setCategories((prev) => [...prev, response]);
-
-				// Clear the input and close the modal
-				setNewCategoryName("");
 				setModalOpen(false);
-
+				setNewCategoryName("");
+				setNewGroupName("");
+				setSelectedGroup(null);
+				setIsInGroup(false);
 				alert("دسته جدید با موفقیت ایجاد شد!");
 			} catch (err) {
 				console.error("Error creating category:", err);
@@ -149,6 +158,94 @@ const Categories = () => {
 			console.error("Error fetching categories:", err);
 		}
 	};
+
+	const handleEdit = async (
+		categoryId,
+		oldName,
+		newName,
+		newGroupName,
+		isInGroup
+	) => {
+		try {
+			// ساخت مسیر جدید
+			const newPath =
+				isInGroup && newGroupName
+					? `/${newGroupName}/${newName}`
+					: newName;
+
+			console.log(
+				`Renaming category ${categoryId} from '${oldName}' to '${newPath}'`
+			);
+
+			// ارسال درخواست PATCH با axios
+			await patchData(`leitner/decks/${categoryId}/`, {
+				name: newPath,
+			});
+
+			// به‌روزرسانی موفق
+			await fetchCategories();
+			setShowEditModal(false);
+			alert("دسته با موفقیت ویرایش شد!");
+		} catch (error) {
+			console.error("Error editing category:", error);
+
+			if (axios.isAxiosError(error)) {
+				// خطاهای axios
+				if (error.response) {
+					// سرور پاسخ داد اما با کد وضعیت خطا
+					switch (error.response.status) {
+						case 400:
+							alert("داده‌های ارسالی نامعتبر است");
+							break;
+						case 401:
+							alert(
+								"نشست شما منقضی شده است. لطفاً دوباره وارد شوید"
+							);
+							// می‌توانید کاربر را به صفحه لاگین هدایت کنید
+							// navigate('/login');
+							break;
+						case 403:
+							alert("شما دسترسی به این عملیات را ندارید");
+							break;
+						case 404:
+							alert("دسته مورد نظر یافت نشد");
+							break;
+						default:
+							alert(
+								`خطا در ویرایش دسته: ${
+									error.response.data?.message ||
+									"لطفاً دوباره تلاش کنید"
+								}`
+							);
+					}
+				} else if (error.request) {
+					// درخواست ارسال شد اما پاسخی دریافت نشد
+					alert(
+						"خطا در ارتباط با سرور. لطفاً اتصال اینترنت خود را بررسی کنید"
+					);
+				} else {
+					// خطا در تنظیم درخواست
+					alert("خطا در ارسال درخواست. لطفاً دوباره تلاش کنید");
+				}
+			} else {
+				// سایر خطاها
+				alert("خطای غیرمنتظره. لطفاً دوباره تلاش کنید");
+			}
+		}
+	};
+
+	useEffect(() => {
+		const groups = new Set();
+		categories.forEach((category) => {
+			if (category.name.startsWith("/")) {
+				const parts = category.name.substring(1).split("/");
+				if (parts.length >= 1) {
+					groups.add(parts[0]);
+				}
+			}
+		});
+		setExistingGroups(Array.from(groups));
+	}, [categories]);
 
 	// Fetch categories when the component loads
 	useEffect(() => {
@@ -261,28 +358,45 @@ const Categories = () => {
 												>
 													{item.name}
 												</span>
-												<button
-													onClick={(e) => {
-														e.stopPropagation();
-														if (
-															!item.group?.length
-														) {
-															setSelectedCategoryId(
-																item.id
+												<div className="flex items-center">
+													<button
+														onClick={(e) => {
+															e.stopPropagation();
+															setEditingCategory(
+																item
 															);
-															setDeleteModalOpen(
+															setShowEditModal(
 																true
 															);
-														}
-													}}
-													className={`p-2 ${
-														item.group?.length
-															? "hidden"
-															: ""
-													}`}
-												>
-													<BsThreeDotsVertical />
-												</button>
+														}}
+														className="p-2 text-blue-600 hover:text-blue-800"
+													>
+														<MdEdit size={20} />
+													</button>
+													<button
+														onClick={(e) => {
+															e.stopPropagation();
+															if (
+																!item.group
+																	?.length
+															) {
+																setSelectedCategoryId(
+																	item.id
+																);
+																setDeleteModalOpen(
+																	true
+																);
+															}
+														}}
+														className={`p-2 ${
+															item.group?.length
+																? "hidden"
+																: ""
+														}`}
+													>
+														<BsThreeDotsVertical />
+													</button>
+												</div>
 											</div>
 										</div>
 									))}
@@ -297,26 +411,118 @@ const Categories = () => {
 			{modalOpen && (
 				<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
 					<div className="bg-white rounded-lg p-6 w-[90%] max-w-md">
-						<h2 className="text-lg font-bold text-right text-gray-800 mb-4">
+						<h2 className="text-lg font-bold text-gray-800 mb-4">
 							ایجاد دسته جدید
 						</h2>
-						<input
-							type="text"
-							placeholder="نام دسته"
-							value={newCategoryName}
-							onChange={(e) => setNewCategoryName(e.target.value)}
-							className="w-full p-3 bg-white border border-gray-300 rounded-md text-right text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-200"
-						/>
+
+						{/* Text Input for Category Name */}
+						<div className="mb-4">
+							<input
+								type="text"
+								placeholder="نام دسته"
+								value={newCategoryName}
+								onChange={(e) =>
+									setNewCategoryName(e.target.value)
+								}
+								className="w-full p-3 bg-transparent border-2 border-blue-500/50 rounded-xl text-right text-gray-800 placeholder-gray-400 focus:outline-none"
+							/>
+						</div>
+
+						{/* Checkbox for Group Selection */}
+						<div
+							className="flex items-center justify-end gap-2 mb-4 cursor-pointer"
+							onClick={() => setIsInGroup(!isInGroup)}
+						>
+							<input
+								type="checkbox"
+								checked={isInGroup}
+								onChange={(e) => setIsInGroup(e.target.checked)}
+								className="w-4 h-4 text-blue-600 cursor-pointer"
+							/>
+							<span className="mr-2 text-gray-700">
+								اضافه کردن به گروه
+							</span>
+						</div>
+
+						{/* Group Selection Section */}
+						{isInGroup && (
+							<div className="mb-4">
+								{/* New Group Input */}
+								{!selectedGroup && (
+									<input
+										type="text"
+										placeholder="نام گروه جدید"
+										value={newGroupName}
+										onChange={(e) => {
+											setNewGroupName(e.target.value);
+											setSelectedGroup(null);
+										}}
+										className="w-full p-3 mb-4 bg-transparent border-2 border-blue-500/50 rounded-xl text-right text-gray-800 placeholder-gray-400 focus:outline-none"
+									/>
+								)}
+
+								{/* Existing Groups List */}
+								<div className="max-h-[200px] overflow-y-auto border border-gray-300 rounded-lg">
+									{existingGroups.map((group) => (
+										<div
+											key={group}
+											className="flex items-center justify-end gap-2 p-2 hover:bg-gray-100 cursor-pointer"
+											onClick={() => {
+												setSelectedGroup(group);
+												setNewGroupName("");
+											}}
+										>
+											<input
+												type="radio"
+												checked={
+													selectedGroup === group
+												}
+												onChange={() => {
+													setSelectedGroup(group);
+													setNewGroupName("");
+												}}
+												className="w-4 h-4 text-blue-600"
+											/>
+											<span className="mr-2">
+												{group}
+											</span>
+										</div>
+									))}
+								</div>
+							</div>
+						)}
+
+						{/* Action Buttons */}
 						<div className="flex justify-between mt-6">
 							<button
-								onClick={handleCreateCategory}
-								className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+								onClick={() => {
+									const finalGroupName =
+										newGroupName || selectedGroup;
+									const finalCategoryName =
+										isInGroup && finalGroupName
+											? `/${finalGroupName}/${newCategoryName}`
+											: newCategoryName;
+
+									handleCreateCategory(finalCategoryName);
+								}}
+								disabled={!newCategoryName}
+								className={`px-6 py-2 rounded-lg ${
+									newCategoryName
+										? "bg-blue-500 text-white hover:bg-blue-600"
+										: "bg-gray-300 text-gray-500 cursor-not-allowed"
+								}`}
 							>
 								ایجاد
 							</button>
 							<button
-								onClick={() => setModalOpen(false)}
-								className="px-6 py-2 text-blue-500 border border-blue-500 rounded-lg hover:bg-blue-100"
+								onClick={() => {
+									setModalOpen(false);
+									setNewCategoryName("");
+									setNewGroupName("");
+									setSelectedGroup(null);
+									setIsInGroup(false);
+								}}
+								className="px-6 py-2 text-gray-500 hover:text-gray-700"
 							>
 								لغو
 							</button>
@@ -334,6 +540,99 @@ const Categories = () => {
 				}}
 				onConfirm={handleDeleteCategory}
 			/>
+
+			{/* Edit Modal */}
+			{showEditModal && editingCategory && (
+				<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
+					<div className="bg-white rounded-lg p-6 w-[90%] max-w-md">
+						<h2 className="text-lg font-bold text-right text-gray-800 mb-4">
+							ویرایش گروه فصل
+						</h2>
+
+						{/* Group Selection Section */}
+						<div className="mb-4">
+							<p className="text-right mb-2">:انتخاب گروه</p>
+
+							{/* New Group Input */}
+							{!selectedGroupForEdit && (
+								<input
+									type="text"
+									placeholder="نام گروه جدید"
+									value={newGroupNameForEdit}
+									onChange={(e) => {
+										setNewGroupNameForEdit(e.target.value);
+										setSelectedGroupForEdit(null);
+									}}
+									className="w-full p-3 mb-4 bg-transparent border-2 border-blue-500/50 rounded-xl text-right"
+								/>
+							)}
+
+							{/* Existing Groups List */}
+							<div className="max-h-[200px] overflow-y-auto border border-gray-300 rounded-lg">
+								{existingGroups.map((group) => (
+									<div
+										key={group}
+										className="flex items-center justify-end gap-2 p-2 hover:bg-gray-100 cursor-pointer"
+										onClick={() => {
+											setSelectedGroupForEdit(group);
+											setNewGroupNameForEdit("");
+										}}
+									>
+										<input
+											type="radio"
+											checked={
+												selectedGroupForEdit === group
+											}
+											onChange={() => {
+												setSelectedGroupForEdit(group);
+												setNewGroupNameForEdit("");
+											}}
+											className="ml-2"
+										/>
+										<span>{group}</span>
+									</div>
+								))}
+							</div>
+						</div>
+
+						{/* Action Buttons */}
+						<div className="flex justify-between mt-6">
+							<button
+								onClick={() => {
+									const finalGroupName =
+										newGroupNameForEdit ||
+										selectedGroupForEdit;
+									const currentName = editingCategory.name
+										.split("/")
+										.pop();
+
+									handleEdit(
+										editingCategory.id,
+										currentName,
+										currentName,
+										finalGroupName,
+										finalGroupName != null
+									);
+								}}
+								className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+							>
+								تایید
+							</button>
+							<button
+								onClick={() => {
+									setShowEditModal(false);
+									setEditingCategory(null);
+									setSelectedGroupForEdit(null);
+									setNewGroupNameForEdit("");
+								}}
+								className="px-6 py-2 text-gray-500 hover:text-gray-700"
+							>
+								لغو
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
 		</div>
 	);
 };

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { MdMoreVert } from "react-icons/md";
+import { AiOutlinePlus } from "react-icons/ai";
 import { getData, patchData } from "../../services/api"; // Adjust the path to your api.js file
 
 function LightnerBox() {
@@ -14,6 +15,9 @@ function LightnerBox() {
 	const [newDays, setNewDays] = useState("");
 	const [uniqueStages, setUniqueStages] = useState([]); // New state for unique stages
 	const [responseData, setResponseData] = useState([]);
+
+	const [showAddStageDialog, setShowAddStageDialog] = useState(false);
+	const [newStageInterval, setNewStageInterval] = useState("");
 
 	// Fetch Lightner box data
 	async function fetchStages() {
@@ -174,10 +178,63 @@ function LightnerBox() {
 		}
 	};
 
+	const handleAddStage = async () => {
+		try {
+			const maxStage = Math.max(...stages.map((s) => s.stage), 0);
+			const newStage = maxStage + 1;
+
+			const updatedStages = [
+				...stages,
+				{
+					stage: newStage,
+					interval: `${newStageInterval} 00:00:00`,
+					counts: 0,
+				},
+			];
+
+			const requestBody = {
+				stage_intervals: updatedStages.map((stage) => ({
+					stage: stage.stage,
+					interval:
+						stage.interval === "00:00:00"
+							? "0 00:00:00"
+							: stage.interval,
+				})),
+			};
+
+			await patchData(`leitner/lightner-boxes/${id}/`, requestBody);
+
+			setStages(updatedStages);
+			setShowAddStageDialog(false);
+			setNewStageInterval("");
+			alert("استیج جدید با موفقیت اضافه شد!");
+		} catch (error) {
+			console.error("Error adding new stage:", error);
+			alert("خطا در اضافه کردن استیج جدید");
+		}
+	};
+
+	const getDisplayStageName = (stageNumber) => {
+		switch (stageNumber) {
+			case 1:
+				return "Storage";
+			case 2:
+				return "Free";
+			default:
+				return `مرحله ${stageNumber - 2}`;
+		}
+	};
+
 	return (
 		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800 p-4">
 			{/* Top Bar */}
 			<div className="flex items-center justify-between px-4 py-3 bg-white shadow-md">
+				<button
+					onClick={() => setShowAddStageDialog(true)}
+					className="text-gray-800 hover:text-gray-600"
+				>
+					<AiOutlinePlus size={24} />
+				</button>
 				<h1 className="text-lg font-bold text-right flex-grow">
 					لایتنر باکس‌ها
 				</h1>
@@ -198,12 +255,8 @@ function LightnerBox() {
 							<div
 								key={stage.stage}
 								className={`p-4 mb-4 rounded-lg shadow-md relative 
-                  ${
-						isClickable
-							? "bg-[#A5D6A7] cursor-pointer" // Green for clickable
-							: "bg-[#EF9A9A]" // Red for non-clickable
-					}
-                `}
+                ${isClickable ? "bg-[#A5D6A7] cursor-pointer" : "bg-[#EF9A9A]"}
+            `}
 								onClick={() =>
 									isClickable && handleStageClick(stage)
 								}
@@ -211,21 +264,21 @@ function LightnerBox() {
 								<MdMoreVert
 									className="absolute top-2 left-2 text-black cursor-pointer"
 									onClick={(e) => {
-										e.stopPropagation(); // Prevent stage click
+										e.stopPropagation();
 										handleOpenDialog(stage);
 									}}
 								/>
 								<p className="text-right font-bold text-black">
-									مرحله: {stage.stage}
+									{getDisplayStageName(stage.stage)}
 								</p>
 								<p className="text-right font-medium text-black">
 									تعداد کلمات: {stage.counts}
 								</p>
 								<p className="text-right font-medium text-black">
 									{stage.stage === 1 ? (
-										"Storage"
+										""
 									) : stage.stage === 2 ? (
-										"Free"
+										""
 									) : (
 										<>
 											روز های مرور:{" "}
@@ -282,12 +335,57 @@ function LightnerBox() {
 								لغو
 							</button>
 						</div>
-						<button
+						{/* <button
 							onClick={handleDeleteStage}
 							className="bg-red-600 text-white w-full py-2 rounded-lg mt-4 hover:bg-red-700 transition-colors"
 						>
 							حذف لایتنر باکس
-						</button>
+						</button> */}
+					</div>
+				</div>
+			)}
+
+			{/* Add Stage Dialog */}
+			{showAddStageDialog && (
+				<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+					<div className="bg-white rounded-lg p-6 w-[90%] max-w-md">
+						<h2 className="text-lg font-bold text-right mb-4">
+							اضافه کردن استیج جدید
+						</h2>
+						<p className="text-right mb-4">
+							لطفاً تعداد روز را وارد کنید:
+						</p>
+						<input
+							type="number"
+							value={newStageInterval}
+							onChange={(e) =>
+								setNewStageInterval(e.target.value)
+							}
+							className="w-full p-3 bg-white border border-gray-300 rounded-md text-right mb-4"
+							placeholder="تعداد روز"
+						/>
+						<div className="flex justify-between">
+							<button
+								onClick={handleAddStage}
+								disabled={!newStageInterval}
+								className={`px-6 py-2 rounded-lg ${
+									newStageInterval
+										? "bg-blue-500 text-white hover:bg-blue-600"
+										: "bg-gray-300 text-gray-600 cursor-not-allowed"
+								}`}
+							>
+								اضافه کن
+							</button>
+							<button
+								onClick={() => {
+									setShowAddStageDialog(false);
+									setNewStageInterval("");
+								}}
+								className="px-6 py-2 text-gray-500 border border-gray-500 rounded-lg hover:bg-gray-100"
+							>
+								لغو
+							</button>
+						</div>
 					</div>
 				</div>
 			)}
