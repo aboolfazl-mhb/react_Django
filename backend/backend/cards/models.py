@@ -59,7 +59,7 @@ class StageInterval(models.Model):
 class LightnerBoxCard(models.Model):
     lightner_box = models.ForeignKey(LightnerBox, on_delete=models.CASCADE, related_name='lightner_box_cards')
     card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name='lightner_box_cards')
-    stage = models.IntegerField(choices=LightnerBox.STAGE_CHOICES, default=1)
+    stage = models.IntegerField(default=1)
     last_reviewed = models.DateTimeField(null=True, blank=True)
     next_review = models.DateTimeField(null=True, blank=True)
 
