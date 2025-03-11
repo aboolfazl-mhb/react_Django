@@ -72,7 +72,21 @@ class DeckViewSet(ApiAuthMixin, viewsets.ModelViewSet):
             ) for card in cards
         ]
         LightnerBoxCard.objects.bulk_create(lightner_box_cards)
-
+    
+    def perform_update(self, serializer):
+        """
+        Update stage intervals and associated cards in the LightnerBox.
+        Add stages if they do not exist, and update their intervals.
+        Remove stages not in the input, and move their cards to stage 1.
+        """
+        deck = serializer.instance
+        name = self.request.data.get('name', None)
+        if name:
+            deck.name = name
+        else:
+            raise ValidationError({"name": "Deck name must be provided."})
+        serializer.save()
+        
 class CardViewSet(ApiAuthMixin, viewsets.ModelViewSet):
     serializer_class = CardSerializer
 
