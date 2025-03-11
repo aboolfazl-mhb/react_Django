@@ -80,9 +80,13 @@ class DeckViewSet(ApiAuthMixin, viewsets.ModelViewSet):
         Remove stages not in the input, and move their cards to stage 1.
         """
         deck = serializer.instance
+        deck = serializer.validated_data.get('deck')
+        if deck.user != self.request.user:
+            raise PermissionDenied("شما اجازه اضافه کردن کارت به این دسته را ندارید.")
         name = self.request.data.get('name', None)
         if name:
             deck.name = name
+            deck.save()
         else:
             raise ValidationError({"name": "Deck name must be provided."})
         serializer.save()
