@@ -46,7 +46,7 @@ class LightnerBox(models.Model):
 
 class StageInterval(models.Model):
     lightner_box = models.ForeignKey(LightnerBox, on_delete=models.CASCADE, related_name='stage_intervals')
-    stage = models.IntegerField(choices=LightnerBox.STAGE_CHOICES)
+    stage = models.IntegerField()
     interval = models.DurationField()
     
     class Meta:
