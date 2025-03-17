@@ -67,6 +67,18 @@ const Categories = () => {
 	const [isInGroupForEdit, setIsInGroupForEdit] = useState(false);
 	const [newGroupNameForEdit, setNewGroupNameForEdit] = useState("");
 
+	const [isAdmin, setIsAdmin] = useState(false);
+
+	const checkAdminStatus = async () => {
+		try {
+			const response = await getData("users/is-admin/");
+			setIsAdmin(response.is_admin || false);
+		} catch (error) {
+			console.error("Error checking admin status:", error);
+			setIsAdmin(false);
+		}
+	};
+
 	const handleDeleteCategory = async () => {
 		try {
 			await deleteData(`leitner/decks/${selectedCategoryId}/`);
@@ -259,6 +271,7 @@ const Categories = () => {
 		}
 
 		fetchCategories();
+		checkAdminStatus();
 	}, []);
 
 	return (
@@ -334,7 +347,7 @@ const Categories = () => {
 										<div
 											key={item.id}
 											className={`p-3 rounded-lg ${
-												item.group?.length
+												item.group?.length && !isAdmin
 													? "bg-[#B0E57C] cursor-not-allowed"
 													: "bg-white cursor-pointer"
 											} shadow text-right relative`}
@@ -344,7 +357,9 @@ const Categories = () => {
 													onClick={(e) => {
 														e.stopPropagation();
 														if (
-															item.group?.length
+															item.group
+																?.length &&
+															!isAdmin
 														) {
 															alert(
 																"نمی‌توانید به دسته کلمه‌ای اضافه کنید زیرا مربوط به ادمین است."
@@ -369,7 +384,13 @@ const Categories = () => {
 																true
 															);
 														}}
-														className="p-2 text-blue-600 hover:text-blue-800"
+														className={`p-2 text-blue-600 hover:text-blue-800 ${
+															item.group
+																?.length &&
+															!isAdmin
+																? "hidden"
+																: ""
+														}`}
 													>
 														<MdEdit size={20} />
 													</button>
@@ -378,7 +399,8 @@ const Categories = () => {
 															e.stopPropagation();
 															if (
 																!item.group
-																	?.length
+																	?.length ||
+																isAdmin
 															) {
 																setSelectedCategoryId(
 																	item.id
@@ -389,7 +411,9 @@ const Categories = () => {
 															}
 														}}
 														className={`p-2 ${
-															item.group?.length
+															item.group
+																?.length &&
+															!isAdmin
 																? "hidden"
 																: ""
 														}`}
