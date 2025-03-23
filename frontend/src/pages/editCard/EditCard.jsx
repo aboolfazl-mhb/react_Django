@@ -1,10 +1,217 @@
 // src/pages/EditCard.jsx
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import axios from "axios"; // Make sure to import axios
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
-import { MdRecordVoiceOver, MdOutlineAddAPhoto } from "react-icons/md";
+import {
+	MdOutlineAddAPhoto,
+	MdRecordVoiceOver,
+	MdMic,
+	MdStop,
+	MdPlayArrow,
+	MdPause,
+	MdDelete,
+} from "react-icons/md";
 import { getData, patchData } from "../../services/api";
+
+const AudioRecorder = ({ onAudioRecorded, side }) => {
+	const [isRecording, setIsRecording] = useState(false);
+	const [isPlaying, setIsPlaying] = useState(false);
+	const [audioBlob, setAudioBlob] = useState(null);
+	const mediaRecorder = useRef(null);
+	const audioPlayer = useRef(new Audio());
+	const chunksRef = useRef([]);
+
+	const startRecording = async () => {
+		try {
+			const stream = await navigator.mediaDevices.getUserMedia({
+				audio: true,
+			});
+			mediaRecorder.current = new MediaRecorder(stream);
+			chunksRef.current = [];
+
+			mediaRecorder.current.ondataavailable = (e) => {
+				chunksRef.current.push(e.data);
+			};
+
+			mediaRecorder.current.onstop = () => {
+				const blob = new Blob(chunksRef.current, { type: "audio/wav" });
+				setAudioBlob(blob);
+				onAudioRecorded(blob, side);
+			};
+
+			mediaRecorder.current.start();
+			setIsRecording(true);
+		} catch (err) {
+			console.error("Error accessing microphone:", err);
+			alert(
+				"Error accessing microphone. Please ensure you have granted permission."
+			);
+		}
+	};
+
+	const stopRecording = () => {
+		if (mediaRecorder.current && isRecording) {
+			mediaRecorder.current.stop();
+			setIsRecording(false);
+			mediaRecorder.current.stream
+				.getTracks()
+				.forEach((track) => track.stop());
+		}
+	};
+
+	const playAudio = () => {
+		if (audioBlob) {
+			const audioUrl = URL.createObjectURL(audioBlob);
+			audioPlayer.current.src = audioUrl;
+			audioPlayer.current.play();
+			setIsPlaying(true);
+
+			audioPlayer.current.onended = () => {
+				setIsPlaying(false);
+			};
+		}
+	};
+
+	const stopAudio = () => {
+		audioPlayer.current.pause();
+		audioPlayer.current.currentTime = 0;
+		setIsPlaying(false);
+	};
+
+	const deleteAudio = () => {
+		setAudioBlob(null);
+		onAudioRecorded(null, side);
+	};
+
+	return (
+		<div className="flex items-center gap-2 bg-gray-100 p-2 rounded-lg">
+			{!audioBlob ? (
+				<button
+					onClick={isRecording ? stopRecording : startRecording}
+					className={`p-2 rounded-full ${
+						isRecording ? "bg-red-500" : "bg-blue-500"
+					} text-white`}
+				>
+					{isRecording ? <MdStop size={24} /> : <MdMic size={24} />}
+				</button>
+			) : (
+				<div className="flex items-center gap-2">
+					<button
+						onClick={isPlaying ? stopAudio : playAudio}
+						className="p-2 rounded-full bg-blue-500 text-white"
+					>
+						{isPlaying ? (
+							<MdPause size={24} />
+						) : (
+							<MdPlayArrow size={24} />
+						)}
+					</button>
+					<button
+						onClick={deleteAudio}
+						className="p-2 rounded-full bg-red-500 text-white"
+					>
+						<MdDelete size={24} />
+					</button>
+				</div>
+			)}
+			<span className="text-sm text-gray-600">
+				{isRecording
+					? "در حال ضبط..."
+					: audioBlob
+					? "فایل صوتی"
+					: "ضبط صدا"}
+			</span>
+		</div>
+	);
+};
+
+const ImageUploader = ({ onImageSelected, side }) => {
+	const [selectedImage, setSelectedImage] = useState(null);
+	const [previewUrl, setPreviewUrl] = useState(null);
+	const fileInputRef = useRef(null);
+
+	const handleImageSelect = (event) => {
+		const file = event.target.files[0];
+		if (file) {
+			// بررسی نوع فایل
+			if (!file.type.startsWith("image/")) {
+				alert("Please select an image file");
+				return;
+			}
+
+			// بررسی سایز فایل (مثلاً حداکثر 5MB)
+			if (file.size > 5 * 1024 * 1024) {
+				alert("File size should be less than 5MB");
+				return;
+			}
+
+			console.log("Selected image:", file);
+			setSelectedImage(file);
+			onImageSelected(file, side);
+
+			// Create preview URL
+			const reader = new FileReader();
+			reader.onloadend = () => {
+				setPreviewUrl(reader.result);
+			};
+			reader.readAsDataURL(file);
+		}
+	};
+
+	const handleDelete = () => {
+		setSelectedImage(null);
+		setPreviewUrl(null);
+		onImageSelected(null, side);
+		if (fileInputRef.current) {
+			fileInputRef.current.value = "";
+		}
+	};
+
+	return (
+		<div className="w-auto">
+			{" "}
+			{/* تغییر از w-full max-w-md به w-auto */}
+			{!selectedImage ? (
+				<div className="flex items-center gap-2 bg-gray-100 p-2 rounded-lg">
+					<button
+						onClick={() => fileInputRef.current.click()}
+						className="p-2 rounded-full bg-blue-500 text-white"
+					>
+						<MdOutlineAddAPhoto size={24} />
+					</button>
+					<span className="text-sm text-gray-600">افزودن تصویر</span>
+					<input
+						type="file"
+						accept="image/*"
+						className="hidden"
+						ref={fileInputRef}
+						onChange={handleImageSelect}
+					/>
+				</div>
+			) : (
+				<div className="relative w-[300px]">
+					{" "}
+					{/* اضافه کردن عرض ثابت */}
+					<div className="aspect-w-16 aspect-h-9 rounded-lg overflow-hidden">
+						<img
+							src={previewUrl}
+							alt="Preview"
+							className="w-full h-full object-cover rounded-lg"
+						/>
+					</div>
+					<button
+						onClick={handleDelete}
+						className="absolute top-2 right-2 p-2 rounded-full bg-red-500 text-white shadow-lg hover:bg-red-600 transition-colors"
+					>
+						<MdDelete size={20} />
+					</button>
+				</div>
+			)}
+		</div>
+	);
+};
 
 function EditCard() {
 	const navigate = useNavigate();
@@ -23,6 +230,10 @@ function EditCard() {
 	const [frontAudio, setFrontAudio] = useState(null);
 	const [backImage, setBackImage] = useState(null);
 	const [backAudio, setBackAudio] = useState(null);
+
+	const [frontAudioBlob, setFrontAudioBlob] = useState(null);
+	const [backAudioBlob, setBackAudioBlob] = useState(null);
+	const [isSaving, setIsSaving] = useState(false);
 
 	useEffect(() => {
 		const fetchCardData = async () => {
@@ -62,39 +273,130 @@ function EditCard() {
 		}
 	};
 
+	// const handleSave = async () => {
+	// 	try {
+	// 		setIsSaving(true);
+
+	// 		const formData = new FormData();
+	// 		formData.append("front_grammar", frontContent);
+	// 		formData.append("back_grammar", backContent);
+
+	// 		if (frontImage) {
+	// 			formData.append("front_photo", frontImage, frontImage.name);
+	// 		}
+	// 		if (backImage) {
+	// 			formData.append("back_photo", backImage, backImage.name);
+	// 		}
+	// 		if (frontAudioBlob) {
+	// 			formData.append(
+	// 				"front_voice",
+	// 				frontAudioBlob,
+	// 				"front_audio.wav"
+	// 			);
+	// 		}
+	// 		if (backAudioBlob) {
+	// 			formData.append("back_voice", backAudioBlob, "back_audio.wav");
+	// 		}
+
+	// 		const response = await patchData(
+	// 			`leitner/cards/${cardId}/`,
+	// 			formData
+	// 		);
+
+	// 		if (response) {
+	// 			localStorage.setItem(
+	// 				`editedCard_${cardId}`,
+	// 				JSON.stringify(response)
+	// 			);
+	// 			alert("کارت با موفقیت ویرایش شد");
+	// 			navigate(-1);
+	// 		}
+	// 	} catch (error) {
+	// 		console.error("Error updating card:", error);
+	// 		alert("خطا در ویرایش کارت");
+	// 	} finally {
+	// 		setIsSaving(false);
+	// 	}
+	// };
+
 	const handleSave = async () => {
 		try {
+			setIsSaving(true);
+			console.log("Preparing form data...");
 			const formData = new FormData();
+
+			// Basic fields
 			formData.append("front_grammar", frontContent);
 			formData.append("back_grammar", backContent);
 
-			// اضافه کردن فایل‌های جدید اگر انتخاب شده باشند
-			if (frontImage) formData.append("front_photo", frontImage);
-			if (frontAudio) formData.append("front_voice", frontAudio);
-			if (backImage) formData.append("back_photo", backImage);
-			if (backAudio) formData.append("back_voice", backAudio);
+			// Handle front photo
+			if (frontImage) {
+				formData.append("front_photo", frontImage, frontImage.name);
+				console.log("Front photo added:", frontImage);
+			}
 
-			const response = await patchData(
-				`leitner/cards/${cardId}/`,
-				formData
+			// Handle back photo
+			if (backImage) {
+				formData.append("back_photo", backImage, backImage.name);
+				console.log("Back photo added:", backImage);
+			}
+
+			// Handle front voice
+			if (frontAudioBlob) {
+				formData.append(
+					"front_voice",
+					frontAudioBlob,
+					"front_audio.wav"
+				);
+				console.log("Front voice added");
+			}
+
+			// Handle back voice
+			if (backAudioBlob) {
+				formData.append("back_voice", backAudioBlob, "back_audio.wav");
+				console.log("Back voice added");
+			}
+
+			console.log("Sending request...");
+			const response = await axios.patch(
+				`https://apiweb.flashcardleitner.com/api/leitner/cards/${cardId}/`,
+				formData,
+				{
+					headers: {
+						Authorization: `Bearer ${localStorage.getItem(
+							"authToken"
+						)}`,
+						"Content-Type": "multipart/form-data",
+					},
+				}
 			);
 
-			console.log(response);
+			console.log("Response:", response);
 
-			if (response) {
+			if (response.status === 200 || response.status === 201) {
+				// ذخیره اطلاعات در localStorage
 				localStorage.setItem(
 					`editedCard_${cardId}`,
-					JSON.stringify(response)
+					JSON.stringify({
+						...response.data,
+						front_grammar: frontContent,
+						back_grammar: backContent,
+					})
 				);
-				alert("کارت با موفقیت ویرایش شد");
+
+				alert("Card updated successfully!");
 				navigate(-1);
-				setTimeout(() => {
-					window.location.reload();
-				}, 100);
 			}
 		} catch (error) {
 			console.error("Error updating card:", error);
-			alert("خطا در ویرایش کارت");
+			if (error.response) {
+				console.error("Error response data:", error.response.data);
+				alert(`Error: ${JSON.stringify(error.response.data)}`);
+			} else {
+				alert("An error occurred while updating the card.");
+			}
+		} finally {
+			setIsSaving(false);
 		}
 	};
 
@@ -113,26 +415,72 @@ function EditCard() {
 		setModalVisible(false);
 	};
 
+	// Extended ReactQuill configuration with more toolbar options
 	const modules = {
 		toolbar: [
+			// Header and font size
+			[{ header: [1, 2, 3, 4, 5, 6, false] }],
 			[{ size: [] }],
-			["bold", "italic", "underline"],
+
+			// Text style
+			["bold", "italic", "underline", "strike"],
+
+			// Blockquotes and code blocks
+			["blockquote", "code-block"],
+
+			// Lists (ordered, bullet) and Indent
+			[{ list: "ordered" }, { list: "bullet" }],
+			[{ indent: "-1" }, { indent: "+1" }],
+
+			// Text direction (e.g. RTL)
+			[{ direction: "rtl" }],
+
+			// Align
+			[{ align: [] }],
+
+			// Colors
 			[{ color: [] }, { background: [] }],
+
+			// Links, images, videos
+			["link"],
+
+			// Remove formatting
 			["clean"],
 		],
 	};
 
 	const formats = [
+		// Headers
 		"header",
+		"size",
+
+		// Basic text styles
 		"bold",
 		"italic",
 		"underline",
 		"strike",
+
+		// Blockquotes & code blocks
+		"blockquote",
+		"code-block",
+
+		// Lists, indent
+		"list",
+		"bullet",
+		"indent",
+
+		// Text direction
+		"direction",
+
+		// Align
+		"align",
+
+		// Colors
 		"color",
 		"background",
-		"font",
-		"size",
-		"align",
+
+		// Media
+		"link",
 	];
 
 	return (
@@ -141,10 +489,23 @@ function EditCard() {
 			<div className="flex items-center justify-between px-2 py-4 bg-[#192017]">
 				<button
 					onClick={handleSave}
-					className="bg-[#90C78B] text-black py-2 px-4 rounded-lg shadow-md hover:bg-[#80B87C]"
+					disabled={isSaving}
+					className={`${
+						isSaving
+							? "bg-gray-500 cursor-not-allowed"
+							: "bg-[#90C78B] hover:bg-[#80B87C]"
+					} text-black py-2 px-4 rounded-lg shadow-md transition-colors flex items-center gap-2`}
 				>
-					Save
+					{isSaving ? (
+						<>
+							<div className="animate-spin rounded-full h-4 w-4 border-2 border-black border-t-transparent"></div>
+							<span>Saving...</span>
+						</>
+					) : (
+						"Save"
+					)}
 				</button>
+
 				<h1 className="text-lg font-bold text-right flex-grow">
 					Edit Flash Cards
 				</h1>
@@ -164,20 +525,14 @@ function EditCard() {
 
 				{/* Icons for adding audio and image */}
 				<div className="flex justify-center gap-4 items-center mt-4 px-4">
-					{/* Audio Upload */}
-					<button
-						className="bg-[#90C78B] p-4 rounded-lg shadow-md hover:bg-[#80B87C]"
-						onClick={() => audioInputRef.current.click()} // Trigger file input for audio
-					>
-						<MdRecordVoiceOver className="w-7 h-7 mx-auto text-black" />
-					</button>
-					{/* Image Upload */}
-					<button
-						className="bg-[#90C78B] p-4 rounded-lg shadow-md hover:bg-[#80B87C]"
-						onClick={() => imageInputRef.current.click()} // Trigger file input for image
-					>
-						<MdOutlineAddAPhoto className="w-7 h-7 mx-auto text-black" />
-					</button>
+					<AudioRecorder
+						onAudioRecorded={(blob) => setFrontAudioBlob(blob)}
+						side="front"
+					/>
+					<ImageUploader
+						onImageSelected={(file) => setFrontImage(file)}
+						side="front"
+					/>
 				</div>
 			</div>
 
@@ -194,20 +549,14 @@ function EditCard() {
 				</div>
 				{/* Icons for adding audio and image */}
 				<div className="flex justify-center gap-4 items-center mt-4 px-4">
-					{/* Audio Upload */}
-					<button
-						className="bg-[#90C78B] p-4 rounded-lg shadow-md hover:bg-[#80B87C]"
-						onClick={() => audioInputRef.current.click()} // Trigger file input for audio
-					>
-						<MdRecordVoiceOver className="w-7 h-7 mx-auto text-black" />
-					</button>
-					{/* Image Upload */}
-					<button
-						className="bg-[#90C78B] p-4 rounded-lg shadow-md hover:bg-[#80B87C]"
-						onClick={() => imageInputRef.current.click()} // Trigger file input for image
-					>
-						<MdOutlineAddAPhoto className="w-7 h-7 mx-auto text-black" />
-					</button>
+					<AudioRecorder
+						onAudioRecorded={(blob) => setBackAudioBlob(blob)}
+						side="back"
+					/>
+					<ImageUploader
+						onImageSelected={(file) => setBackImage(file)}
+						side="back"
+					/>
 				</div>
 			</div>
 

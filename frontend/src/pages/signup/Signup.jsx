@@ -1,8 +1,78 @@
 import React, { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { MdVisibility, MdVisibilityOff } from "react-icons/md";
+import { MdVisibility, MdVisibilityOff, MdClose } from "react-icons/md";
 import { postData } from "../../services/api"; // Import the postData function
+
+const InstructionsModal = ({ isOpen, onClose }) => {
+	if (!isOpen) return null;
+
+	return (
+		<div className="fixed inset-0 z-50 overflow-auto bg-black bg-opacity-50 flex items-center justify-center p-4">
+			<div
+				className="bg-white rounded-lg w-full max-w-2xl transform transition-all"
+				style={{ direction: "rtl" }}
+			>
+				<div className="p-6">
+					{/* Header */}
+					<div className="flex items-center justify-between mb-4">
+						<button
+							onClick={onClose}
+							className="text-gray-400 hover:text-gray-600"
+						>
+							<MdClose size={24} />
+						</button>
+						<h2 className="text-xl font-bold text-blue-600">
+							توجه 🤚
+						</h2>
+					</div>
+
+					<div className="border-b border-gray-200 mb-4" />
+
+					{/* Content */}
+					<div className="space-y-4 overflow-y-auto max-h-[60vh]">
+						<h3 className="text-lg font-bold">زبان آموز گرامی:</h3>
+						<p className="text-gray-600">
+							لطفا، جهت ثبت نام راحت و بدون مشکل موارد زیر را
+							رعایت کنید.
+						</p>
+
+						{/* Instructions */}
+						<div className="space-y-3">
+							{[
+								"لطفا First Name - Last Name را با حروف انگلیسی وارد کنید",
+								"از یک Email معتبر استفاده کنید که در صورت فراموشی رمز قابل دسترسی باشد",
+								"پسورد شما باید حداقل 10 رقم باشد- متشکل از حروف بزرگ و کوچک و اعداد مثلا\n@123456wwWer$",
+								"ترجیحا بدون فیلتر شکن با سیستم فلش کارت کار کنید.",
+								"اگر Code دریافت نکردید - حتما فولدر Spam را در ایمیل خودتان بررسی کنید.",
+								"بعد از ثبت نام و ورود به صفحه اولیه وبسایت، برای دسترسی به فلش کارت های آماده باید Email خودتان را برای من ارسال کنید تا تایید شود و دسترسی به فلش کارت های تهیه شده برای شما باز شود.",
+								"حتما، ویدئوی آموزشی طریقه استفاده Flash Cards و سازوکار Leitner System و توضیحات Voice که بعد از تایید ایمیل برای شما ارسال می شود را با دقت بررسی و مطالعه کنید.",
+							].map((instruction, index) => (
+								<div
+									key={index}
+									className="flex items-start gap-2"
+								>
+									<span className="text-xl ml-2">🗯</span>
+									<p className="text-gray-700 flex-1">
+										{instruction}
+									</p>
+								</div>
+							))}
+						</div>
+					</div>
+
+					{/* Button */}
+					<button
+						onClick={onClose}
+						className="w-full mt-6 bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition-colors"
+					>
+						متوجه شدم
+					</button>
+				</div>
+			</div>
+		</div>
+	);
+};
 
 const Signup = () => {
 	const navigate = useNavigate();
@@ -19,6 +89,8 @@ const Signup = () => {
 	const [errorMessage, setErrorMessage] = useState("");
 	const [successMessage, setSuccessMessage] = useState("");
 	const [isLoading, setIsLoading] = useState(false);
+
+	const [showInstructions, setShowInstructions] = useState(true);
 
 	// Validate input fields
 	const validateInputs = () => {
@@ -197,6 +269,11 @@ const Signup = () => {
 					</button>
 				</div>
 			</div>
+
+			<InstructionsModal
+				isOpen={showInstructions}
+				onClose={() => setShowInstructions(false)}
+			/>
 		</div>
 	);
 };

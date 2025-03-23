@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios"; // Make sure to import axios
 import {
@@ -9,8 +9,65 @@ import {
 	BiCheck,
 	BiX,
 } from "react-icons/bi";
+import {
+	MdOutlineAddAPhoto,
+	MdRecordVoiceOver,
+	MdMic,
+	MdStop,
+	MdPlayArrow,
+	MdPause,
+	MdDelete,
+} from "react-icons/md";
+
 import { GiTrophyCup } from "react-icons/gi";
 import { postData, getData, deleteData } from "../../services/api";
+
+// AudioPlayer component
+const AudioPlayer = ({ audioUrl }) => {
+	const [isPlaying, setIsPlaying] = useState(false);
+	const audioRef = useRef(new Audio(audioUrl));
+
+	const togglePlay = () => {
+		if (isPlaying) {
+			audioRef.current.pause();
+		} else {
+			audioRef.current.play();
+		}
+		setIsPlaying(!isPlaying);
+	};
+
+	useEffect(() => {
+		audioRef.current.onended = () => setIsPlaying(false);
+		return () => {
+			audioRef.current.pause();
+			audioRef.current.src = "";
+		};
+	}, []);
+
+	return (
+		<button
+			onClick={togglePlay}
+			className="p-3 rounded-full bg-blue-500 hover:bg-blue-600 text-white transition-colors"
+		>
+			{isPlaying ? <MdPause size={24} /> : <MdPlayArrow size={24} />}
+		</button>
+	);
+};
+
+// ImageDisplay component
+const ImageDisplay = ({ imageUrl, isFlipped }) => {
+	return (
+		<div className="w-full max-w-[250px] aspect-square mx-auto mt-4">
+			<img
+				src={imageUrl}
+				alt="Card"
+				className={`w-full h-full object-cover rounded-lg transform transition-transform duration-500 ${
+					isFlipped ? "scale-x-[-1]" : ""
+				}`}
+			/>
+		</div>
+	);
+};
 
 function ReviewCard() {
 	const navigate = useNavigate();
@@ -32,30 +89,40 @@ function ReviewCard() {
 	// Decode data from URL params and handle edited card (if any)
 	useEffect(() => {
 		try {
-			// Decode Base64
-			const decodedJson = decodeURIComponent(atob(encodedStageData));
-			const decodedStageData = JSON.parse(decodedJson);
+			if (encodedStageData) {
+				const decodedJson = decodeURIComponent(atob(encodedStageData));
+				const decodedStageData = JSON.parse(decodedJson);
 
-			// Check if there's an edited card in localStorage
-			const currentCardId =
-				decodedStageData.cards[currentCardIndex]?.card.id;
-			const editedCardData = localStorage.getItem(
-				`editedCard_${currentCardId}`
-			);
+				// بررسی وجود ایندکس ذخیره شده
+				const savedIndex = localStorage.getItem("lastCardIndex");
+				const savedIndexNumber =
+					savedIndex !== null ? parseInt(savedIndex) : 0;
 
-			if (editedCardData) {
-				const editedCard = JSON.parse(editedCardData);
-				decodedStageData.cards[currentCardIndex].card = editedCard;
-				localStorage.removeItem(`editedCard_${currentCardId}`);
+				// بررسی کارت ویرایش شده
+				const currentCardId =
+					decodedStageData.cards[savedIndexNumber]?.card.id;
+				const editedCardData = localStorage.getItem(
+					`editedCard_${currentCardId}`
+				);
+
+				if (editedCardData) {
+					const editedCard = JSON.parse(editedCardData);
+					decodedStageData.cards[savedIndexNumber].card = editedCard;
+					localStorage.removeItem(`editedCard_${currentCardId}`);
+				}
+
+				setStageData(decodedStageData);
+
+				if (savedIndex !== null) {
+					setCurrentCardIndex(savedIndexNumber);
+					localStorage.removeItem("lastCardIndex");
+				}
 			}
-
-			console.log("Decoded stage data:", decodedStageData);
-			setStageData(decodedStageData);
 		} catch (error) {
 			console.error("Error parsing stage data:", error);
 			navigate("/");
 		}
-	}, [encodedStageData, currentCardIndex, navigate]);
+	}, [encodedStageData, navigate]); // حذف currentCardIndex از dependencies
 
 	const currentCard = stageData?.cards[currentCardIndex];
 	console.log(currentCard);
@@ -339,6 +406,17 @@ function ReviewCard() {
 		}
 	};
 
+	const convertToHttps = (url) => {
+		if (!url) return url;
+		if (url.startsWith("http://")) {
+			return url.replace("http://", "https://");
+		}
+		if (url.startsWith("/cards/")) {
+			return `https://api.flashcardleitner.com${url}`;
+		}
+		return url;
+	};
+
 	// On mount, check if user is admin and fetch decks
 	useEffect(() => {
 		checkAdminStatus();
@@ -387,11 +465,15 @@ function ReviewCard() {
 									</button>
 									<button
 										className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-right"
-										onClick={() =>
+										onClick={() => {
+											localStorage.setItem(
+												"lastCardIndex",
+												currentCardIndex.toString()
+											);
 											navigate(
 												`/edit-card/${currentCard?.card?.id}`
-											)
-										}
+											);
+										}}
 									>
 										ویرایش کلمه
 									</button>
@@ -441,13 +523,14 @@ function ReviewCard() {
 			<div className="flex-1 flex items-center justify-center p-4">
 				<div
 					className={`w-full max-w-md aspect-[3/4] bg-white rounded-xl shadow-lg 
-                      cursor-pointer transform transition-transform duration-500 
-                      ${isFlipped ? "rotate-y-180" : ""}`}
+                  cursor-pointer transform transition-transform duration-500 
+                  ${isFlipped ? "rotate-y-180" : ""}`}
 					onClick={handleCardFlip}
 				>
-					<div className="flex items-center justify-center h-full p-6">
+					<div className="flex flex-col items-center justify-center h-full p-6">
 						{currentCard && (
 							<div className="w-full text-center overflow-auto max-h-full">
+								{/* Text Content */}
 								<h2
 									className="text-3xl break-words"
 									dangerouslySetInnerHTML={{
@@ -460,6 +543,84 @@ function ReviewCard() {
 											: currentCard.card.front_grammar,
 									}}
 								/>
+
+								{/* Image Content */}
+								{isFlipped
+									? isReversed
+										? currentCard.card.front_photo && (
+												<ImageDisplay
+													imageUrl={convertToHttps(
+														currentCard.card
+															.front_photo
+													)}
+													isFlipped={true}
+												/>
+										  )
+										: currentCard.card.back_photo && (
+												<ImageDisplay
+													imageUrl={convertToHttps(
+														currentCard.card
+															.back_photo
+													)}
+													isFlipped={true}
+												/>
+										  )
+									: isReversed
+									? currentCard.card.back_photo && (
+											<ImageDisplay
+												imageUrl={convertToHttps(
+													currentCard.card.back_photo
+												)}
+												isFlipped={false}
+											/>
+									  )
+									: currentCard.card.front_photo && (
+											<ImageDisplay
+												imageUrl={convertToHttps(
+													currentCard.card.front_photo
+												)}
+												isFlipped={false}
+											/>
+									  )}
+
+								{/* Audio Player */}
+								<div className="mt-4">
+									{isFlipped
+										? isReversed
+											? currentCard.card.front_voice && (
+													<AudioPlayer
+														audioUrl={convertToHttps(
+															currentCard.card
+																.front_voice
+														)}
+													/>
+											  )
+											: currentCard.card.back_voice && (
+													<AudioPlayer
+														audioUrl={convertToHttps(
+															currentCard.card
+																.back_voice
+														)}
+													/>
+											  )
+										: isReversed
+										? currentCard.card.back_voice && (
+												<AudioPlayer
+													audioUrl={convertToHttps(
+														currentCard.card
+															.back_voice
+													)}
+												/>
+										  )
+										: currentCard.card.front_voice && (
+												<AudioPlayer
+													audioUrl={convertToHttps(
+														currentCard.card
+															.front_voice
+													)}
+												/>
+										  )}
+								</div>
 							</div>
 						)}
 					</div>
