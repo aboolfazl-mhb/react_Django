@@ -88,7 +88,6 @@ function EditCard() {
 				);
 				alert("کارت با موفقیت ویرایش شد");
 				navigate(-1);
-				// اضافه کردن یک تایمر کوتاه برای رفرش صفحه بعد از navigate
 				setTimeout(() => {
 					window.location.reload();
 				}, 100);
