@@ -22,13 +22,13 @@ class Deck(models.Model):
 
 class Card(models.Model):
     front_grammar = models.CharField()
-    front_photo = models.ImageField(upload_to='cards/photos/', null=True, blank=True)
-    front_voice = models.FileField(upload_to='cards/voices/', null=True, blank=True)
-    front_video = models.FileField(upload_to='cards/videos/', null=True, blank=True)
+    front_photo = models.ImageField(upload_to='media/cards/photos/', null=True, blank=True)
+    front_voice = models.FileField(upload_to='media/cards/voices/', null=True, blank=True)
+    front_video = models.FileField(upload_to='media/cards/videos/', null=True, blank=True)
     back_grammar = models.CharField()
-    back_photo = models.ImageField(upload_to='cards/photos/', null=True, blank=True)
-    back_voice = models.FileField(upload_to='cards/voices/', null=True, blank=True)
-    back_video = models.FileField(upload_to='cards/videos/', null=True, blank=True)
+    back_photo = models.ImageField(upload_to='media/cards/photos/', null=True, blank=True)
+    back_voice = models.FileField(upload_to='media/cards/voices/', null=True, blank=True)
+    back_video = models.FileField(upload_to='media/cards/videos/', null=True, blank=True)
     deck = models.ForeignKey(Deck, on_delete=models.CASCADE, related_name="cards")
 
     def __str__(self):

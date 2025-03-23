@@ -72,8 +72,8 @@ def upload_xls(file_uploaded, deck_name, user, group_ids):
             
             # Iterate over the remaining rows
             for _, row in rows:
-                data1 = row[0]  # Extract data from the first column
-                data2 = row[1]  # Extract data from the second column
+                data1 = str(row[0])  # Extract data from the first column
+                data2 = str(row[1])  # Extract data from the second column
                 if data1 == "nan" or data2 == "nan":
                     continue
                 # Check if both data1 and data2 are not empty or None
