@@ -546,7 +546,7 @@ function AddCard() {
 						</h2>
 
 						{/* Container for ReactQuill with fixed height and scroll */}
-						<div className="h-[calc(100vh-250px)] overflow-y-auto">
+						<div className="h-[calc(100vh-400px)] overflow-y-auto">
 							<ReactQuill
 								value={editorContent}
 								onChange={setEditorContent}
@@ -558,7 +558,7 @@ function AddCard() {
 						</div>
 
 						{/* Fixed buttons container */}
-						<div className="sticky bottom-0 left-0 right-0 bg-white p-4 mt-4 flex justify-end gap-2">
+						<div className="sticky bottom-0 left-0 right-0 bg-white p-4  mt-4 flex justify-end gap-2">
 							<button
 								onClick={() => setModalVisible(false)}
 								className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400 transition-colors"
