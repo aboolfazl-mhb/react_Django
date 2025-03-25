@@ -88,9 +88,8 @@ const AudioRecorder = ({ onAudioRecorded, side }) => {
 			{!audioBlob ? (
 				<button
 					onClick={isRecording ? stopRecording : startRecording}
-					className={`p-2 rounded-full ${
-						isRecording ? "bg-red-500" : "bg-blue-500"
-					} text-white`}
+					className={`p-2 rounded-full ${isRecording ? "bg-red-500" : "bg-blue-500"
+						} text-white`}
 				>
 					{isRecording ? <MdStop size={24} /> : <MdMic size={24} />}
 				</button>
@@ -118,8 +117,8 @@ const AudioRecorder = ({ onAudioRecorded, side }) => {
 				{isRecording
 					? "در حال ضبط..."
 					: audioBlob
-					? "فایل صوتی"
-					: "ضبط صدا"}
+						? "فایل صوتی"
+						: "ضبط صدا"}
 			</span>
 		</div>
 	);
@@ -445,11 +444,10 @@ function AddCard() {
 				<button
 					onClick={handleSave}
 					disabled={isSaving}
-					className={`${
-						isSaving
-							? "bg-gray-500 cursor-not-allowed"
-							: "bg-blue-500 hover:bg-blue-600"
-					} text-white py-2 px-4 rounded-lg shadow-md transition-colors flex items-center gap-2`}
+					className={`${isSaving
+						? "bg-gray-500 cursor-not-allowed"
+						: "bg-blue-500 hover:bg-blue-600"
+						} text-white py-2 px-4 rounded-lg shadow-md transition-colors flex items-center gap-2`}
 				>
 					{isSaving ? (
 						<>
@@ -542,20 +540,25 @@ function AddCard() {
 			{/* Modal */}
 			{modalVisible && (
 				<div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center">
-					<div className="bg-white text-gray-800 p-6 rounded-lg shadow-lg w-[90%] max-w-[600px]">
+					<div className="bg-white text-gray-800 p-6 rounded-lg shadow-lg w-[90%] max-w-[600px] relative">
 						<h2 className="text-xl font-bold mb-4">
-							Edit {currentEditing === "front" ? "Front" : "Back"}{" "}
-							Text
+							Edit {currentEditing === "front" ? "Front" : "Back"} Text
 						</h2>
-						<ReactQuill
-							value={editorContent}
-							onChange={setEditorContent}
-							modules={modules}
-							formats={formats}
-							theme="snow"
-							style={{ height: "400px" }}
-						/>
-						<div className="mt-20 flex justify-end gap-2">
+
+						{/* Container for ReactQuill with fixed height and scroll */}
+						<div className="h-[calc(100vh-400px)] overflow-y-auto">
+							<ReactQuill
+								value={editorContent}
+								onChange={setEditorContent}
+								modules={modules}
+								formats={formats}
+								theme="snow"
+								style={{ height: '300px' }}
+							/>
+						</div>
+
+						{/* Fixed buttons container */}
+						<div className="sticky bottom-0 left-0 right-0 bg-white p-4 flex justify-end gap-2">
 							<button
 								onClick={() => setModalVisible(false)}
 								className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400 transition-colors"
