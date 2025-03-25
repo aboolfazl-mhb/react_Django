@@ -1,7 +1,7 @@
 from .base import *  # noqa
 from config.env import env
 
-DEBUG = False
+DEBUG = True
 
 SECRET_KEY = env('SECRET_KEY')
 
