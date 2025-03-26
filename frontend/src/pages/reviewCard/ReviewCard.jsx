@@ -61,9 +61,8 @@ const ImageDisplay = ({ imageUrl, isFlipped }) => {
 			<img
 				src={imageUrl}
 				alt="Card"
-				className={`w-full h-full object-cover rounded-lg transform transition-transform duration-500 ${
-					isFlipped ? "scale-x-[-1]" : ""
-				}`}
+				className={`w-full h-full object-cover rounded-lg transform transition-transform duration-500 ${isFlipped ? "scale-x-[-1]" : ""
+					}`}
 			/>
 		</div>
 	);
@@ -417,6 +416,17 @@ function ReviewCard() {
 		return url;
 	};
 
+	const getDisplayStageName = (stageNumber) => {
+		switch (stageNumber) {
+			case 1:
+				return "Storage :برو به مرحله";
+			case 2:
+				return "Free :برو به مرحله";
+			default:
+				return `برو به مرحله: ${stageNumber - 2}`;
+		}
+	};
+
 	// On mount, check if user is admin and fetch decks
 	useEffect(() => {
 		checkAdminStatus();
@@ -489,11 +499,10 @@ function ReviewCard() {
 						</button>
 
 						<button
-							className={`p-2 transition-colors ${
-								currentCardIndex === 0
-									? "text-gray-400 cursor-not-allowed"
-									: "text-gray-600 hover:text-gray-800"
-							}`}
+							className={`p-2 transition-colors ${currentCardIndex === 0
+								? "text-gray-400 cursor-not-allowed"
+								: "text-gray-600 hover:text-gray-800"
+								}`}
 							onClick={handlePreviousCard}
 							disabled={currentCardIndex === 0}
 						>
@@ -539,8 +548,8 @@ function ReviewCard() {
 												? currentCard.card.front_grammar
 												: currentCard.card.back_grammar
 											: isReversed
-											? currentCard.card.back_grammar
-											: currentCard.card.front_grammar,
+												? currentCard.card.back_grammar
+												: currentCard.card.front_grammar,
 									}}
 								/>
 
@@ -548,78 +557,78 @@ function ReviewCard() {
 								{isFlipped
 									? isReversed
 										? currentCard.card.front_photo && (
-												<ImageDisplay
-													imageUrl={convertToHttps(
-														currentCard.card
-															.front_photo
-													)}
-													isFlipped={true}
-												/>
-										  )
+											<ImageDisplay
+												imageUrl={convertToHttps(
+													currentCard.card
+														.front_photo
+												)}
+												isFlipped={true}
+											/>
+										)
 										: currentCard.card.back_photo && (
-												<ImageDisplay
-													imageUrl={convertToHttps(
-														currentCard.card
-															.back_photo
-													)}
-													isFlipped={true}
-												/>
-										  )
+											<ImageDisplay
+												imageUrl={convertToHttps(
+													currentCard.card
+														.back_photo
+												)}
+												isFlipped={true}
+											/>
+										)
 									: isReversed
-									? currentCard.card.back_photo && (
+										? currentCard.card.back_photo && (
 											<ImageDisplay
 												imageUrl={convertToHttps(
 													currentCard.card.back_photo
 												)}
 												isFlipped={false}
 											/>
-									  )
-									: currentCard.card.front_photo && (
+										)
+										: currentCard.card.front_photo && (
 											<ImageDisplay
 												imageUrl={convertToHttps(
 													currentCard.card.front_photo
 												)}
 												isFlipped={false}
 											/>
-									  )}
+										)}
 
 								{/* Audio Player */}
 								<div className="mt-4">
 									{isFlipped
 										? isReversed
 											? currentCard.card.front_voice && (
-													<AudioPlayer
-														audioUrl={convertToHttps(
-															currentCard.card
-																.front_voice
-														)}
-													/>
-											  )
-											: currentCard.card.back_voice && (
-													<AudioPlayer
-														audioUrl={convertToHttps(
-															currentCard.card
-																.back_voice
-														)}
-													/>
-											  )
-										: isReversed
-										? currentCard.card.back_voice && (
-												<AudioPlayer
-													audioUrl={convertToHttps(
-														currentCard.card
-															.back_voice
-													)}
-												/>
-										  )
-										: currentCard.card.front_voice && (
 												<AudioPlayer
 													audioUrl={convertToHttps(
 														currentCard.card
 															.front_voice
 													)}
 												/>
-										  )}
+											)
+											: currentCard.card.back_voice && (
+												<AudioPlayer
+													audioUrl={convertToHttps(
+														currentCard.card
+															.back_voice
+													)}
+												/>
+											)
+										: isReversed
+											? currentCard.card.back_voice && (
+												<AudioPlayer
+													audioUrl={convertToHttps(
+														currentCard.card
+															.back_voice
+													)}
+												/>
+											)
+											: currentCard.card.front_voice && (
+												<AudioPlayer
+													audioUrl={convertToHttps(
+														currentCard.card
+															.front_voice
+													)}
+												/>
+											)}
 								</div>
 							</div>
 						)}
@@ -677,11 +686,9 @@ function ReviewCard() {
 										handleGoToStage(stage.stage);
 										setIsModalOpen(false);
 									}}
-									className="w-full text-right py-3 px-4 bg-gray-100 
-                             hover:bg-gray-200 text-gray-800 
-                             rounded-lg transition-colors"
+									className="w-full text-right py-3 px-4 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg transition-colors"
 								>
-									<span>برو به مرحله:‌ {stage.stage}</span>
+									<span>{getDisplayStageName(stage.stage)}</span>
 								</button>
 							))}
 						</div>
@@ -736,11 +743,10 @@ function ReviewCard() {
 									key={deck.id}
 									onClick={() => setSelectedDeck(deck.id)}
 									className={`w-full text-right py-3 px-4 rounded-lg transition-colors
-                    ${
-						selectedDeck === deck.id
-							? "bg-blue-500 text-white"
-							: "bg-gray-100 text-gray-800 hover:bg-gray-200"
-					}`}
+                    ${selectedDeck === deck.id
+											? "bg-blue-500 text-white"
+											: "bg-gray-100 text-gray-800 hover:bg-gray-200"
+										}`}
 								>
 									{deck.name}
 								</button>
@@ -761,11 +767,10 @@ function ReviewCard() {
 								onClick={handleTransferCard}
 								disabled={!selectedDeck}
 								className={`px-6 py-2 rounded-full transition-colors
-                  ${
-						selectedDeck
-							? "bg-green-500 text-white hover:bg-green-600"
-							: "bg-gray-300 text-gray-500 cursor-not-allowed"
-					}`}
+                  ${selectedDeck
+										? "bg-green-500 text-white hover:bg-green-600"
+										: "bg-gray-300 text-gray-500 cursor-not-allowed"
+									}`}
 							>
 								انتقال
 							</button>
