@@ -183,8 +183,16 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return LightnerBox.objects.filter(user=self.request.user)
 
+    from rest_framework.exceptions import ValidationError, PermissionDenied
+
     def perform_create(self, serializer):
+        deck = serializer.validated_data.get('deck')
+        
+        if LightnerBox.objects.filter(deck=deck, user=self.request.user).exists():
+            raise ValidationError("A LightnerBox for this deck already exists for the user.")
+
         lightner_box = serializer.save(user=self.request.user)
+        
         user_groups = self.request.user.groups.all()
         deck_user = lightner_box.deck.user
         deck_groups = lightner_box.deck.group.all()
@@ -208,6 +216,7 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
             ) for card in cards
         ]
         LightnerBoxCard.objects.bulk_create(lightner_box_cards)
+
 
     def perform_update(self, serializer):
         """
@@ -365,13 +374,16 @@ class ReviewViewSet(viewsets.ViewSet):
                     return Response({"detail": "Stage must be provided for this action."}, status=status.HTTP_400_BAD_REQUEST)
 
                 if lightner_box_card.stage < stage:
-                    intervals = StageInterval.objects.filter(
-                        lightner_box=lightner_box_card.lightner_box,
-                        stage__range=(lightner_box_card.stage, stage)
-                    ).values_list('interval', flat=True)
+                    try:
+                        stage_interval_obj = StageInterval.objects.get(
+                            lightner_box=lightner_box_card.lightner_box,
+                            stage=stage
+                        )
+                        total_interval = stage_interval_obj.interval.total_seconds()
+                    except StageInterval.DoesNotExist:
+                        total_interval = 0
 
-                    total_interval = sum((interval.total_seconds() for interval in intervals), 0)
-                    lightner_box_card.next_review = timezone.now() + timedelta(seconds=total_interval)
+                lightner_box_card.next_review = timezone.now() + timedelta(seconds=total_interval)
 
                 lightner_box_card.stage = stage
                 lightner_box_card.last_reviewed = timezone.now()
