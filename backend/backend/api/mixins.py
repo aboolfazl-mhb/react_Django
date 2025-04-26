@@ -1,15 +1,8 @@
-from typing import Sequence, Type, TYPE_CHECKING
+from typing import TYPE_CHECKING, Sequence, Tuple, Type
 
-from importlib import import_module
-
-from django.conf import settings
-
-from django.contrib import auth
-
-from rest_framework.permissions import IsAuthenticated, BasePermission
 from rest_framework.authentication import BaseAuthentication
-
-from rest_framework_simplejwt.authentication import JWTAuthentication 
+from rest_framework.permissions import BasePermission, IsAdminUser, IsAuthenticated
+from rest_framework_simplejwt.authentication import JWTAuthentication
 
 
 def get_auth_header(headers):
@@ -38,3 +31,16 @@ class ApiAuthMixin:
             JWTAuthentication,
     ]
     permission_classes: PermissionClassesType = (IsAuthenticated, )
+
+class AdminApiMixin:
+    """
+    Mixin for API views that should only be accessible by admin users.
+    
+    This mixin applies JWT authentication and requires both authentication
+    and admin privileges for access.
+    """
+    authentication_classes: Sequence[Type[BaseAuthentication]] = [
+        JWTAuthentication,
+    ]
+    
+    permission_classes: Tuple = (IsAuthenticated, IsAdminUser)
