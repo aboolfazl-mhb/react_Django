@@ -1,0 +1,25 @@
+# urls.py
+from django.urls import path, include
+from backend.videos.apis.pages import (
+    PagesAPIView,
+    PagesUpdateAPIView,
+)
+from backend.videos.apis.video_viewed import (
+    UserVideoUnViewedAPIView,
+    UserVideoViewedAPIView,
+)
+
+from backend.videos.apis.deck import (
+    UpdateDeckVideoAPIView
+)
+urlpatterns = [
+    path('pages/', PagesAPIView.as_view(), name='pages'),
+    path('pages/<str:page_slug>/', PagesAPIView.as_view(), name='pages-detail'),
+    path('pages/update/<str:page_slug>/', PagesUpdateAPIView.as_view(), name='pages-update'),
+
+    path('video-unviewed/', UserVideoUnViewedAPIView.as_view(), name='video-unviewed'),
+    path('video-unviewed/<str:page_slug>/', UserVideoUnViewedAPIView.as_view(), name='video-unviewed'),
+    path('video-is-viewed/', UserVideoViewedAPIView.as_view(), name='video-is-viewed'),
+
+    path('deck-video-update/', UpdateDeckVideoAPIView.as_view(), name='deck-video-update'),
+]

@@ -46,11 +46,21 @@ class StageIntervalSerializer(serializers.ModelSerializer):
 class LightnerBoxSerializer(serializers.ModelSerializer):
     stage_intervals = StageIntervalSerializer(many=True, required=False)
     deck_name = serializers.SerializerMethodField()
+    video_url = serializers.SerializerMethodField()
 
     class Meta:
         model = LightnerBox
-        fields = ['id', 'deck', 'deck_name', 'created_at', 'stage_intervals']
-        read_only_fields = ['id', 'created_at']
+        fields = ['id', 'deck', 'deck_name', 'created_at', 'stage_intervals', 'video_url']
+        read_only_fields = ['id', 'created_at', 'video_url']
+
+    def get_video_url(self, obj):
+        if hasattr(obj.deck, 'prefetched_deck_videos') and obj.deck.prefetched_deck_videos:
+            return obj.deck.prefetched_deck_videos[0].video.url_link
+        else:
+            video = obj.deck.deck_videos.first()
+            if video:
+                return video.video.url_link
+        return None
 
     def get_deck_name(self, obj):
         return obj.deck.name if obj.deck else None

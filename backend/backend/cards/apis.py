@@ -1,6 +1,6 @@
 from datetime import timedelta
 import os
-
+from django.db.models import Prefetch
 from django.conf import settings
 from django.db.models import Q
 from django.forms import ValidationError
@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from backend.api.mixins import ApiAuthMixin
+from backend.videos.models import DeckVideos
 from backend.cards.services import upload_xls
 
 from .models import Card, Deck, LightnerBox, LightnerBoxCard, StageInterval
@@ -181,7 +182,16 @@ class LightnerBoxViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return LightnerBox.objects.filter(user=self.request.user)
+        q = LightnerBox.objects.filter(
+            user=self.request.user
+        ).prefetch_related(
+            Prefetch(
+                'deck__deck_videos',
+                queryset=DeckVideos.objects.select_related('video'),
+                to_attr='prefetched_deck_videos'
+            )
+        )
+        return q
 
     from rest_framework.exceptions import ValidationError, PermissionDenied
 
