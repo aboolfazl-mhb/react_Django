@@ -99,4 +99,4 @@ class UserVideoView(BaseModel):
     
     def __str__(self):
         page_title = self.page.title if self.page else "No page"
-        return f"{self.user.username} - {self.video.title} - {page_title}"
+        return f"{self.user.email} - {self.video.title} - {page_title}"
