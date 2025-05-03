@@ -15,6 +15,28 @@ class Videos(BaseModel):
         verbose_name_plural = "Videos"
         ordering = ['-created_at']
 
+class LinkStorage(models.Model):
+    """
+    A model to store a folder name and its associated URL link.
+    """
+    folder_name = models.CharField(
+        max_length=255, verbose_name="Folder Name"
+    )
+    url_link = models.URLField(
+        max_length=2048,
+        verbose_name="URL Link"
+    )
+
+    def __str__(self):
+        """
+        Provides a human-readable string representation of the model instance.
+        """
+        return self.folder_name
+
+    class Meta:
+        verbose_name = "Link Storage"        # Singular name for the admin panel
+        verbose_name_plural = "Link Storages" # Plural name for the admin panel
+
 class DeckVideos(BaseModel):
     video = models.ForeignKey(Videos, on_delete=models.CASCADE, related_name='deck_videos')
     deck = models.ForeignKey(Deck, on_delete=models.CASCADE, related_name='deck_videos')

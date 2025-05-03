@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Videos, DeckVideos, Pages, PageVideos, UserVideoView
+from .models import LinkStorage, Videos, DeckVideos, Pages, PageVideos, UserVideoView
 
 @admin.register(Videos)
 class VideosAdmin(admin.ModelAdmin):
@@ -8,6 +8,15 @@ class VideosAdmin(admin.ModelAdmin):
     list_filter = ('created_at', 'updated_at')
     readonly_fields = ('created_at', 'updated_at')
     ordering = ('-created_at',)
+
+@admin.register(LinkStorage)
+class LinkStorageAdmin(admin.ModelAdmin):
+    """
+    Customizes the display of the LinkStorage model in the Django admin interface.
+    """
+    list_display = ('folder_name', 'url_link')
+    search_fields = ('folder_name', 'url_link')
+    list_per_page = 25
 
 @admin.register(DeckVideos)
 class DeckVideosAdmin(admin.ModelAdmin):

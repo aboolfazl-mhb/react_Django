@@ -1,5 +1,8 @@
 # urls.py
-from django.urls import path, include
+from django.urls import path
+
+from backend.videos.apis.folder import FolderUrlAPIView
+from backend.videos.apis.deck import UpdateDeckVideoAPIView
 from backend.videos.apis.pages import (
     PagesAPIView,
     PagesUpdateAPIView,
@@ -9,9 +12,6 @@ from backend.videos.apis.video_viewed import (
     UserVideoViewedAPIView,
 )
 
-from backend.videos.apis.deck import (
-    UpdateDeckVideoAPIView
-)
 urlpatterns = [
     path('pages/', PagesAPIView.as_view(), name='pages'),
     path('pages/<str:page_slug>/', PagesAPIView.as_view(), name='pages-detail'),
@@ -22,4 +22,6 @@ urlpatterns = [
     path('video-is-viewed/', UserVideoViewedAPIView.as_view(), name='video-is-viewed'),
 
     path('deck-video-update/', UpdateDeckVideoAPIView.as_view(), name='deck-video-update'),
+
+    path('folder/', FolderUrlAPIView.as_view(), name='folder'),
 ]

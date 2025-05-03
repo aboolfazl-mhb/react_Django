@@ -17,6 +17,7 @@ class PagesAPIView(ApiAuthMixin, APIView):
             fields = (
                 "id",
                 "title",
+                "slug",
                 "content",
             )
     # @extend_schema(
