@@ -22,7 +22,7 @@ class UserVideoUnViewedAPIView(ApiAuthMixin, APIView):
         Args:
             page: The page where the video was viewed
         """
-        page_slug = self.request.query_params.get('page_slug', None)
+        page_slug = kwargs.get('page_slug')
         unviewed_videos = get_unviewed_videos(user=request.user, page_slug=page_slug)
         serializer = self.OutputUserVideoViewSerializer(unviewed_videos, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
