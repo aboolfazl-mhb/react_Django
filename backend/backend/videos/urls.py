@@ -19,7 +19,7 @@ urlpatterns = [
 
     path('video-unviewed/', UserVideoUnViewedAPIView.as_view(), name='video-unviewed'),
     path('video-unviewed/<str:page_slug>/', UserVideoUnViewedAPIView.as_view(), name='video-unviewed'),
-    path('video-is-viewed/', UserVideoViewedAPIView.as_view(), name='video-is-viewed'),
+    path('video-is-viewed/<str:page_slug>/', UserVideoViewedAPIView.as_view(), name='video-is-viewed'),
 
     path('deck-video-update/', UpdateDeckVideoAPIView.as_view(), name='deck-video-update'),
 

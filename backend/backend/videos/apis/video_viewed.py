@@ -30,8 +30,7 @@ class UserVideoUnViewedAPIView(ApiAuthMixin, APIView):
 
 class UserVideoViewedAPIView(ApiAuthMixin, APIView):
     class InputUserVideoViewSerializer(serializers.Serializer):
-        page_slug = serializers.SlugField(required=False)
-        video = serializers.IntegerField()
+        video_id = serializers.IntegerField()
 
     def post(self, request, *args, **kwargs):
         """
@@ -44,8 +43,8 @@ class UserVideoViewedAPIView(ApiAuthMixin, APIView):
         serializer = self.InputUserVideoViewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         
-        page_slug = serializer.validated_data.get('page_slug')
-        video_id = serializer.validated_data.get('video')
+        page_slug = kwargs.get('page_slug')
+        video_id = serializer.validated_data.get('video_id')
         
         mark_video_as_viewed(
             user=request.user,
