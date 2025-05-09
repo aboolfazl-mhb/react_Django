@@ -24,7 +24,9 @@ class UserVideoUnViewedAPIView(ApiAuthMixin, APIView):
         """
         page_slug = kwargs.get('page_slug')
         unviewed_videos = get_unviewed_videos(user=request.user, page_slug=page_slug)
-        serializer = self.OutputUserVideoViewSerializer(unviewed_videos, many=True)
+        if not unviewed_videos:
+            return Response({"message": "No unviewed videos found"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = self.OutputUserVideoViewSerializer(unviewed_videos)
         return Response(serializer.data, status=status.HTTP_200_OK)
     
 

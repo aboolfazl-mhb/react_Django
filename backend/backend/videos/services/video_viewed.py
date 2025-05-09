@@ -66,16 +66,18 @@ def is_viewed(user, video, page_slug=None):
         viewed=True
     ).exists()
 
-def get_unviewed_videos(user, page_slug=None):
+def get_unviewed_videos(user, page_slug=None) -> Videos:
     """
-    Get videos that haven't been viewed by the user.
+    Get the first unviewed video for the user,
+    or return an empty queryset if all videos have been viewed.
     
     Args:
         user: The user to check for
-        page: Optional page to filter by
+        page_slug: Optional page slug to filter by
         
     Returns:
-        QuerySet: Videos that haven't been viewed by the user
+        QuerySet: Contains only the first
+            unviewed video or empty if all videos have been viewed
     """
     viewed_video_ids = UserVideoView.objects.filter(
         user=user, 
@@ -83,14 +85,22 @@ def get_unviewed_videos(user, page_slug=None):
         page__slug=page_slug if page_slug else None
     ).values_list('video_id', flat=True)
     
+    # Base queryset for unviewed videos
     if page_slug:
         # Get videos associated with this page that haven't been viewed
         page_videos = PageVideos.objects.filter(page__slug=page_slug)
-        return Videos.objects.filter(
+        unviewed_videos = Videos.objects.filter(
             page_videos__in=page_videos
         ).exclude(
             id__in=viewed_video_ids
         )
     else:
         # Get all videos that haven't been viewed
-        return Videos.objects.exclude(id__in=viewed_video_ids)
+        unviewed_videos = Videos.objects.exclude(id__in=viewed_video_ids)
+    
+    # Return only the first unviewed video or an empty queryset
+    first_video = unviewed_videos.first()
+    if first_video:
+        return Videos.objects.filter(id=first_video.id).first()
+    else:
+        return Videos.objects.none()
