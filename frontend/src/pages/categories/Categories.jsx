@@ -6,10 +6,118 @@ import { IoMenu } from "react-icons/io5";
 import { AiOutlinePlus } from "react-icons/ai";
 import { SiMicrosoftexcel } from "react-icons/si";
 import { FaFolderOpen } from "react-icons/fa6";
-import { MdEdit } from "react-icons/md";
+import { MdEdit, MdVideoLibrary } from "react-icons/md";
 import { BsThreeDotsVertical } from "react-icons/bs"; // اضافه کردن آیکن سه نقطه
 // files
 import { getData, postData, deleteData, patchData } from "../../services/api"; // Your existing getData function
+
+// VideoTutorialModal Component
+const VideoTutorialModal = ({
+	isOpen,
+	videoUrl,
+	videoId,
+	onClose,
+	onReplay,
+	onUnderstand,
+	folderName = null,
+	itemName = null,
+}) => {
+	const videoRef = useRef(null);
+	const [videoEnded, setVideoEnded] = useState(false);
+	const [isLoading, setIsLoading] = useState(true);
+
+	useEffect(() => {
+		// وقتی مودال باز می‌شود، فیلم را از اول پخش کنید
+		if (isOpen && videoRef.current) {
+			setIsLoading(true);
+			videoRef.current.currentTime = 0;
+			videoRef.current
+				.play()
+				.catch((err) => console.error("خطا در پخش ویدیو:", err));
+		}
+	}, [isOpen]);
+
+	const handleVideoEnd = () => {
+		setVideoEnded(true);
+	};
+
+	const handleReplay = () => {
+		setVideoEnded(false);
+		if (videoRef.current) {
+			videoRef.current.currentTime = 0;
+			videoRef.current
+				.play()
+				.catch((err) => console.error("خطا در پخش ویدیو:", err));
+		}
+		onReplay();
+	};
+
+	const handleVideoLoaded = () => {
+		setIsLoading(false);
+	};
+
+	if (!isOpen) return null;
+
+	return (
+		<div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50">
+			<div className="bg-white rounded-lg overflow-hidden w-full max-w-md shadow-xl">
+				<div className="relative">
+					<div className="flex justify-between items-center p-3 bg-gray-800 text-white">
+						{!videoEnded && (
+							<button
+								onClick={onClose}
+								className="text-white hover:text-gray-300 text-2xl font-bold"
+							>
+								×
+							</button>
+						)}
+						<h3 className="text-lg font-bold">
+							{itemName
+								? `آموزش ${itemName}`
+								: folderName
+								? `آموزش پوشه ${folderName}`
+								: "ویدیوی آموزشی"}
+						</h3>
+					</div>
+
+					<div className="relative aspect-video bg-black">
+						{isLoading && (
+							<div className="absolute inset-0 flex items-center justify-center">
+								<div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+							</div>
+						)}
+						<video
+							ref={videoRef}
+							className="w-full h-full object-contain"
+							controls
+							onEnded={handleVideoEnd}
+							onLoadedData={handleVideoLoaded}
+							onCanPlay={handleVideoLoaded}
+							src={videoUrl}
+						/>
+					</div>
+
+					{videoEnded && (
+						<div className="p-4 flex flex-col gap-3">
+							<button
+								onClick={onUnderstand}
+								className="px-6 py-3 bg-blue-500 text-white rounded-md hover:bg-blue-600 font-bold transition-colors"
+							>
+								متوجه شدم
+							</button>
+							<button
+								onClick={handleReplay}
+								className="px-6 py-3 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 font-bold transition-colors"
+							>
+								باز پخش
+							</button>
+						</div>
+					)}
+				</div>
+			</div>
+		</div>
+	);
+};
 
 // DeleteModal Component
 const DeleteModal = ({ isOpen, onClose, onConfirm }) => {
@@ -66,8 +174,19 @@ const Categories = () => {
 	const [selectedGroupForEdit, setSelectedGroupForEdit] = useState(null);
 	const [isInGroupForEdit, setIsInGroupForEdit] = useState(false);
 	const [newGroupNameForEdit, setNewGroupNameForEdit] = useState("");
-
 	const [isAdmin, setIsAdmin] = useState(false);
+
+	const [videoData, setVideoData] = useState(null);
+	const [showVideoModal, setShowVideoModal] = useState(false);
+	const [videoLoading, setVideoLoading] = useState(false);
+
+	const [folderVideos, setFolderVideos] = useState([]);
+	const [selectedFolderVideo, setSelectedFolderVideo] = useState(null);
+	const [showFolderVideoModal, setShowFolderVideoModal] = useState(false);
+
+	const [leitnerBoxes, setLeitnerBoxes] = useState([]);
+	const [selectedItemVideo, setSelectedItemVideo] = useState(null);
+	const [showItemVideoModal, setShowItemVideoModal] = useState(false);
 
 	const checkAdminStatus = async () => {
 		try {
@@ -77,6 +196,103 @@ const Categories = () => {
 			console.error("Error checking admin status:", error);
 			setIsAdmin(false);
 		}
+	};
+
+	const fetchTutorialVideo = async () => {
+		try {
+			setVideoLoading(true);
+			const response = await getData(
+				"videos/video-unviewed/category-list-screen/"
+			);
+
+			console.log("Video response:", response);
+
+			// بررسی می‌کنیم که آیا response یک شیء است و id دارد
+			if (response && response.id) {
+				setVideoData(response);
+				setShowVideoModal(true);
+			}
+		} catch (error) {
+			console.error("Error fetching tutorial video:", error);
+		} finally {
+			setVideoLoading(false);
+		}
+	};
+
+	const markVideoAsViewed = async () => {
+		try {
+			if (videoData && videoData.id) {
+				await postData(`videos/video-is-viewed/category-list-screen/`, {
+					video_id: videoData.id,
+				});
+				// بستن مودال پس از موفقیت
+				setShowVideoModal(false);
+			}
+		} catch (error) {
+			console.error("Error marking video as viewed:", error);
+			// در صورت خطا نیز مودال را ببندیم
+			setShowVideoModal(false);
+		}
+	};
+
+	const fetchFolderVideos = async () => {
+		try {
+			const response = await getData("videos/folder/");
+			console.log("Folder videos:", response);
+			setFolderVideos(response || []);
+		} catch (error) {
+			console.error("Error fetching folder videos:", error);
+		}
+	};
+
+	const handleShowFolderVideo = (folderName) => {
+		const folderVideo = folderVideos.find(
+			(video) => video.folder_name === folderName
+		);
+		if (folderVideo) {
+			setSelectedFolderVideo(folderVideo);
+			setShowFolderVideoModal(true);
+		}
+	};
+
+	const handleCloseFolderVideo = () => {
+		setShowFolderVideoModal(false);
+		setSelectedFolderVideo(null);
+	};
+
+	const folderHasVideo = (folderName) => {
+		return folderVideos.some((video) => video.folder_name === folderName);
+	};
+
+	const fetchLeitnerBoxes = async () => {
+		try {
+			const response = await getData("leitner/lightner-boxes/");
+			console.log("Leitner boxes:", response);
+			setLeitnerBoxes(response || []);
+		} catch (error) {
+			console.error("Error fetching leitner boxes:", error);
+		}
+	};
+
+	const itemHasVideo = (deckId) => {
+		const item = leitnerBoxes.find((box) => box.deck === deckId);
+		return item && item.video_url;
+	};
+
+	const handleShowItemVideo = (deckId) => {
+		const item = leitnerBoxes.find((box) => box.deck === deckId);
+		if (item && item.video_url) {
+			setSelectedItemVideo({
+				url: item.video_url,
+				name: item.deck_name.split("/").pop(), // نام آیتم بدون مسیر
+			});
+			setShowItemVideoModal(true);
+		}
+	};
+
+	const handleCloseItemVideo = () => {
+		setShowItemVideoModal(false);
+		setSelectedItemVideo(null);
 	};
 
 	const handleDeleteCategory = async () => {
@@ -272,6 +488,9 @@ const Categories = () => {
 
 		fetchCategories();
 		checkAdminStatus();
+		fetchTutorialVideo();
+		fetchFolderVideos();
+		fetchLeitnerBoxes();
 	}, []);
 
 	return (
@@ -329,16 +548,34 @@ const Categories = () => {
 						<div
 							key={folder}
 							className="mb-4 bg-[#FFE4B5] rounded-lg p-4 cursor-pointer"
-							onClick={() =>
-								setExpandedFolders((prev) => ({
-									...prev,
-									[folder]: !prev[folder],
-								}))
-							}
 						>
-							<div className="flex items-center gap-2">
-								<FaFolderOpen className="text-2xl text-yellow-600" />
-								<span className="mr-2">{folder}</span>
+							<div className="flex items-center justify-between">
+								<div
+									className="flex items-center gap-2 flex-grow"
+									onClick={() =>
+										setExpandedFolders((prev) => ({
+											...prev,
+											[folder]: !prev[folder],
+										}))
+									}
+								>
+									<FaFolderOpen className="text-2xl text-yellow-600" />
+									<span className="mr-2">{folder}</span>
+								</div>
+
+								{/* نمایش آیکن ویدیو برای فولدرهایی که ویدیو دارند */}
+								{folderHasVideo(folder) && (
+									<button
+										onClick={(e) => {
+											e.stopPropagation();
+											handleShowFolderVideo(folder);
+										}}
+										className="p-2 text-blue-600 hover:text-blue-800 bg-white rounded-full"
+										title={`مشاهده ویدیوی آموزشی ${folder}`}
+									>
+										<MdVideoLibrary size={20} />
+									</button>
+								)}
 							</div>
 
 							{expandedFolders[folder] && (
@@ -353,26 +590,45 @@ const Categories = () => {
 											} shadow text-right relative`}
 										>
 											<div className="flex justify-between items-center">
-												<span
-													onClick={(e) => {
-														e.stopPropagation();
-														if (
-															item.group
-																?.length &&
-															!isAdmin
-														) {
-															alert(
-																"نمی‌توانید به دسته کلمه‌ای اضافه کنید زیرا مربوط به ادمین است."
-															);
-														} else {
-															navigate(
-																`/add-card?deckId=${item.id}`
-															);
-														}
-													}}
-												>
-													{item.name}
-												</span>
+												<div className="flex items-center gap-2">
+													{/* آیکن ویدیو برای آیتم‌هایی که ویدیو دارند */}
+													{itemHasVideo(item.id) && (
+														<button
+															onClick={(e) => {
+																e.stopPropagation();
+																handleShowItemVideo(
+																	item.id
+																);
+															}}
+															className="p-2 text-blue-600 hover:text-blue-800"
+															title={`مشاهده ویدیوی آموزشی ${item.name}`}
+														>
+															<MdVideoLibrary
+																size={20}
+															/>
+														</button>
+													)}
+													<span
+														onClick={(e) => {
+															e.stopPropagation();
+															if (
+																item.group
+																	?.length &&
+																!isAdmin
+															) {
+																alert(
+																	"نمی‌توانید به دسته کلمه‌ای اضافه کنید زیرا مربوط به ادمین است."
+																);
+															} else {
+																navigate(
+																	`/add-card?deckId=${item.id}`
+																);
+															}
+														}}
+													>
+														{item.name}
+													</span>
+												</div>
 												<div className="flex items-center">
 													<button
 														onClick={(e) => {
@@ -656,6 +912,42 @@ const Categories = () => {
 						</div>
 					</div>
 				</div>
+			)}
+
+			{/* ویدیوی آموزشی صفحه */}
+			{videoData && (
+				<VideoTutorialModal
+					isOpen={showVideoModal}
+					videoUrl={videoData.url_link}
+					videoId={videoData.id}
+					onClose={() => setShowVideoModal(false)}
+					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
+					onUnderstand={() => markVideoAsViewed()}
+				/>
+			)}
+
+			{/* ویدیوی آموزشی فولدر */}
+			{selectedFolderVideo && (
+				<VideoTutorialModal
+					isOpen={showFolderVideoModal}
+					videoUrl={selectedFolderVideo.url_link}
+					folderName={selectedFolderVideo.folder_name}
+					onClose={handleCloseFolderVideo}
+					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
+					onUnderstand={handleCloseFolderVideo}
+				/>
+			)}
+
+			{/* مودال ویدیوی آیتم */}
+			{selectedItemVideo && (
+				<VideoTutorialModal
+					isOpen={showItemVideoModal}
+					videoUrl={selectedItemVideo.url}
+					itemName={selectedItemVideo.name}
+					onClose={handleCloseItemVideo}
+					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
+					onUnderstand={handleCloseItemVideo}
+				/>
 			)}
 		</div>
 	);

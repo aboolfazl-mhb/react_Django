@@ -22,6 +22,106 @@ import {
 import { GiTrophyCup } from "react-icons/gi";
 import { postData, getData, deleteData } from "../../services/api";
 
+// VideoTutorialModal Component
+const VideoTutorialModal = ({
+	isOpen,
+	videoUrl,
+	videoId,
+	onClose,
+	onReplay,
+	onUnderstand,
+}) => {
+	const videoRef = useRef(null);
+	const [videoEnded, setVideoEnded] = useState(false);
+	const [isLoading, setIsLoading] = useState(true);
+
+	useEffect(() => {
+		// وقتی مودال باز می‌شود، فیلم را از اول پخش کنید
+		if (isOpen && videoRef.current) {
+			setIsLoading(true);
+			videoRef.current.currentTime = 0;
+			videoRef.current
+				.play()
+				.catch((err) => console.error("خطا در پخش ویدیو:", err));
+		}
+	}, [isOpen]);
+
+	const handleVideoEnd = () => {
+		setVideoEnded(true);
+	};
+
+	const handleReplay = () => {
+		setVideoEnded(false);
+		if (videoRef.current) {
+			videoRef.current.currentTime = 0;
+			videoRef.current
+				.play()
+				.catch((err) => console.error("خطا در پخش ویدیو:", err));
+		}
+		onReplay();
+	};
+
+	const handleVideoLoaded = () => {
+		setIsLoading(false);
+	};
+
+	if (!isOpen) return null;
+
+	return (
+		<div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50">
+			<div className="bg-white rounded-lg overflow-hidden w-full max-w-md shadow-xl">
+				<div className="relative">
+					<div className="flex justify-between items-center p-3 bg-gray-800 text-white">
+						{!videoEnded && (
+							<button
+								onClick={onClose}
+								className="text-white hover:text-gray-300 text-2xl font-bold"
+							>
+								×
+							</button>
+						)}
+						<h3 className="text-lg font-bold">ویدیوی آموزشی</h3>
+					</div>
+
+					<div className="relative aspect-video bg-black">
+						{isLoading && (
+							<div className="absolute inset-0 flex items-center justify-center">
+								<div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+							</div>
+						)}
+						<video
+							ref={videoRef}
+							className="w-full h-full object-contain"
+							controls
+							onEnded={handleVideoEnd}
+							onLoadedData={handleVideoLoaded}
+							onCanPlay={handleVideoLoaded}
+							src={videoUrl}
+						/>
+					</div>
+
+					{videoEnded && (
+						<div className="p-4 flex flex-col gap-3">
+							<button
+								onClick={onUnderstand}
+								className="px-6 py-3 bg-blue-500 text-white rounded-md hover:bg-blue-600 font-bold transition-colors"
+							>
+								متوجه شدم
+							</button>
+							<button
+								onClick={handleReplay}
+								className="px-6 py-3 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 font-bold transition-colors"
+							>
+								باز پخش
+							</button>
+						</div>
+					)}
+				</div>
+			</div>
+		</div>
+	);
+};
+
 // AudioPlayer component
 const AudioPlayer = ({ audioUrl }) => {
 	const [isPlaying, setIsPlaying] = useState(false);
@@ -61,8 +161,9 @@ const ImageDisplay = ({ imageUrl, isFlipped }) => {
 			<img
 				src={imageUrl}
 				alt="Card"
-				className={`w-full h-full object-cover rounded-lg transform transition-transform duration-500 ${isFlipped ? "scale-x-[-1]" : ""
-					}`}
+				className={`w-full h-full object-cover rounded-lg transform transition-transform duration-500 ${
+					isFlipped ? "scale-x-[-1]" : ""
+				}`}
 			/>
 		</div>
 	);
@@ -84,6 +185,50 @@ function ReviewCard() {
 	const [showDeckModal, setShowDeckModal] = useState(false);
 	const [decks, setDecks] = useState([]);
 	const [selectedDeck, setSelectedDeck] = useState(null);
+
+	const [isLoading, setIsLoading] = useState(false);
+	const [loadingAction, setLoadingAction] = useState(null);
+
+	const [videoData, setVideoData] = useState(null);
+	const [showVideoModal, setShowVideoModal] = useState(false);
+	const [videoLoading, setVideoLoading] = useState(false);
+
+	const fetchTutorialVideo = async () => {
+		try {
+			setVideoLoading(true);
+			const response = await getData(
+				"videos/video-unviewed/review-card-screen/"
+			);
+
+			console.log("Video API response:", response);
+
+			// بررسی می‌کنیم که آیا response یک شیء است و id دارد
+			if (response && response.id) {
+				setVideoData(response);
+				setShowVideoModal(true);
+			}
+		} catch (error) {
+			console.error("Error fetching tutorial video:", error);
+		} finally {
+			setVideoLoading(false);
+		}
+	};
+
+	const markVideoAsViewed = async () => {
+		try {
+			if (videoData && videoData.id) {
+				await postData(`videos/video-is-viewed/review-card-screen/`, {
+					video_id: videoData.id,
+				});
+				// بستن مودال پس از موفقیت
+				setShowVideoModal(false);
+			}
+		} catch (error) {
+			console.error("Error marking video as viewed:", error);
+			// در صورت خطا نیز مودال را ببندیم
+			setShowVideoModal(false);
+		}
+	};
 
 	// Decode data from URL params and handle edited card (if any)
 	useEffect(() => {
@@ -116,6 +261,9 @@ function ReviewCard() {
 					setCurrentCardIndex(savedIndexNumber);
 					localStorage.removeItem("lastCardIndex");
 				}
+
+				// دریافت ویدیوی آموزشی پس از بارگذاری داده‌ها
+				fetchTutorialVideo();
 			}
 		} catch (error) {
 			console.error("Error parsing stage data:", error);
@@ -145,6 +293,9 @@ function ReviewCard() {
 	// Approve/disapprove card (move to next stage, or reset, etc.)
 	const submitReview = async (action) => {
 		try {
+			setIsLoading(true);
+			setLoadingAction(action); // مشخص می‌کنیم کدام دکمه در حال لودینگ است
+
 			let requestBody;
 
 			if (action === "approve") {
@@ -185,6 +336,9 @@ function ReviewCard() {
 			}
 		} catch (error) {
 			console.error("Error submitting review:", error);
+		} finally {
+			setIsLoading(false);
+			setLoadingAction(null);
 		}
 	};
 
@@ -499,10 +653,11 @@ function ReviewCard() {
 						</button>
 
 						<button
-							className={`p-2 transition-colors ${currentCardIndex === 0
-								? "text-gray-400 cursor-not-allowed"
-								: "text-gray-600 hover:text-gray-800"
-								}`}
+							className={`p-2 transition-colors ${
+								currentCardIndex === 0
+									? "text-gray-400 cursor-not-allowed"
+									: "text-gray-600 hover:text-gray-800"
+							}`}
 							onClick={handlePreviousCard}
 							disabled={currentCardIndex === 0}
 						>
@@ -548,8 +703,8 @@ function ReviewCard() {
 												? currentCard.card.front_grammar
 												: currentCard.card.back_grammar
 											: isReversed
-												? currentCard.card.back_grammar
-												: currentCard.card.front_grammar,
+											? currentCard.card.back_grammar
+											: currentCard.card.front_grammar,
 									}}
 								/>
 
@@ -557,78 +712,78 @@ function ReviewCard() {
 								{isFlipped
 									? isReversed
 										? currentCard.card.front_photo && (
-											<ImageDisplay
-												imageUrl={convertToHttps(
-													currentCard.card
-														.front_photo
-												)}
-												isFlipped={true}
-											/>
-										)
+												<ImageDisplay
+													imageUrl={convertToHttps(
+														currentCard.card
+															.front_photo
+													)}
+													isFlipped={true}
+												/>
+										  )
 										: currentCard.card.back_photo && (
-											<ImageDisplay
-												imageUrl={convertToHttps(
-													currentCard.card
-														.back_photo
-												)}
-												isFlipped={true}
-											/>
-										)
+												<ImageDisplay
+													imageUrl={convertToHttps(
+														currentCard.card
+															.back_photo
+													)}
+													isFlipped={true}
+												/>
+										  )
 									: isReversed
-										? currentCard.card.back_photo && (
+									? currentCard.card.back_photo && (
 											<ImageDisplay
 												imageUrl={convertToHttps(
 													currentCard.card.back_photo
 												)}
 												isFlipped={false}
 											/>
-										)
-										: currentCard.card.front_photo && (
+									  )
+									: currentCard.card.front_photo && (
 											<ImageDisplay
 												imageUrl={convertToHttps(
 													currentCard.card.front_photo
 												)}
 												isFlipped={false}
 											/>
-										)}
+									  )}
 
 								{/* Audio Player */}
 								<div className="mt-4">
 									{isFlipped
 										? isReversed
 											? currentCard.card.front_voice && (
-												<AudioPlayer
-													audioUrl={convertToHttps(
-														currentCard.card
-															.front_voice
-													)}
-												/>
-											)
+													<AudioPlayer
+														audioUrl={convertToHttps(
+															currentCard.card
+																.front_voice
+														)}
+													/>
+											  )
 											: currentCard.card.back_voice && (
-												<AudioPlayer
-													audioUrl={convertToHttps(
-														currentCard.card
-															.back_voice
-													)}
-												/>
-											)
+													<AudioPlayer
+														audioUrl={convertToHttps(
+															currentCard.card
+																.back_voice
+														)}
+													/>
+											  )
 										: isReversed
-											? currentCard.card.back_voice && (
+										? currentCard.card.back_voice && (
 												<AudioPlayer
 													audioUrl={convertToHttps(
 														currentCard.card
 															.back_voice
 													)}
 												/>
-											)
-											: currentCard.card.front_voice && (
+										  )
+										: currentCard.card.front_voice && (
 												<AudioPlayer
 													audioUrl={convertToHttps(
 														currentCard.card
 															.front_voice
 													)}
 												/>
-											)}
+										  )}
 								</div>
 							</div>
 						)}
@@ -642,20 +797,31 @@ function ReviewCard() {
 					<button
 						className="bg-red-500 text-white px-8 py-2 rounded-full hover:bg-red-600 transition-colors"
 						onClick={() => submitReview("disapprove")}
+						disabled={isLoading}
 					>
-						<BiX className="text-2xl" />
+						{isLoading && loadingAction === "disapprove" ? (
+							<div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto"></div>
+						) : (
+							<BiX className="text-2xl" />
+						)}
 					</button>
 					<button
 						className="bg-blue-900 text-white px-8 py-2 rounded-full hover:bg-blue-800 transition-colors"
 						onClick={() => setIsModalOpen(true)}
+						disabled={isLoading}
 					>
 						برو به
 					</button>
 					<button
 						className="bg-green-500 text-white px-8 py-2 rounded-full hover:bg-green-600 transition-colors"
 						onClick={() => submitReview("approve")}
+						disabled={isLoading}
 					>
-						<BiCheck className="text-2xl" />
+						{isLoading && loadingAction === "approve" ? (
+							<div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto"></div>
+						) : (
+							<BiCheck className="text-2xl" />
+						)}
 					</button>
 				</div>
 			</div>
@@ -688,7 +854,9 @@ function ReviewCard() {
 									}}
 									className="w-full text-right py-3 px-4 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg transition-colors"
 								>
-									<span>{getDisplayStageName(stage.stage)}</span>
+									<span>
+										{getDisplayStageName(stage.stage)}
+									</span>
 								</button>
 							))}
 						</div>
@@ -743,10 +911,11 @@ function ReviewCard() {
 									key={deck.id}
 									onClick={() => setSelectedDeck(deck.id)}
 									className={`w-full text-right py-3 px-4 rounded-lg transition-colors
-                    ${selectedDeck === deck.id
-											? "bg-blue-500 text-white"
-											: "bg-gray-100 text-gray-800 hover:bg-gray-200"
-										}`}
+                    ${
+						selectedDeck === deck.id
+							? "bg-blue-500 text-white"
+							: "bg-gray-100 text-gray-800 hover:bg-gray-200"
+					}`}
 								>
 									{deck.name}
 								</button>
@@ -767,16 +936,29 @@ function ReviewCard() {
 								onClick={handleTransferCard}
 								disabled={!selectedDeck}
 								className={`px-6 py-2 rounded-full transition-colors
-                  ${selectedDeck
-										? "bg-green-500 text-white hover:bg-green-600"
-										: "bg-gray-300 text-gray-500 cursor-not-allowed"
-									}`}
+                  ${
+						selectedDeck
+							? "bg-green-500 text-white hover:bg-green-600"
+							: "bg-gray-300 text-gray-500 cursor-not-allowed"
+					}`}
 							>
 								انتقال
 							</button>
 						</div>
 					</div>
 				</div>
+			)}
+
+			{/* Modal ویدیوی آموزشی */}
+			{videoData && (
+				<VideoTutorialModal
+					isOpen={showVideoModal}
+					videoUrl={videoData.url_link}
+					videoId={videoData.id}
+					onClose={() => setShowVideoModal(false)}
+					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
+					onUnderstand={markVideoAsViewed}
+				/>
 			)}
 		</div>
 	);

@@ -1,7 +1,6 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
 	MdOutlineAddAPhoto,
-	MdRecordVoiceOver,
 	MdMic,
 	MdStop,
 	MdPlayArrow,
@@ -12,6 +11,107 @@ import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 import axios from "axios"; // Make sure to import axios
+import { getData, postData } from "../../services/api";
+
+// VideoTutorialModal Component
+const VideoTutorialModal = ({
+	isOpen,
+	videoUrl,
+	videoId,
+	onClose,
+	onReplay,
+	onUnderstand,
+}) => {
+	const videoRef = useRef(null);
+	const [videoEnded, setVideoEnded] = useState(false);
+	const [isLoading, setIsLoading] = useState(true);
+
+	useEffect(() => {
+		// وقتی مودال باز می‌شود، فیلم را از اول پخش کنید
+		if (isOpen && videoRef.current) {
+			setIsLoading(true);
+			videoRef.current.currentTime = 0;
+			videoRef.current
+				.play()
+				.catch((err) => console.error("خطا در پخش ویدیو:", err));
+		}
+	}, [isOpen]);
+
+	const handleVideoEnd = () => {
+		setVideoEnded(true);
+	};
+
+	const handleReplay = () => {
+		setVideoEnded(false);
+		if (videoRef.current) {
+			videoRef.current.currentTime = 0;
+			videoRef.current
+				.play()
+				.catch((err) => console.error("خطا در پخش ویدیو:", err));
+		}
+		onReplay();
+	};
+
+	const handleVideoLoaded = () => {
+		setIsLoading(false);
+	};
+
+	if (!isOpen) return null;
+
+	return (
+		<div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50">
+			<div className="bg-white rounded-lg overflow-hidden w-full max-w-md shadow-xl">
+				<div className="relative">
+					<div className="flex justify-between items-center p-3 bg-gray-800 text-white">
+						{!videoEnded && (
+							<button
+								onClick={onClose}
+								className="text-white hover:text-gray-300 text-2xl font-bold"
+							>
+								×
+							</button>
+						)}
+						<h3 className="text-lg font-bold">ویدیوی آموزشی</h3>
+					</div>
+
+					<div className="relative aspect-video bg-black">
+						{isLoading && (
+							<div className="absolute inset-0 flex items-center justify-center">
+								<div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+							</div>
+						)}
+						<video
+							ref={videoRef}
+							className="w-full h-full object-contain"
+							controls
+							onEnded={handleVideoEnd}
+							onLoadedData={handleVideoLoaded}
+							onCanPlay={handleVideoLoaded}
+							src={videoUrl}
+						/>
+					</div>
+
+					{videoEnded && (
+						<div className="p-4 flex flex-col gap-3">
+							<button
+								onClick={onUnderstand}
+								className="px-6 py-3 bg-blue-500 text-white rounded-md hover:bg-blue-600 font-bold transition-colors"
+							>
+								متوجه شدم
+							</button>
+							<button
+								onClick={handleReplay}
+								className="px-6 py-3 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 font-bold transition-colors"
+							>
+								باز پخش
+							</button>
+						</div>
+					)}
+				</div>
+			</div>
+		</div>
+	);
+};
 
 const AudioRecorder = ({ onAudioRecorded, side }) => {
 	const [isRecording, setIsRecording] = useState(false);
@@ -88,8 +188,9 @@ const AudioRecorder = ({ onAudioRecorded, side }) => {
 			{!audioBlob ? (
 				<button
 					onClick={isRecording ? stopRecording : startRecording}
-					className={`p-2 rounded-full ${isRecording ? "bg-red-500" : "bg-blue-500"
-						} text-white`}
+					className={`p-2 rounded-full ${
+						isRecording ? "bg-red-500" : "bg-blue-500"
+					} text-white`}
 				>
 					{isRecording ? <MdStop size={24} /> : <MdMic size={24} />}
 				</button>
@@ -117,8 +218,8 @@ const AudioRecorder = ({ onAudioRecorded, side }) => {
 				{isRecording
 					? "در حال ضبط..."
 					: audioBlob
-						? "فایل صوتی"
-						: "ضبط صدا"}
+					? "فایل صوتی"
+					: "ضبط صدا"}
 			</span>
 		</div>
 	);
@@ -232,8 +333,46 @@ function AddCard() {
 
 	const [frontAudioBlob, setFrontAudioBlob] = useState(null);
 	const [backAudioBlob, setBackAudioBlob] = useState(null);
-
 	const [isSaving, setIsSaving] = useState(false);
+
+	const [showVideoModal, setShowVideoModal] = useState(false);
+	const [videoData, setVideoData] = useState(null);
+	const [videoLoading, setVideoLoading] = useState(false);
+
+	// دریافت ویدیوی آموزشی برای صفحه افزودن کارت
+	const fetchTutorialVideo = async () => {
+		try {
+			setVideoLoading(true);
+			const response = await getData("videos/video-unviewed/add-card/");
+
+			console.log("Video API response:", response);
+
+			if (response && response.id) {
+				// اگر پاسخ یک شیء باشد (نه آرایه)
+				setVideoData(response);
+				setShowVideoModal(true);
+			}
+		} catch (error) {
+			console.error("Error fetching tutorial video:", error);
+		} finally {
+			setVideoLoading(false);
+		}
+	};
+
+	// علامت‌گذاری ویدیو به عنوان مشاهده شده
+	const markVideoAsViewed = async (videoId) => {
+		try {
+			await postData(`videos/video-is-viewed/add-card/`, {
+				video_id: videoId,
+			});
+			// بستن مودال پس از موفقیت
+			setShowVideoModal(false);
+		} catch (error) {
+			console.error("Error marking video as viewed:", error);
+			// در صورت خطا نیز مودال را ببندیم
+			setShowVideoModal(false);
+		}
+	};
 
 	// Handle image upload
 	const handleImageUpload = (event, side) => {
@@ -369,6 +508,10 @@ function AddCard() {
 		}
 	};
 
+	useEffect(() => {
+		fetchTutorialVideo();
+	}, []);
+
 	// Extended ReactQuill configuration with more toolbar options
 	const modules = {
 		toolbar: [
@@ -444,10 +587,11 @@ function AddCard() {
 				<button
 					onClick={handleSave}
 					disabled={isSaving}
-					className={`${isSaving
-						? "bg-gray-500 cursor-not-allowed"
-						: "bg-blue-500 hover:bg-blue-600"
-						} text-white py-2 px-4 rounded-lg shadow-md transition-colors flex items-center gap-2`}
+					className={`${
+						isSaving
+							? "bg-gray-500 cursor-not-allowed"
+							: "bg-blue-500 hover:bg-blue-600"
+					} text-white py-2 px-4 rounded-lg shadow-md transition-colors flex items-center gap-2`}
 				>
 					{isSaving ? (
 						<>
@@ -542,7 +686,8 @@ function AddCard() {
 				<div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center">
 					<div className="bg-white text-gray-800 p-6 rounded-lg shadow-lg w-[90%] max-w-[600px] relative">
 						<h2 className="text-xl font-bold mb-4">
-							Edit {currentEditing === "front" ? "Front" : "Back"} Text
+							Edit {currentEditing === "front" ? "Front" : "Back"}{" "}
+							Text
 						</h2>
 
 						{/* Container for ReactQuill with fixed height and scroll */}
@@ -553,7 +698,7 @@ function AddCard() {
 								modules={modules}
 								formats={formats}
 								theme="snow"
-								style={{ height: '300px' }}
+								style={{ height: "300px" }}
 							/>
 						</div>
 
@@ -574,6 +719,18 @@ function AddCard() {
 						</div>
 					</div>
 				</div>
+			)}
+
+			{/* Modal ویدیوی آموزشی */}
+			{videoData && (
+				<VideoTutorialModal
+					isOpen={showVideoModal}
+					videoUrl={videoData.url_link}
+					videoId={videoData.id}
+					onClose={() => setShowVideoModal(false)}
+					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
+					onUnderstand={() => markVideoAsViewed(videoData.id)}
+				/>
 			)}
 		</div>
 	);
