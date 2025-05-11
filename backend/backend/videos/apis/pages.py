@@ -8,7 +8,7 @@ from backend.api.mixins import ApiAuthMixin, AdminApiMixin
 from backend.videos.services.pages import update_link_videos
 from backend.videos.models import Pages
 
-from backend.videos.selectors.pages import get_all_pages, get_page_by_slug
+from backend.videos.selectors.pages import get_all_pages, create_or_get_page_by_slug
 
 class PagesAPIView(ApiAuthMixin, APIView):
     class OutputPagesSerializer(serializers.ModelSerializer):
@@ -32,7 +32,7 @@ class PagesAPIView(ApiAuthMixin, APIView):
         """
         page_slug = self.request.query_params.get('page_slug', None)
         if page_slug:
-            pages = get_page_by_slug(page_slug)
+            pages = create_or_get_page_by_slug(page_slug)
         else:
             pages = get_all_pages()
         serializer = self.OutputPagesSerializer(pages, many=True)
@@ -55,9 +55,7 @@ class PagesUpdateAPIView(AdminApiMixin, APIView):
         Update a page.
         """
         page_slug = kwargs.get('page_slug')
-        page = get_page_by_slug(page_slug)
-        if not page:
-            return Response({"detail": "Page not found."}, status=status.HTTP_404_NOT_FOUND)
+        page = create_or_get_page_by_slug(page_slug)
         
         serializer = self.InputPagesSerializer(page, data=request.data)
         if serializer.is_valid():

@@ -6,11 +6,13 @@ def get_all_pages():
     """
     return Pages.objects.all()
 
-def get_page_by_slug(page_slug):
+def create_or_get_page_by_slug(page_slug):
     """
-    Get a page by id.
+    Get a page by slug or create it if it doesn't exist.
     """
-    try:
-        return Pages.objects.get(slug=page_slug)
-    except Pages.DoesNotExist:
-        return None
+    page, created = Pages.objects.get_or_create(slug=page_slug, defaults={
+        'title': '',
+        'content': ''
+    })
+    return page
+    

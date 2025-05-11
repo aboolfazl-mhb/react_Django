@@ -35,15 +35,15 @@ class DeckVideosAdmin(admin.ModelAdmin):
 
 @admin.register(Pages)
 class PagesAdmin(admin.ModelAdmin):
-    list_display = ('title', 'created_at', 'updated_at')
+    list_display = ('slug', 'created_at', 'updated_at')
     search_fields = ('title', 'content')
     list_filter = ('created_at', 'updated_at')
     readonly_fields = ('created_at', 'updated_at')
 
 @admin.register(PageVideos)
 class PageVideosAdmin(admin.ModelAdmin):
-    list_display = ('get_video_title', 'get_page_title', 'created_at')
-    search_fields = ('video__title', 'page__title')
+    list_display = ('get_video_title', 'get_page_slug', 'created_at')
+    search_fields = ('video__title', 'page__slug')
     list_filter = ('created_at', 'updated_at')
     readonly_fields = ('created_at', 'updated_at')
     
@@ -51,9 +51,9 @@ class PageVideosAdmin(admin.ModelAdmin):
         return obj.video.title
     get_video_title.short_description = 'Video'
     
-    def get_page_title(self, obj):
-        return obj.page.title
-    get_page_title.short_description = 'Page'
+    def get_page_slug(self, obj):
+        return obj.page.slug
+    get_page_slug.short_description = 'Page Slug'
 
 
 @admin.register(UserVideoView)

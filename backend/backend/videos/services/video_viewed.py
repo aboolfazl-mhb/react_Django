@@ -98,6 +98,9 @@ def get_unviewed_videos(user, page_slug=None) -> Videos:
         # Get all videos that haven't been viewed
         unviewed_videos = Videos.objects.exclude(id__in=viewed_video_ids)
     
+    if not page_slug:
+        return unviewed_videos
+
     # Return only the first unviewed video or an empty queryset
     first_video = unviewed_videos.first()
     if first_video:

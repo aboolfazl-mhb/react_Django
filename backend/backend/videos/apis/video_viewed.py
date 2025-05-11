@@ -8,6 +8,42 @@ from backend.videos.services.video_viewed import (
     mark_video_as_viewed,
 )
 
+from backend.videos.selectors.auth_video_viewed import (
+    get_login_video,
+    get_signup_video,
+)
+
+class LoginAuthVideoViewedAPIView(APIView):
+    class OutputUserVideoViewSerializer(serializers.Serializer):
+        id = serializers.IntegerField()
+        url_link = serializers.URLField()
+        title = serializers.CharField()
+    
+    def get(self, request, *args, **kwargs):
+        """
+        Get the list of videos that have not been viewed by the user in auth page.
+        """
+        login_video = get_login_video()
+        if not login_video:
+            return Response({"message": "No login video found"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = self.OutputUserVideoViewSerializer(login_video)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+class SignupAuthVideoViewedAPIView(APIView):
+    class OutputUserVideoViewSerializer(serializers.Serializer):
+        id = serializers.IntegerField()
+        url_link = serializers.URLField()
+        title = serializers.CharField()
+    
+    def get(self, request, *args, **kwargs):
+        """
+        Get the list of videos that have not been viewed by the user in auth page.
+        """
+        signup_video = get_signup_video()
+        if not signup_video:
+            return Response({"message": "No login video found"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = self.OutputUserVideoViewSerializer(signup_video)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 class UserVideoUnViewedAPIView(ApiAuthMixin, APIView):
     class OutputUserVideoViewSerializer(serializers.Serializer):
@@ -26,7 +62,10 @@ class UserVideoUnViewedAPIView(ApiAuthMixin, APIView):
         unviewed_videos = get_unviewed_videos(user=request.user, page_slug=page_slug)
         if not unviewed_videos:
             return Response({"message": "No unviewed videos found"}, status=status.HTTP_404_NOT_FOUND)
-        serializer = self.OutputUserVideoViewSerializer(unviewed_videos)
+        if not page_slug:
+            serializer = self.OutputUserVideoViewSerializer(unviewed_videos, many=True)
+        else:
+            serializer = self.OutputUserVideoViewSerializer(unviewed_videos)
         return Response(serializer.data, status=status.HTTP_200_OK)
     
 
