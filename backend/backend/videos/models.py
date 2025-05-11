@@ -7,9 +7,11 @@ from backend.common.models import BaseModel
 class Videos(BaseModel):
     url_link = models.URLField(max_length=200, unique=True)
     title = models.CharField(max_length=200)
+    slug = models.SlugField(max_length=200, unique=True, blank=True, null=True)
 
     def __str__(self):
-        return self.title
+        return self.slug if self.slug else self.title
+
     class Meta:
         verbose_name = "Video"
         verbose_name_plural = "Videos"

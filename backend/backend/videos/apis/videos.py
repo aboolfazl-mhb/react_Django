@@ -13,6 +13,7 @@ class VideosAPIView(ApiAuthMixin, APIView):
         id = serializers.IntegerField()
         url_link = serializers.URLField()
         title = serializers.CharField()
+        slug = serializers.SlugField()
 
     def get(self, request, *args, **kwargs):
         """
