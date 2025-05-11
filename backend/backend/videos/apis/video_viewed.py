@@ -67,7 +67,7 @@ class UserVideoUnViewedAPIView(ApiAuthMixin, APIView):
         else:
             serializer = self.OutputUserVideoViewSerializer(unviewed_videos)
         return Response(serializer.data, status=status.HTTP_200_OK)
-    
+
 
 class UserVideoViewedAPIView(ApiAuthMixin, APIView):
     class InputUserVideoViewSerializer(serializers.Serializer):

@@ -7,6 +7,10 @@ from backend.videos.apis.pages import (
     PagesAPIView,
     PagesUpdateAPIView,
 )
+
+from backend.videos.apis.videos import (
+    VideosAPIView,
+)
 from backend.videos.apis.video_viewed import (
     UserVideoUnViewedAPIView,
     UserVideoViewedAPIView,
@@ -19,7 +23,8 @@ urlpatterns = [
     path('pages/<str:page_slug>/', PagesAPIView.as_view(), name='pages-detail'),
     path('pages/update/<str:page_slug>/', PagesUpdateAPIView.as_view(), name='pages-update'),
 
-    path('video-unviewed/', UserVideoUnViewedAPIView.as_view(), name='video-unviewed'),
+    path('all-videos/', VideosAPIView.as_view(), name='videos'),
+    
     path('video-unviewed/<str:page_slug>/', UserVideoUnViewedAPIView.as_view(), name='video-unviewed'),
     path('video-is-viewed/<str:page_slug>/', UserVideoViewedAPIView.as_view(), name='video-is-viewed'),
     path('video-auth/login/', LoginAuthVideoViewedAPIView.as_view(), name='video-auth-login'),
