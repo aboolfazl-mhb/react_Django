@@ -2,8 +2,47 @@ import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 // icons
 import { FaFolderOpen } from "react-icons/fa6";
+import { FaPlayCircle } from "react-icons/fa";
 // files
-import { getData, postData } from "../../services/api"; // Adjust the path to your api.js file
+import { getData, postData } from "../../services/api";
+
+const calculateProgress = (stageIntervals) => {
+	// برای اشکال‌زدایی
+	console.log("Calculating progress with:", stageIntervals);
+
+	// بررسی وجود داده
+	if (!stageIntervals || stageIntervals.length === 0) return 0;
+
+	// محاسبه کل کارت‌ها
+	const totalCards = stageIntervals.reduce(
+		(sum, stage) => sum + stage.counts,
+		0
+	);
+	if (totalCards === 0) return 0;
+
+	// پیدا کردن بالاترین مرحله
+	const maxStage = Math.max(...stageIntervals.map((stage) => stage.stage));
+	if (maxStage <= 1) return 0; // اگر فقط مرحله 1 داریم، پیشرفت صفر است
+
+	let weightedSum = 0;
+	let totalPossibleScore = 0;
+
+	stageIntervals.forEach((stage) => {
+		// وزن این مرحله - مراحل بالاتر وزن بیشتری دارند
+		const weight = (stage.stage - 1) / (maxStage - 1);
+
+		// امتیاز این مرحله = تعداد کارت‌ها × وزن مرحله
+		weightedSum += stage.counts * weight;
+
+		// حداکثر امتیاز ممکن
+		totalPossibleScore += stage.counts;
+	});
+
+	// محاسبه درصد پیشرفت کلی
+	return totalPossibleScore > 0
+		? (weightedSum / totalPossibleScore) * 100
+		: 0;
+};
 
 // VideoTutorialModal Component
 const VideoTutorialModal = ({
@@ -19,7 +58,6 @@ const VideoTutorialModal = ({
 	const [isLoading, setIsLoading] = useState(true);
 
 	useEffect(() => {
-		// وقتی مودال باز می‌شود، فیلم را از اول پخش کنید
 		if (isOpen && videoRef.current) {
 			setIsLoading(true);
 			videoRef.current.currentTime = 0;
@@ -113,26 +151,23 @@ function LeitnerSystem() {
 
 	const [videoData, setVideoData] = useState(null);
 	const [showVideoModal, setShowVideoModal] = useState(false);
-	const [videoLoading, setVideoLoading] = useState(false);
+	const [folderVideos, setFolderVideos] = useState({});
+	const [currentFolderVideo, setCurrentFolderVideo] = useState(null);
 
 	const fetchTutorialVideo = async () => {
 		try {
-			setVideoLoading(true);
 			const response = await getData(
 				"videos/video-unviewed/leitner-system-list-screen/"
 			);
 
 			console.log("Video API response:", response);
 
-			// بررسی می‌کنیم که آیا response یک شیء است و id دارد
 			if (response && response.id) {
 				setVideoData(response);
 				setShowVideoModal(true);
 			}
 		} catch (error) {
 			console.error("Error fetching tutorial video:", error);
-		} finally {
-			setVideoLoading(false);
 		}
 	};
 
@@ -145,13 +180,30 @@ function LeitnerSystem() {
 						video_id: videoData.id,
 					}
 				);
-				// بستن مودال پس از موفقیت
 				setShowVideoModal(false);
 			}
 		} catch (error) {
 			console.error("Error marking video as viewed:", error);
-			// در صورت خطا نیز مودال را ببندیم
 			setShowVideoModal(false);
+		}
+	};
+
+	const fetchFolderVideos = async () => {
+		try {
+			const response = await getData("videos/folder-videos/");
+			const videos = {};
+
+			if (Array.isArray(response)) {
+				response.forEach((video) => {
+					if (video.folder_name) {
+						videos[video.folder_name] = video;
+					}
+				});
+			}
+
+			setFolderVideos(videos);
+		} catch (error) {
+			console.error("Error fetching folder videos:", error);
 		}
 	};
 
@@ -159,6 +211,9 @@ function LeitnerSystem() {
 		const grouped = {};
 
 		categories.forEach((category) => {
+			// اضافه کردن log برای بررسی داده‌ها
+			console.log("Processing category:", category);
+
 			if (category.deck_name.startsWith("/")) {
 				const [, folder, subCategory] = category.deck_name.split("/");
 				if (!grouped[folder]) {
@@ -169,6 +224,8 @@ function LeitnerSystem() {
 					id: category.id,
 					deck: category.deck,
 					deck_name: category.deck_name,
+					stage_intervals: category.stage_intervals || [],
+					video_url: category.video_url,
 				});
 			} else {
 				if (!grouped["بدون دسته"]) {
@@ -179,6 +236,8 @@ function LeitnerSystem() {
 					id: category.id,
 					deck: category.deck,
 					deck_name: category.deck_name,
+					stage_intervals: category.stage_intervals || [],
+					video_url: category.video_url,
 				});
 			}
 		});
@@ -192,9 +251,9 @@ function LeitnerSystem() {
 		try {
 			// Fetch categories and decks
 			const data = await getData("leitner/lightner-boxes/");
-			const decks = await getData("leitner/decks/");
+			console.log("Fetched Leitner boxes:", data); // اضافه کردن log برای بررسی داده‌ها
 
-			console.log("Fetched decks:", decks);
+			const decks = await getData("leitner/decks/");
 
 			// Extract deck IDs from Leitner boxes response
 			const dataDeckIds = data.map((item) => item.deck);
@@ -239,11 +298,20 @@ function LeitnerSystem() {
 	useEffect(() => {
 		fetchCategories();
 		fetchTutorialVideo();
+		fetchFolderVideos();
 	}, []);
 
 	// Navigate to the specific Leitner box
 	const handleCategoryClick = (categoryId, deckId) => {
 		navigate(`/leitner-box/${categoryId}/${deckId}`);
+	};
+
+	// نمایش ویدیوی پوشه
+	const handleFolderVideoClick = (folderName, e) => {
+		e.stopPropagation();
+		if (folderVideos[folderName]) {
+			setCurrentFolderVideo(folderVideos[folderName]);
+		}
 	};
 
 	return (
@@ -256,7 +324,7 @@ function LeitnerSystem() {
 			{/* Loading Indicator */}
 			{isLoading ? (
 				<div className="flex justify-center items-center h-[80vh]">
-					<div className="loader"></div>
+					<div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
 				</div>
 			) : categories.length === 0 ? (
 				<div className="flex justify-center items-center h-[80vh]">
@@ -277,28 +345,97 @@ function LeitnerSystem() {
 									}))
 								}
 							>
-								<div className="flex items-center gap-2">
-									<FaFolderOpen className="text-2xl text-yellow-600" />
-									<span className="mr-2">{folder}</span>
+								<div className="flex items-center justify-between">
+									<div className="flex items-center gap-2">
+										<FaFolderOpen className="text-2xl text-yellow-600" />
+										<span className="mr-2">{folder}</span>
+
+										{folderVideos[folder] && (
+											<span className="text-gray-600 text-sm">
+												دارای ویدیوی آموزشی
+											</span>
+										)}
+									</div>
+
+									{folderVideos[folder] && (
+										<div
+											className="w-10 h-10 rounded-full bg-[#E65100] flex items-center justify-center cursor-pointer animate-pulse"
+											onClick={(e) =>
+												handleFolderVideoClick(
+													folder,
+													e
+												)
+											}
+										>
+											<FaPlayCircle className="text-white text-xl" />
+										</div>
+									)}
 								</div>
 
 								{expandedFolders[folder] && (
 									<div className="mt-4 space-y-2">
-										{items.map((item) => (
-											<div
-												key={item.id}
-												className="p-3 rounded-lg bg-white cursor-pointer shadow text-right"
-												onClick={(e) => {
-													e.stopPropagation();
-													handleCategoryClick(
-														item.id,
-														item.deck
-													);
-												}}
-											>
-												{item.name}
-											</div>
-										))}
+										{items.map((item) => {
+											// محاسبه درصد پیشرفت برای هر آیتم
+											const progress = calculateProgress(
+												item.stage_intervals
+											);
+											const progressText = `${Math.round(
+												progress
+											)}%`;
+
+											// تعیین رنگ بر اساس درصد پیشرفت
+											let progressColor = "#9E9E9E"; // خاکستری (پیش‌فرض)
+											if (progress >= 80)
+												progressColor =
+													"#4CAF50"; // سبز پررنگ
+											else if (progress >= 50)
+												progressColor =
+													"#8BC34A"; // سبز روشن
+											else if (progress >= 25)
+												progressColor =
+													"#FFC107"; // زرد
+											else if (progress > 0)
+												progressColor = "#FF9800"; // نارنجی
+
+											return (
+												<div
+													key={item.id}
+													className="p-3 rounded-lg bg-white cursor-pointer shadow text-right"
+													onClick={(e) => {
+														e.stopPropagation();
+														handleCategoryClick(
+															item.id,
+															item.deck
+														);
+													}}
+												>
+													<div className="flex justify-between items-center">
+														<div className="flex-1">
+															<div>
+																{item.name}
+															</div>
+															{item.video_url && (
+																<div className="text-gray-500 text-xs mt-1">
+																	دارای ویدیوی
+																	آموزشی
+																</div>
+															)}
+														</div>
+
+														{/* نمایش درصد پیشرفت */}
+														<span
+															style={{
+																color: progressColor,
+																fontWeight:
+																	"bold",
+															}}
+														>
+															{progressText}
+														</span>
+													</div>
+												</div>
+											);
+										})}
 									</div>
 								)}
 							</div>
@@ -307,6 +444,7 @@ function LeitnerSystem() {
 				</div>
 			)}
 
+			{/* مودال ویدیوی آموزشی اصلی */}
 			{videoData && (
 				<VideoTutorialModal
 					isOpen={showVideoModal}
@@ -315,6 +453,18 @@ function LeitnerSystem() {
 					onClose={() => setShowVideoModal(false)}
 					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
 					onUnderstand={markVideoAsViewed}
+				/>
+			)}
+
+			{/* مودال ویدیوی پوشه */}
+			{currentFolderVideo && (
+				<VideoTutorialModal
+					isOpen={!!currentFolderVideo}
+					videoUrl={currentFolderVideo.url_link}
+					videoId={currentFolderVideo.id}
+					onClose={() => setCurrentFolderVideo(null)}
+					onReplay={() => console.log("ویدیو پوشه مجدداً پخش شد")}
+					onUnderstand={() => setCurrentFolderVideo(null)}
 				/>
 			)}
 		</div>
