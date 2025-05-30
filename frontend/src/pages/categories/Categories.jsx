@@ -8,8 +8,22 @@ import { SiMicrosoftexcel } from "react-icons/si";
 import { FaFolderOpen } from "react-icons/fa6";
 import { MdEdit, MdVideoLibrary } from "react-icons/md";
 import { BsThreeDotsVertical } from "react-icons/bs"; // اضافه کردن آیکن سه نقطه
+import { FaVideo } from "react-icons/fa"; // اضافه کردن آیکون ویدیو
 // files
 import { getData, postData, deleteData, patchData } from "../../services/api"; // Your existing getData function
+
+// TutorialButton Component - دکمه نمایش ویدیوی آموزشی
+const TutorialButton = ({ onClick }) => {
+	return (
+		<button
+			onClick={onClick}
+			className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-500 hover:bg-blue-600 text-white transition-colors ml-2"
+			aria-label="نمایش ویدیوی آموزشی"
+		>
+			<FaVideo className="text-xl" />
+		</button>
+	);
+};
 
 // VideoTutorialModal Component
 const VideoTutorialModal = ({
@@ -188,6 +202,10 @@ const Categories = () => {
 	const [selectedItemVideo, setSelectedItemVideo] = useState(null);
 	const [showItemVideoModal, setShowItemVideoModal] = useState(false);
 
+	// اضافه کردن state‌های جدید برای ویدیوهای آموزشی
+	const [tutorialVideos, setTutorialVideos] = useState([]);
+	const [currentVideo, setCurrentVideo] = useState(null);
+
 	const checkAdminStatus = async () => {
 		try {
 			const response = await getData("users/is-admin/");
@@ -216,6 +234,43 @@ const Categories = () => {
 			console.error("Error fetching tutorial video:", error);
 		} finally {
 			setVideoLoading(false);
+		}
+	};
+
+	// دریافت تمام ویدیوهای آموزشی و فیلتر کردن برای این صفحه
+	const fetchAllTutorialVideos = async () => {
+		try {
+			const response = await getData("videos/all-videos/");
+			console.log("All tutorial videos:", response);
+
+			if (Array.isArray(response) && response.length > 0) {
+				// فیلتر کردن ویدیوها برای صفحه دسته‌بندی‌ها با استفاده از slug
+				const categoryVideos = response.filter(
+					(video) => video.slug === "category-list-screen"
+				);
+				setTutorialVideos(categoryVideos);
+
+				console.log("Category screen videos:", categoryVideos);
+			}
+		} catch (error) {
+			console.error("Error fetching all tutorial videos:", error);
+		}
+	};
+
+	// نمایش ویدیوی آموزشی به درخواست کاربر
+	const handleShowTutorialVideo = () => {
+		if (tutorialVideos.length > 0) {
+			// اگر فقط یک ویدیو وجود دارد، آن را نمایش دهید
+			if (tutorialVideos.length === 1) {
+				setCurrentVideo(tutorialVideos[0]);
+				setShowVideoModal(true);
+			} else {
+				// اگر چندین ویدیو وجود دارد، اولین ویدیو را نمایش دهید
+				setCurrentVideo(tutorialVideos[0]);
+				setShowVideoModal(true);
+			}
+		} else {
+			alert("هیچ ویدیوی آموزشی برای این صفحه یافت نشد.");
 		}
 	};
 
@@ -491,49 +546,55 @@ const Categories = () => {
 		fetchTutorialVideo();
 		fetchFolderVideos();
 		fetchLeitnerBoxes();
+		fetchAllTutorialVideos(); // اضافه کردن این خط
 	}, []);
 
 	return (
 		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800">
 			{/* Top Bar */}
 			<div className="relative flex items-center justify-between px-4 py-3 bg-white shadow-md">
-				<div className="relative" ref={menuRef}>
-					<button
-						onClick={() => setMenuOpen((prev) => !prev)}
-						className="text-gray-800 text-xl"
-					>
-						<IoMenu />
-					</button>
+				<div className="flex items-center">
+					<div className="relative" ref={menuRef}>
+						<button
+							onClick={() => setMenuOpen((prev) => !prev)}
+							className="text-gray-800 text-xl"
+						>
+							<IoMenu />
+						</button>
 
-					{/* Dropdown Menu */}
-					{menuOpen && (
-						<div className="absolute left-0 mt-2 w-[250px] bg-gray-100 shadow-lg rounded-lg p-2 z-50">
-							<button
-								className="flex items-center justify-end gap-x-2 w-full px-3 py-2 text-gray-800 hover:bg-gray-200 rounded-lg"
-								onClick={() => {
-									setMenuOpen(false);
-									setModalOpen(true);
-								}}
-							>
-								<span>ساخت دسته جدید</span>
-								<span className="flex items-center">
-									<AiOutlinePlus />
-								</span>
-							</button>
-							<button
-								className="flex items-center justify-end gap-x-2 w-full px-3 py-2 text-gray-800 hover:bg-gray-200 rounded-lg"
-								onClick={() => {
-									setMenuOpen(false);
-									navigate("/upload-excel");
-								}}
-							>
-								<span>اضافه کردن فصل از اکسل</span>
-								<span className="flex items-center">
-									<SiMicrosoftexcel />
-								</span>
-							</button>
-						</div>
-					)}
+						{/* Dropdown Menu */}
+						{menuOpen && (
+							<div className="absolute left-0 mt-2 w-[250px] bg-gray-100 shadow-lg rounded-lg p-2 z-50">
+								<button
+									className="flex items-center justify-end gap-x-2 w-full px-3 py-2 text-gray-800 hover:bg-gray-200 rounded-lg"
+									onClick={() => {
+										setMenuOpen(false);
+										setModalOpen(true);
+									}}
+								>
+									<span>ساخت دسته جدید</span>
+									<span className="flex items-center">
+										<AiOutlinePlus />
+									</span>
+								</button>
+								<button
+									className="flex items-center justify-end gap-x-2 w-full px-3 py-2 text-gray-800 hover:bg-gray-200 rounded-lg"
+									onClick={() => {
+										setMenuOpen(false);
+										navigate("/upload-excel");
+									}}
+								>
+									<span>اضافه کردن فصل از اکسل</span>
+									<span className="flex items-center">
+										<SiMicrosoftexcel />
+									</span>
+								</button>
+							</div>
+						)}
+					</div>
+
+					{/* دکمه نمایش ویدیوی آموزشی */}
+					<TutorialButton onClick={handleShowTutorialVideo} />
 				</div>
 
 				<h1 className="text-lg font-bold text-right flex-grow">
@@ -914,8 +975,8 @@ const Categories = () => {
 				</div>
 			)}
 
-			{/* ویدیوی آموزشی صفحه */}
-			{videoData && (
+			{/* ویدیوی آموزشی صفحه (نمایش خودکار) */}
+			{videoData && !currentVideo && (
 				<VideoTutorialModal
 					isOpen={showVideoModal}
 					videoUrl={videoData.url_link}
@@ -923,6 +984,37 @@ const Categories = () => {
 					onClose={() => setShowVideoModal(false)}
 					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
 					onUnderstand={() => markVideoAsViewed()}
+				/>
+			)}
+
+			{/* مودال ویدیوی آموزشی (برای نمایش با کلیک کاربر) */}
+			{currentVideo && showVideoModal && (
+				<VideoTutorialModal
+					isOpen={showVideoModal}
+					videoUrl={currentVideo.url_link}
+					videoId={currentVideo.id}
+					onClose={() => {
+						setShowVideoModal(false);
+						setCurrentVideo(null);
+					}}
+					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
+					onUnderstand={() => {
+						// Mark as viewed if needed
+						if (currentVideo.id) {
+							postData(
+								`videos/video-is-viewed/category-list-screen/`,
+								{
+									video_id: currentVideo.id,
+								}
+							).then(() => {
+								setShowVideoModal(false);
+								setCurrentVideo(null);
+							});
+						} else {
+							setShowVideoModal(false);
+							setCurrentVideo(null);
+						}
+					}}
 				/>
 			)}
 

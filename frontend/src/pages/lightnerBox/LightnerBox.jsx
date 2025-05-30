@@ -2,7 +2,21 @@ import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { MdMoreVert } from "react-icons/md";
 import { AiOutlinePlus } from "react-icons/ai";
+import { FaVideo } from "react-icons/fa"; // اضافه کردن FaVideo
 import { getData, patchData, postData } from "../../services/api"; // Adjust the path to your api.js file
+
+// TutorialButton Component - دکمه نمایش ویدیوی آموزشی
+const TutorialButton = ({ onClick }) => {
+  return (
+    <button
+      onClick={onClick}
+      className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-500 hover:bg-blue-600 text-white transition-colors"
+      aria-label="نمایش ویدیوی آموزشی"
+    >
+      <FaVideo className="text-xl" />
+    </button>
+  );
+};
 
 // VideoTutorialModal Component
 const VideoTutorialModal = ({
@@ -122,6 +136,10 @@ function LightnerBox() {
 	const [videoData, setVideoData] = useState(null);
 	const [showVideoModal, setShowVideoModal] = useState(false);
 	const [videoLoading, setVideoLoading] = useState(false);
+  
+  // اضافه کردن state‌های جدید برای ویدیوهای آموزشی
+  const [tutorialVideos, setTutorialVideos] = useState([]);
+  const [currentVideo, setCurrentVideo] = useState(null);
 
 	const fetchTutorialVideo = async () => {
 		try {
@@ -145,6 +163,41 @@ function LightnerBox() {
 			setVideoLoading(false);
 		}
 	};
+  
+  // دریافت تمام ویدیوهای آموزشی و فیلتر کردن برای این صفحه
+  const fetchAllTutorialVideos = async () => {
+    try {
+      const response = await getData("videos/all-videos/");
+      console.log("All tutorial videos:", response);
+      
+      if (Array.isArray(response) && response.length > 0) {
+        // فیلتر کردن ویدیوها برای صفحه لایتنر باکس با استفاده از slug
+        const leitnerBoxVideos = response.filter(video => video.slug === "leitner-box-screen");
+        setTutorialVideos(leitnerBoxVideos);
+        
+        console.log("Leitner box videos:", leitnerBoxVideos);
+      }
+    } catch (error) {
+      console.error("Error fetching all tutorial videos:", error);
+    }
+  };
+
+  // نمایش ویدیوی آموزشی به درخواست کاربر
+  const handleShowTutorialVideo = () => {
+    if (tutorialVideos.length > 0) {
+      // اگر فقط یک ویدیو وجود دارد، آن را نمایش دهید
+      if (tutorialVideos.length === 1) {
+        setCurrentVideo(tutorialVideos[0]);
+        setShowVideoModal(true);
+      } else {
+        // اگر چندین ویدیو وجود دارد، اولین ویدیو را نمایش دهید
+        setCurrentVideo(tutorialVideos[0]);
+        setShowVideoModal(true);
+      }
+    } else {
+      alert("هیچ ویدیوی آموزشی برای این صفحه یافت نشد.");
+    }
+  };
 
 	const markVideoAsViewed = async (videoId) => {
 		try {
@@ -211,6 +264,7 @@ function LightnerBox() {
 		fetchStages();
 		fetchStagesColor();
 		fetchTutorialVideo();
+    fetchAllTutorialVideos(); // اضافه کردن این خط
 	}, [id]);
 
 	// Open dialog for editing interval or deleting stage
@@ -371,12 +425,15 @@ function LightnerBox() {
 		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800 p-4">
 			{/* Top Bar */}
 			<div className="flex items-center justify-between px-4 py-3 bg-white shadow-md">
-				<button
-					onClick={() => setShowAddStageDialog(true)}
-					className="text-gray-800 hover:text-gray-600"
-				>
-					<AiOutlinePlus size={24} />
-				</button>
+				<div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowAddStageDialog(true)}
+            className="text-gray-800 hover:text-gray-600"
+          >
+            <AiOutlinePlus size={24} />
+          </button>
+          <TutorialButton onClick={handleShowTutorialVideo} />
+        </div>
 				<h1 className="text-lg font-bold text-right flex-grow">
 					لایتنر باکس‌ها
 				</h1>
@@ -532,8 +589,8 @@ function LightnerBox() {
 				</div>
 			)}
 
-			{/* Modal ویدیوی آموزشی */}
-			{videoData && (
+			{/* مودال ویدیوی آموزشی اصلی (نمایش خودکار) */}
+			{videoData && !currentVideo && (
 				<VideoTutorialModal
 					isOpen={showVideoModal}
 					videoUrl={videoData.url_link}
@@ -543,6 +600,34 @@ function LightnerBox() {
 					onUnderstand={() => markVideoAsViewed(videoData.id)}
 				/>
 			)}
+      
+      {/* مودال ویدیوی آموزشی (برای نمایش با کلیک کاربر) */}
+      {currentVideo && showVideoModal && (
+        <VideoTutorialModal
+          isOpen={showVideoModal}
+          videoUrl={currentVideo.url_link}
+          videoId={currentVideo.id}
+          onClose={() => {
+            setShowVideoModal(false);
+            setCurrentVideo(null);
+          }}
+          onReplay={() => console.log("ویدیو مجدداً پخش شد")}
+          onUnderstand={() => {
+            // Mark as viewed if needed
+            if (currentVideo.id) {
+              postData(`videos/video-is-viewed/leitner-box-screen/`, {
+                video_id: currentVideo.id,
+              }).then(() => {
+                setShowVideoModal(false);
+                setCurrentVideo(null);
+              });
+            } else {
+              setShowVideoModal(false);
+              setCurrentVideo(null);
+            }
+          }}
+        />
+      )}
 		</div>
 	);
 }

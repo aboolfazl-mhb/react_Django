@@ -1,6 +1,20 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { getData, postData } from "../../services/api"; // Your existing getData function
+import { FaPlayCircle, FaVideo } from "react-icons/fa"; // اضافه کردن آیکون ویدیو
+
+// TutorialButton Component - دکمه نمایش ویدیوی آموزشی
+const TutorialButton = ({ onClick }) => {
+	return (
+		<button
+			onClick={onClick}
+			className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-500 hover:bg-blue-600 text-white transition-colors"
+			aria-label="نمایش ویدیوی آموزشی"
+		>
+			<FaVideo className="text-xl" />
+		</button>
+	);
+};
 
 // LogoutModal Component defined within the same file
 const LogoutModal = ({ isOpen, onClose, onLogout }) => {
@@ -143,7 +157,8 @@ const Home = () => {
 
 	const [showVideoModal, setShowVideoModal] = useState(false);
 	const [videoData, setVideoData] = useState(null);
-	const [videoLoading, setVideoLoading] = useState(true);
+	const [tutorialVideos, setTutorialVideos] = useState([]);
+	const [currentVideo, setCurrentVideo] = useState(null);
 
 	const handleLogout = () => {
 		// پاک کردن توکن از localStorage
@@ -172,14 +187,14 @@ const Home = () => {
 		}
 	};
 
+	// دریافت ویدیوی آموزشی برای نمایش خودکار (فقط ویدیوهای مشاهده نشده)
 	const fetchTutorialVideo = async () => {
 		try {
-			setVideoLoading(true);
 			const response = await getData(
 				"videos/video-unviewed/main-screen/"
 			);
 
-			console.log("Video API response:", response);
+			console.log("Unviewed video API response:", response);
 
 			// بررسی می‌کنیم که آیا پاسخ یک شیء با id است
 			if (response && response.id) {
@@ -190,8 +205,26 @@ const Home = () => {
 			}
 		} catch (error) {
 			console.error("Error fetching tutorial video:", error);
-		} finally {
-			setVideoLoading(false);
+		}
+	};
+
+	// دریافت تمام ویدیوهای آموزشی و فیلتر کردن برای این صفحه
+	const fetchAllTutorialVideos = async () => {
+		try {
+			const response = await getData("videos/all-videos/");
+			console.log("All tutorial videos:", response);
+
+			if (Array.isArray(response) && response.length > 0) {
+				// فیلتر کردن ویدیوها برای صفحه اصلی با استفاده از slug
+				const mainScreenVideos = response.filter(
+					(video) => video.slug === "main-screen"
+				);
+				setTutorialVideos(mainScreenVideos);
+
+				console.log("Main screen videos:", mainScreenVideos);
+			}
+		} catch (error) {
+			console.error("Error fetching all tutorial videos:", error);
 		}
 	};
 
@@ -202,10 +235,23 @@ const Home = () => {
 			});
 			// بستن مودال پس از موفقیت
 			setShowVideoModal(false);
+			setCurrentVideo(null);
 		} catch (error) {
 			console.error("Error marking video as viewed:", error);
 			// در صورت خطا نیز مودال را ببندیم
 			setShowVideoModal(false);
+			setCurrentVideo(null);
+		}
+	};
+
+	// نمایش ویدیوی آموزشی به درخواست کاربر
+	const handleShowTutorialVideo = () => {
+		if (tutorialVideos.length > 0) {
+			// نمایش اولین ویدیو از لیست ویدیوهای آموزشی
+			setCurrentVideo(tutorialVideos[0]);
+			setShowVideoModal(true);
+		} else {
+			alert("هیچ ویدیوی آموزشی برای این صفحه یافت نشد.");
 		}
 	};
 
@@ -213,15 +259,18 @@ const Home = () => {
 		// چک کردن وضعیت ادمین
 		checkUserAdminStatus();
 
-		// دریافت ویدیوی آموزشی
+		// دریافت ویدیوی آموزشی مشاهده نشده برای نمایش خودکار
 		fetchTutorialVideo();
+
+		// دریافت همه ویدیوهای آموزشی برای این صفحه
+		fetchAllTutorialVideos();
 	}, [navigate]);
 
 	// Show loading state while checking admin status
 	if (loading) {
 		return (
 			<div className="flex justify-center items-center h-screen">
-				<p>در حال بارگذاری...</p>
+				<div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
 			</div>
 		);
 	}
@@ -319,8 +368,9 @@ const Home = () => {
 
 	return (
 		<div className="font-Dana min-h-screen bg-gray-50 flex flex-col">
-			{/* Header */}
-			<div className="bg-white py-4 text-right px-6 shadow-md">
+			{/* Header with Tutorial Button */}
+			<div className="bg-white py-4 px-6 shadow-md flex justify-between items-center">
+				<TutorialButton onClick={handleShowTutorialVideo} />
 				<h1 className="text-gray-800 text-xl font-bold">جعبه لایتنر</h1>
 			</div>
 
@@ -360,8 +410,8 @@ const Home = () => {
 				onLogout={handleLogout}
 			/>
 
-			{/* Modal ویدیوی آموزشی */}
-			{videoData && (
+			{/* Modal ویدیوی آموزشی (برای نمایش خودکار) */}
+			{videoData && showVideoModal && !currentVideo && (
 				<VideoTutorialModal
 					isOpen={showVideoModal}
 					videoUrl={videoData.url_link}
@@ -369,6 +419,21 @@ const Home = () => {
 					onClose={() => setShowVideoModal(false)}
 					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
 					onUnderstand={() => markVideoAsViewed(videoData.id)}
+				/>
+			)}
+
+			{/* Modal ویدیوی آموزشی (برای نمایش با کلیک کاربر) */}
+			{currentVideo && showVideoModal && (
+				<VideoTutorialModal
+					isOpen={showVideoModal}
+					videoUrl={currentVideo.url_link}
+					videoId={currentVideo.id}
+					onClose={() => {
+						setShowVideoModal(false);
+						setCurrentVideo(null);
+					}}
+					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
+					onUnderstand={() => markVideoAsViewed(currentVideo.id)}
 				/>
 			)}
 		</div>

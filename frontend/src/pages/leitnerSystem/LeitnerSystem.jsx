@@ -2,9 +2,22 @@ import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 // icons
 import { FaFolderOpen } from "react-icons/fa6";
-import { FaPlayCircle } from "react-icons/fa";
+import { FaPlayCircle, FaVideo } from "react-icons/fa"; // اضافه کردن FaVideo
 // files
 import { getData, postData } from "../../services/api";
+
+// TutorialButton Component - دکمه نمایش ویدیوی آموزشی
+const TutorialButton = ({ onClick }) => {
+	return (
+		<button
+			onClick={onClick}
+			className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-500 hover:bg-blue-600 text-white transition-colors"
+			aria-label="نمایش ویدیوی آموزشی"
+		>
+			<FaVideo className="text-xl" />
+		</button>
+	);
+};
 
 const calculateProgress = (stageIntervals) => {
 	// برای اشکال‌زدایی
@@ -154,6 +167,10 @@ function LeitnerSystem() {
 	const [folderVideos, setFolderVideos] = useState({});
 	const [currentFolderVideo, setCurrentFolderVideo] = useState(null);
 
+	// اضافه کردن state‌های جدید برای ویدیوهای آموزشی
+	const [tutorialVideos, setTutorialVideos] = useState([]);
+	const [currentVideo, setCurrentVideo] = useState(null);
+
 	const fetchTutorialVideo = async () => {
 		try {
 			const response = await getData(
@@ -168,6 +185,43 @@ function LeitnerSystem() {
 			}
 		} catch (error) {
 			console.error("Error fetching tutorial video:", error);
+		}
+	};
+
+	// دریافت تمام ویدیوهای آموزشی و فیلتر کردن برای این صفحه
+	const fetchAllTutorialVideos = async () => {
+		try {
+			const response = await getData("videos/all-videos/");
+			console.log("All tutorial videos:", response);
+
+			if (Array.isArray(response) && response.length > 0) {
+				// فیلتر کردن ویدیوها برای صفحه لایتنر با استفاده از slug
+				const leitnerVideos = response.filter(
+					(video) => video.slug === "leitner-system-list-screen"
+				);
+				setTutorialVideos(leitnerVideos);
+
+				console.log("Leitner system videos:", leitnerVideos);
+			}
+		} catch (error) {
+			console.error("Error fetching all tutorial videos:", error);
+		}
+	};
+
+	// نمایش ویدیوی آموزشی به درخواست کاربر
+	const handleShowTutorialVideo = () => {
+		if (tutorialVideos.length > 0) {
+			// اگر فقط یک ویدیو وجود دارد، آن را نمایش دهید
+			if (tutorialVideos.length === 1) {
+				setCurrentVideo(tutorialVideos[0]);
+				setShowVideoModal(true);
+			} else {
+				// اگر چندین ویدیو وجود دارد، اولین ویدیو را نمایش دهید
+				setCurrentVideo(tutorialVideos[0]);
+				setShowVideoModal(true);
+			}
+		} else {
+			alert("هیچ ویدیوی آموزشی برای این صفحه یافت نشد.");
 		}
 	};
 
@@ -299,6 +353,7 @@ function LeitnerSystem() {
 		fetchCategories();
 		fetchTutorialVideo();
 		fetchFolderVideos();
+		fetchAllTutorialVideos(); // اضافه کردن این خط
 	}, []);
 
 	// Navigate to the specific Leitner box
@@ -317,7 +372,8 @@ function LeitnerSystem() {
 	return (
 		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800">
 			{/* Top Bar */}
-			<div className="flex items-center justify-end px-4 py-3 bg-white shadow-md">
+			<div className="flex items-center justify-between px-4 py-3 bg-white shadow-md">
+				<TutorialButton onClick={handleShowTutorialVideo} />
 				<h1 className="text-lg font-bold text-right">فصل‌ها</h1>
 			</div>
 
@@ -386,14 +442,14 @@ function LeitnerSystem() {
 											// تعیین رنگ بر اساس درصد پیشرفت
 											let progressColor = "#9E9E9E"; // خاکستری (پیش‌فرض)
 											if (progress >= 80)
-												progressColor =
-													"#4CAF50"; // سبز پررنگ
+												progressColor = "#4CAF50";
+											// سبز پررنگ
 											else if (progress >= 50)
-												progressColor =
-													"#8BC34A"; // سبز روشن
+												progressColor = "#8BC34A";
+											// سبز روشن
 											else if (progress >= 25)
-												progressColor =
-													"#FFC107"; // زرد
+												progressColor = "#FFC107";
+											// زرد
 											else if (progress > 0)
 												progressColor = "#FF9800"; // نارنجی
 
@@ -444,8 +500,8 @@ function LeitnerSystem() {
 				</div>
 			)}
 
-			{/* مودال ویدیوی آموزشی اصلی */}
-			{videoData && (
+			{/* مودال ویدیوی آموزشی اصلی (نمایش خودکار) */}
+			{videoData && !currentVideo && (
 				<VideoTutorialModal
 					isOpen={showVideoModal}
 					videoUrl={videoData.url_link}
@@ -453,6 +509,37 @@ function LeitnerSystem() {
 					onClose={() => setShowVideoModal(false)}
 					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
 					onUnderstand={markVideoAsViewed}
+				/>
+			)}
+
+			{/* مودال ویدیوی آموزشی (برای نمایش با کلیک کاربر) */}
+			{currentVideo && showVideoModal && (
+				<VideoTutorialModal
+					isOpen={showVideoModal}
+					videoUrl={currentVideo.url_link}
+					videoId={currentVideo.id}
+					onClose={() => {
+						setShowVideoModal(false);
+						setCurrentVideo(null);
+					}}
+					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
+					onUnderstand={() => {
+						// Mark as viewed if needed
+						if (currentVideo.id) {
+							postData(
+								`videos/video-is-viewed/leitner-system-list-screen/`,
+								{
+									video_id: currentVideo.id,
+								}
+							).then(() => {
+								setShowVideoModal(false);
+								setCurrentVideo(null);
+							});
+						} else {
+							setShowVideoModal(false);
+							setCurrentVideo(null);
+						}
+					}}
 				/>
 			)}
 
