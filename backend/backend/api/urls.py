@@ -5,4 +5,5 @@ urlpatterns = [
     path('users/', include(('backend.users.urls', 'users'))),
     path('leitner/', include(('backend.cards.urls', 'leitner'))),
     path('videos/', include(('backend.videos.urls', 'videos'))),
+    path('spell-check/', include(('backend.spell_check.urls', 'spell_check'))),
 ]
