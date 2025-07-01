@@ -4,7 +4,7 @@ from .models import Deck, Card, LightnerBox, LightnerBoxCard, StageInterval
 @admin.register(Deck)
 class DeckAdmin(admin.ModelAdmin):
     list_display = ('id', 'name', 'user')
-    search_fields = ('name')  # Change 'user' to 'user__username' or another text field of BaseUser
+    search_fields = ('name',)  # Change 'user' to 'user__username' or another text field of BaseUser
     ordering = ('id',)
 
 @admin.register(StageInterval)
