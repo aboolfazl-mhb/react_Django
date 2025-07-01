@@ -56,7 +56,7 @@ def spell_deck(user):
     :return: QuerySet of Deck instances that start with "spells/"
     """
     return Deck.objects.filter(
-        name__startswith="spells/"
+        name__startswith="/spells/"
     ).filter(
         Q(user=user) | Q(group__in=user.groups.all())
     )
