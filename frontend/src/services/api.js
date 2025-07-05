@@ -18,7 +18,7 @@ axios.interceptors.response.use(
 			// Clear local storage
 			localStorage.clear();
 			// Redirect to login page
-			window.location.href = '/login';
+			window.location.href = "/login";
 		}
 		return Promise.reject(error);
 	}
@@ -30,8 +30,8 @@ export const getData = async (endpoint) => {
 		const authToken = localStorage.getItem("authToken");
 		const headers = authToken
 			? {
-				Authorization: `Bearer ${authToken}`,
-			}
+					Authorization: `Bearer ${authToken}`,
+			  }
 			: {};
 
 		const response = await axios.get(endpoint, { headers });
@@ -48,8 +48,8 @@ export const postData = async (endpoint, data, isFileUpload) => {
 		const authToken = localStorage.getItem("authToken");
 		const headers = authToken
 			? {
-				Authorization: `Bearer ${authToken}`,
-			}
+					Authorization: `Bearer ${authToken}`,
+			  }
 			: {};
 
 		const response = await axios.post(endpoint, data, { headers });
@@ -66,8 +66,8 @@ export const patchData = async (endpoint, data) => {
 		const authToken = localStorage.getItem("authToken");
 		const headers = authToken
 			? {
-				Authorization: `Bearer ${authToken}`,
-			}
+					Authorization: `Bearer ${authToken}`,
+			  }
 			: {};
 
 		const response = await axios.patch(endpoint, data, { headers });
@@ -84,8 +84,8 @@ export const deleteData = async (endpoint) => {
 		const authToken = localStorage.getItem("authToken");
 		const headers = authToken
 			? {
-				Authorization: `Bearer ${authToken}`,
-			}
+					Authorization: `Bearer ${authToken}`,
+			  }
 			: {};
 
 		const response = await axios.delete(endpoint, { headers });

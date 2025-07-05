@@ -1,8 +1,15 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 // icons
-import { FaFolderOpen } from "react-icons/fa6";
-import { FaPlayCircle, FaVideo } from "react-icons/fa"; // اضافه کردن FaVideo
+import {
+	FaFolderOpen,
+	FaPlayCircle,
+	FaVideo,
+	FaTrash,
+	FaAngleDown,
+	FaAngleUp,
+} from "react-icons/fa";
+
 // files
 import { getData, postData } from "../../services/api";
 
@@ -11,7 +18,7 @@ const TutorialButton = ({ onClick }) => {
 	return (
 		<button
 			onClick={onClick}
-			className="flex items-center justify-center w-10 h-10 rounded-full  text-white transition-colors"
+			className="flex items-center justify-center w-10 h-10 rounded-full text-white transition-colors"
 			aria-label="نمایش ویدیوی آموزشی"
 		>
 			<svg
@@ -57,6 +64,19 @@ const TutorialButton = ({ onClick }) => {
 	);
 };
 
+// تعریف کلاس FolderNode برای ساختار درختی
+class FolderNode {
+	constructor(name, fullPath, level) {
+		this.name = name;
+		this.fullPath = fullPath;
+		this.level = level;
+		this.children = [];
+		this.items = [];
+		this.isExpanded = false;
+	}
+}
+
+// محاسبه پیشرفت
 const calculateProgress = (stageIntervals) => {
 	// برای اشکال‌زدایی
 	console.log("Calculating progress with:", stageIntervals);
@@ -194,10 +214,399 @@ const VideoTutorialModal = ({
 	);
 };
 
+// ساخت ساختار درختی از داده‌ها
+const buildFolderTree = (categories) => {
+	const rootNodes = [];
+	const allNodes = {};
+	const deckNameCount = {};
+
+	// محاسبه تعداد تکرار نام‌ها
+	categories.forEach((category) => {
+		const name = category.deck_name;
+		if (name.startsWith("/")) {
+			const parts = name.substring(1).split("/");
+			if (parts.length >= 2) {
+				const fileName = parts[parts.length - 1];
+				deckNameCount[fileName] = (deckNameCount[fileName] || 0) + 1;
+			}
+		} else {
+			deckNameCount[name] = (deckNameCount[name] || 0) + 1;
+		}
+	});
+
+	categories.forEach((category) => {
+		const name = category.deck_name;
+
+		if (name.startsWith("/")) {
+			const parts = name.substring(1).split("/");
+			if (parts.length >= 2) {
+				const fileName = parts[parts.length - 1];
+				const isDuplicate = deckNameCount[fileName] > 1;
+
+				// ایجاد یا پیدا کردن پوشه‌های والد
+				let currentPath = "";
+				let parentNode = null;
+
+				for (let i = 0; i < parts.length - 1; i++) {
+					currentPath +=
+						currentPath.length === 0 ? parts[i] : `/${parts[i]}`;
+
+					const existingNode = allNodes[currentPath];
+					if (existingNode) {
+						parentNode = existingNode;
+					} else {
+						const newNode = new FolderNode(
+							parts[i],
+							currentPath,
+							i
+						);
+						allNodes[currentPath] = newNode;
+
+						if (parentNode) {
+							parentNode.children.push(newNode);
+						} else {
+							rootNodes.push(newNode);
+						}
+						parentNode = newNode;
+					}
+				}
+
+				// اضافه کردن آیتم به آخرین پوشه
+				if (parentNode) {
+					parentNode.items.push([
+						{ ...category, deck_name: fileName },
+						isDuplicate,
+					]);
+				}
+			}
+		} else {
+			// آیتم‌های بدون پوشه
+			const isDuplicate = deckNameCount[name] > 1;
+			let defaultNode = allNodes["بدون دسته"];
+			if (!defaultNode) {
+				defaultNode = new FolderNode("بدون دسته", "بدون دسته", 0);
+				allNodes["بدون دسته"] = defaultNode;
+				rootNodes.push(defaultNode);
+			}
+			defaultNode.items.push([category, isDuplicate]);
+		}
+	});
+
+	// مرتب‌سازی
+	const sortNode = (node) => {
+		node.children.sort((a, b) => a.name.localeCompare(b.name));
+		node.items.sort((a, b) => a[0].deck_name.localeCompare(b[0].deck_name));
+		node.children.forEach(sortNode);
+	};
+
+	rootNodes.sort((a, b) => a.name.localeCompare(b.name));
+	rootNodes.forEach(sortNode);
+
+	return rootNodes;
+};
+
+// شمارش تمام آیتم‌ها در یک نود
+const countAllItems = (node) => {
+	return (
+		node.items.length +
+		node.children.reduce((sum, child) => sum + countAllItems(child), 0)
+	);
+};
+
+// کامپوننت SubCategoryItem
+const SubCategoryItem = ({
+	category,
+	isDuplicate,
+	onTap,
+	onDelete,
+	isAdmin = false,
+}) => {
+	const [isDeleting, setIsDeleting] = useState(false);
+	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+	const [showVideoDialog, setShowVideoDialog] = useState(false);
+
+	const progress = calculateProgress(category.stage_intervals);
+	const progressText = `${Math.round(progress)}%`;
+
+	let progressColor = "#9E9E9E"; // خاکستری (پیش‌فرض)
+	if (progress >= 80) progressColor = "#4CAF50"; // سبز پررنگ
+	else if (progress >= 50) progressColor = "#8BC34A"; // سبز روشن
+	else if (progress >= 25) progressColor = "#FFC107"; // زرد
+	else if (progress > 0) progressColor = "#FF9800"; // نارنجی
+
+	return (
+		<>
+			{/* دیالوگ حذف */}
+			{showDeleteDialog && (
+				<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+					<div className="bg-white rounded-lg p-6 max-w-sm mx-auto">
+						<h3 className="text-lg font-bold mb-4">حذف فصل</h3>
+						<p>آیا مطمئن هستید که می‌خواهید این فصل را حذف کنید؟</p>
+						<div className="flex justify-end mt-6 gap-3">
+							<button
+								onClick={() => setShowDeleteDialog(false)}
+								className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
+							>
+								خیر
+							</button>
+							<button
+								onClick={() => {
+									setIsDeleting(true);
+									setShowDeleteDialog(false);
+									onDelete(category);
+								}}
+								className="px-4 py-2 text-white bg-red-500 rounded-md hover:bg-red-600"
+							>
+								بله
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{/* آیتم اصلی */}
+			<div
+				className="p-3 rounded-lg bg-white cursor-pointer shadow text-right mb-2"
+				onClick={() => !isDeleting && onTap(category)}
+			>
+				<div className="flex justify-between items-center">
+					<div className="flex-1">
+						<div>{category.deck_name}</div>
+						{category.video_url && (
+							<div className="text-gray-500 text-xs mt-1">
+								دارای ویدیوی آموزشی
+							</div>
+						)}
+					</div>
+
+					{/* نمایش درصد پیشرفت */}
+					<div className="flex items-center gap-2">
+						<span
+							style={{ color: progressColor, fontWeight: "bold" }}
+						>
+							{progressText}
+						</span>
+
+						{isDuplicate &&
+							(isDeleting ? (
+								<div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+							) : (
+								<button
+									onClick={(e) => {
+										e.stopPropagation();
+										setShowDeleteDialog(true);
+									}}
+									className="text-red-500 hover:text-red-700"
+								>
+									<FaTrash />
+								</button>
+							))}
+					</div>
+				</div>
+			</div>
+		</>
+	);
+};
+
+// کامپوننت FolderTreeItem با بهبود ظاهری برای نمایش سلسله مراتب
+const FolderTreeItem = ({
+	node,
+	expandedFolders,
+	toggleFolder,
+	onTap,
+	onDelete,
+	isAdmin,
+	folderVideos = {},
+	level = 0, // اضافه کردن پارامتر level برای تورفتگی
+}) => {
+	const isExpanded = expandedFolders[node.fullPath] || false;
+	const folderVideo = folderVideos[node.name];
+	const [showVideoDialog, setShowVideoDialog] = useState(false);
+	const hasVideo = folderVideo != null;
+
+	// رنگ‌های پوشه بر اساس سطح
+	const folderColors = [
+		"#FFE4B5", // سطح 0 - کرم اصلی
+		"#FFF8DC", // سطح 1 - کرم روشن‌تر
+		"#FFEFD5", // سطح 2 - کرم ملایم
+		"#FAEBD7", // سطح 3 - کرم آنتیک
+		"#FFE4E1", // سطح 4 - کرم صورتی
+		"#FFFAF0", // سطح 5 - کرم خیلی روشن
+		"#FFE4CD", // سطح 6 - کرم نارنجی
+		"#FDF5E6", // سطح 7 - کرم طلایی
+	];
+
+	const borderColors = [
+		"#D4AF37", // طلایی
+		"#DAA520", // طلایی تیره
+		"#B8860B", // طلایی تیره‌تر
+		"#CD853F", // قهوه‌ای طلایی
+		"#DEB887", // قهوه‌ای روشن
+		"#F0E68C", // خاکی
+		"#EEE8AA", // خاکی روشن
+		"#FFD700", // طلایی خالص
+	];
+
+	const folderColor = folderColors[node.level % folderColors.length];
+	const borderColor = borderColors[node.level % borderColors.length];
+
+	const totalItems = countAllItems(node);
+
+	return (
+		<div
+			className={`mb-4 w-full ${
+				level > 0 ? "border-l-2 border-gray-300 pl-4 ml-2" : ""
+			}`}
+		>
+			{/* ویدیو دیالوگ */}
+			{showVideoDialog && folderVideo && (
+				<VideoTutorialModal
+					isOpen={showVideoDialog}
+					videoUrl={folderVideo.url_link}
+					onClose={() => setShowVideoDialog(false)}
+					onReplay={() => console.log("ویدیو پوشه مجدداً پخش شد")}
+					onUnderstand={() => setShowVideoDialog(false)}
+				/>
+			)}
+
+			{/* کارت پوشه */}
+			<div
+				className={`rounded-lg p-4 cursor-pointer transition-all duration-300 w-full ${
+					level > 0 ? "relative" : ""
+				}`}
+				style={{
+					backgroundColor: isExpanded
+						? folderColor
+						: `${folderColor}cc`,
+					borderWidth: isExpanded ? "2px" : "1px",
+					borderStyle: "solid",
+					borderColor: isExpanded ? borderColor : `${borderColor}b3`,
+					borderRadius: "12px",
+				}}
+				onClick={(e) => {
+					e.stopPropagation();
+					toggleFolder(node.fullPath);
+				}}
+			>
+				{/* نشانگر سطح فولدر (برای فولدرهای سطح 1 به بالا) */}
+				{level > 0 && (
+					<div
+						className="absolute -left-4 top-1/2 w-2 h-[2px] bg-gray-300"
+						style={{ transform: "translateY(-50%)" }}
+					></div>
+				)}
+
+				<div className="flex items-center justify-between">
+					<div className="flex items-center gap-2">
+						<div className="relative">
+							<FaFolderOpen className="text-2xl text-yellow-600" />
+							{hasVideo && (
+								<div className="absolute -bottom-1 -right-1 w-3 h-3 bg-blue-500 rounded-full border border-white"></div>
+							)}
+						</div>
+						<div className="mr-2">
+							<div className="font-semibold text-lg">
+								{node.name}
+							</div>
+							{hasVideo && (
+								<div className="text-gray-600 text-xs">
+									دارای ویدیوی آموزشی
+								</div>
+							)}
+							{totalItems > 0 && (
+								<div className="text-gray-600 text-xs">
+									{totalItems} فصل
+								</div>
+							)}
+						</div>
+					</div>
+
+					<div className="flex items-center">
+						{hasVideo && (
+							<div
+								className="w-10 h-10 rounded-full bg-[#E65100] flex items-center justify-center cursor-pointer animate-pulse mr-2"
+								onClick={(e) => {
+									e.stopPropagation();
+									setShowVideoDialog(true);
+								}}
+							>
+								<FaPlayCircle className="text-white text-xl" />
+							</div>
+						)}
+						{isExpanded ? (
+							<FaAngleUp className="text-gray-600" />
+						) : (
+							<FaAngleDown className="text-gray-600" />
+						)}
+					</div>
+				</div>
+			</div>
+
+			{/* محتویات پوشه */}
+			<div
+				className={`mt-4 space-y-2 overflow-hidden ${
+					isExpanded
+						? "border-r-2 border-dashed border-gray-300 pr-4 mr-2"
+						: ""
+				}`}
+				style={{
+					maxHeight: isExpanded ? "5000px" : "0",
+					opacity: isExpanded ? 1 : 0,
+					visibility: isExpanded ? "visible" : "hidden",
+					transition: isExpanded
+						? "max-height 0.3s ease-in, opacity 0.3s ease-in, visibility 0s"
+						: "max-height 0.3s ease-out, opacity 0.3s ease-out, visibility 0s 0.3s",
+				}}
+			>
+				{/* زیرپوشه‌ها */}
+				{node.children.map((childNode, index) => (
+					<FolderTreeItem
+						key={`${childNode.fullPath}-${index}`}
+						node={childNode}
+						expandedFolders={expandedFolders}
+						toggleFolder={toggleFolder}
+						onTap={onTap}
+						onDelete={onDelete}
+						isAdmin={isAdmin}
+						folderVideos={folderVideos}
+						level={level + 1} // افزایش سطح برای زیرپوشه‌ها
+					/>
+				))}
+
+				{/* آیتم‌های پوشه */}
+				<div
+					className={`${
+						node.children.length > 0
+							? "border-r-2 border-dashed border-gray-300 pr-4 mr-2"
+							: ""
+					}`}
+				>
+					{node.items
+						.filter(
+							([category]) =>
+								!category.deck_name.startsWith("#W#")
+						)
+						.map(([category, isDuplicate], index) => (
+							<SubCategoryItem
+								key={`${category.id}-${index}`}
+								category={category}
+								isDuplicate={isDuplicate}
+								onTap={onTap}
+								onDelete={onDelete}
+								isAdmin={isAdmin}
+							/>
+						))}
+				</div>
+			</div>
+		</div>
+	);
+};
+
 function LeitnerSystem() {
 	const navigate = useNavigate();
 	const [categories, setCategories] = useState([]);
 	const [isLoading, setIsLoading] = useState(true);
+	// تغییر نام state برای وضوح بیشتر و تغییر مدیریت وضعیت فولدرها
 	const [expandedFolders, setExpandedFolders] = useState({});
 
 	const [videoData, setVideoData] = useState(null);
@@ -208,6 +617,17 @@ function LeitnerSystem() {
 	// اضافه کردن state‌های جدید برای ویدیوهای آموزشی
 	const [tutorialVideos, setTutorialVideos] = useState([]);
 	const [currentVideo, setCurrentVideo] = useState(null);
+
+	// برای تست، می‌توانیم isAdmin را true قرار دهیم
+	const [isAdmin, setIsAdmin] = useState(false);
+
+	// تابع جدید برای تغییر وضعیت فولدر
+	const toggleFolder = (path) => {
+		setExpandedFolders((prev) => ({
+			...prev,
+			[path]: !prev[path],
+		}));
+	};
 
 	const fetchTutorialVideo = async () => {
 		try {
@@ -299,44 +719,6 @@ function LeitnerSystem() {
 		}
 	};
 
-	const groupCategories = (categories) => {
-		const grouped = {};
-
-		categories.forEach((category) => {
-			// اضافه کردن log برای بررسی داده‌ها
-			console.log("Processing category:", category);
-
-			if (category.deck_name.startsWith("/")) {
-				const [, folder, subCategory] = category.deck_name.split("/");
-				if (!grouped[folder]) {
-					grouped[folder] = [];
-				}
-				grouped[folder].push({
-					name: subCategory,
-					id: category.id,
-					deck: category.deck,
-					deck_name: category.deck_name,
-					stage_intervals: category.stage_intervals || [],
-					video_url: category.video_url,
-				});
-			} else {
-				if (!grouped["بدون دسته"]) {
-					grouped["بدون دسته"] = [];
-				}
-				grouped["بدون دسته"].push({
-					name: category.deck_name,
-					id: category.id,
-					deck: category.deck,
-					deck_name: category.deck_name,
-					stage_intervals: category.stage_intervals || [],
-					video_url: category.video_url,
-				});
-			}
-		});
-
-		return grouped;
-	};
-
 	// Fetch categories from backend and update Leitner boxes if needed
 	async function fetchCategories() {
 		setIsLoading(true);
@@ -395,17 +777,26 @@ function LeitnerSystem() {
 	}, []);
 
 	// Navigate to the specific Leitner box
-	const handleCategoryClick = (categoryId, deckId) => {
-		navigate(`/leitner-box/${categoryId}/${deckId}`);
+	const handleCategoryClick = (category) => {
+		navigate(`/leitner-box/${category.id}/${category.deck}`);
 	};
 
-	// نمایش ویدیوی پوشه
-	const handleFolderVideoClick = (folderName, e) => {
-		e.stopPropagation();
-		if (folderVideos[folderName]) {
-			setCurrentFolderVideo(folderVideos[folderName]);
+	// حذف یک فصل
+	const handleDeleteCategory = async (category) => {
+		try {
+			await postData(`leitner/delete-lightner-box/${category.id}/`, {});
+			// بعد از حذف، لیست را به‌روز می‌کنیم
+			fetchCategories();
+		} catch (error) {
+			console.error("Error deleting category:", error);
+			alert("خطا در حذف فصل");
 		}
 	};
+
+	// ساخت درخت پوشه‌ها
+	const folderTree = useMemo(() => {
+		return buildFolderTree(categories);
+	}, [categories]);
 
 	return (
 		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800">
@@ -425,116 +816,20 @@ function LeitnerSystem() {
 					<p className="text-lg text-gray-400">هیچ فصلی یافت نشد</p>
 				</div>
 			) : (
-				// Categories List with Folders
+				// نمایش ساختار درختی فولدرها
 				<div className="p-4 text-right" dir="rtl">
-					{Object.entries(groupCategories(categories)).map(
-						([folder, items]) => (
-							<div
-								key={folder}
-								className="mb-4 bg-[#FFE4B5] rounded-lg p-4 cursor-pointer"
-								onClick={() =>
-									setExpandedFolders((prev) => ({
-										...prev,
-										[folder]: !prev[folder],
-									}))
-								}
-							>
-								<div className="flex items-center justify-between">
-									<div className="flex items-center gap-2">
-										<FaFolderOpen className="text-2xl text-yellow-600" />
-										<span className="mr-2">{folder}</span>
-
-										{folderVideos[folder] && (
-											<span className="text-gray-600 text-sm">
-												دارای ویدیوی آموزشی
-											</span>
-										)}
-									</div>
-
-									{folderVideos[folder] && (
-										<div
-											className="w-10 h-10 rounded-full bg-[#E65100] flex items-center justify-center cursor-pointer animate-pulse"
-											onClick={(e) =>
-												handleFolderVideoClick(
-													folder,
-													e
-												)
-											}
-										>
-											<FaPlayCircle className="text-white text-xl" />
-										</div>
-									)}
-								</div>
-
-								{expandedFolders[folder] && (
-									<div className="mt-4 space-y-2">
-										{items.map((item) => {
-											// محاسبه درصد پیشرفت برای هر آیتم
-											const progress = calculateProgress(
-												item.stage_intervals
-											);
-											const progressText = `${Math.round(
-												progress
-											)}%`;
-
-											// تعیین رنگ بر اساس درصد پیشرفت
-											let progressColor = "#9E9E9E"; // خاکستری (پیش‌فرض)
-											if (progress >= 80)
-												progressColor = "#4CAF50";
-											// سبز پررنگ
-											else if (progress >= 50)
-												progressColor = "#8BC34A";
-											// سبز روشن
-											else if (progress >= 25)
-												progressColor = "#FFC107";
-											// زرد
-											else if (progress > 0)
-												progressColor = "#FF9800"; // نارنجی
-
-											return (
-												<div
-													key={item.id}
-													className="p-3 rounded-lg bg-white cursor-pointer shadow text-right"
-													onClick={(e) => {
-														e.stopPropagation();
-														handleCategoryClick(
-															item.id,
-															item.deck
-														);
-													}}
-												>
-													<div className="flex justify-between items-center">
-														<div className="flex-1">
-															<div>
-																{item.name}
-															</div>
-															{item.video_url && (
-																<div className="text-gray-500 text-xs mt-1">
-																	دارای ویدیوی
-																	آموزشی
-																</div>
-															)}
-														</div>
-
-														{/* نمایش درصد پیشرفت */}
-														<span
-															style={{
-																color: progressColor,
-																fontWeight:
-																	"bold",
-															}}
-														>
-															{progressText}
-														</span>
-													</div>
-												</div>
-											);
-										})}
-									</div>
-								)}
-							</div>
-						)
-					)}
+					{folderTree.map((rootNode, index) => (
+						<FolderTreeItem
+							key={`${rootNode.fullPath}-${index}`}
+							node={rootNode}
+							expandedFolders={expandedFolders}
+							toggleFolder={toggleFolder}
+							onTap={handleCategoryClick}
+							onDelete={handleDeleteCategory}
+							isAdmin={isAdmin}
+							folderVideos={folderVideos}
+						/>
+					))}
 				</div>
 			)}
 

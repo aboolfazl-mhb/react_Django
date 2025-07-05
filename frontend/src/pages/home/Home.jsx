@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { getData, postData } from "../../services/api"; // Your existing getData function
-import { FaPlayCircle, FaVideo } from "react-icons/fa"; // اضافه کردن آیکون ویدیو
+import { getData, postData } from "../../services/api";
+import { FaPlayCircle, FaVideo } from "react-icons/fa";
+import { compareVersions } from "semver";
 
-// TutorialButton Component - دکمه نمایش ویدیوی آموزشی
+// TutorialButton Component
 const TutorialButton = ({ onClick }) => {
 	return (
 		<button
@@ -54,38 +55,6 @@ const TutorialButton = ({ onClick }) => {
 	);
 };
 
-// LogoutModal Component defined within the same file
-const LogoutModal = ({ isOpen, onClose, onLogout }) => {
-	if (!isOpen) return null;
-
-	return (
-		<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-			<div className="bg-white rounded-lg p-6 w-full max-w-md">
-				<h2 className="text-xl font-bold text-gray-800 text-center mb-4">
-					خروج از حساب کاربری
-				</h2>
-				<p className="text-gray-600 text-center mb-6">
-					آیا مطمئن هستید که می‌خواهید از حساب کاربری خود خارج شوید؟
-				</p>
-				<div className="flex justify-center gap-4">
-					<button
-						onClick={onLogout}
-						className="px-6 py-2 bg-red-500 text-white rounded-md hover:bg-red-600"
-					>
-						بله، می‌خواهم خارج شوم
-					</button>
-					<button
-						onClick={onClose}
-						className="px-6 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300"
-					>
-						خیر، منصرف شدم
-					</button>
-				</div>
-			</div>
-		</div>
-	);
-};
-
 // VideoTutorialModal Component
 const VideoTutorialModal = ({
 	isOpen,
@@ -100,7 +69,6 @@ const VideoTutorialModal = ({
 	const [isLoading, setIsLoading] = useState(true);
 
 	useEffect(() => {
-		// وقتی مودال باز می‌شود، فیلم را از اول پخش کنید
 		if (isOpen && videoRef.current) {
 			setIsLoading(true);
 			videoRef.current.currentTime = 0;
@@ -186,80 +154,141 @@ const VideoTutorialModal = ({
 	);
 };
 
+// LogoutModal Component
+const LogoutModal = ({ isOpen, onClose, onLogout }) => {
+	if (!isOpen) return null;
+
+	return (
+		<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+			<div className="bg-white rounded-lg p-6 w-full max-w-md">
+				<h2 className="text-xl font-bold text-gray-800 text-center mb-4">
+					خروج از حساب کاربری
+				</h2>
+				<p className="text-gray-600 text-center mb-6">
+					آیا مطمئن هستید که می‌خواهید از حساب کاربری خود خارج شوید؟
+				</p>
+				<div className="flex justify-center gap-4">
+					<button
+						onClick={onLogout}
+						className="px-6 py-2 bg-red-500 text-white rounded-md hover:bg-red-600"
+					>
+						بله، می‌خواهم خارج شوم
+					</button>
+					<button
+						onClick={onClose}
+						className="px-6 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300"
+					>
+						خیر، منصرف شدم
+					</button>
+				</div>
+			</div>
+		</div>
+	);
+};
+
+// UpdateRequiredModal Component
+const UpdateRequiredModal = ({ isOpen, onClose }) => {
+	if (!isOpen) return null;
+
+	const handleDownload = () => {
+		window.open("https://t.me/Cambridgeielts_13_18", "_blank");
+	};
+
+	return (
+		<div className="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center p-6">
+			<h2 className="text-2xl font-bold text-gray-800 mb-4">
+				نسخه جدید در دسترس است!
+			</h2>
+			<p className="text-gray-600 text-center mb-8">
+				لطفاً برای ادامه استفاده از اپلیکیشن، نسخه جدید را دانلود و نصب
+				کنید.
+			</p>
+			<button
+				onClick={handleDownload}
+				className="w-full py-4 bg-blue-500 text-white font-bold rounded-lg hover:bg-blue-600"
+			>
+				دانلود نسخه جدید
+			</button>
+		</div>
+	);
+};
+
+// Home Component
 const Home = () => {
 	const navigate = useNavigate();
-
 	const [isAdmin, setIsAdmin] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [showLogoutModal, setShowLogoutModal] = useState(false);
+	const [backPressedOnce, setBackPressedOnce] = useState(false);
 
 	const [showVideoModal, setShowVideoModal] = useState(false);
 	const [videoData, setVideoData] = useState(null);
 	const [tutorialVideos, setTutorialVideos] = useState([]);
 	const [currentVideo, setCurrentVideo] = useState(null);
 
+	// نسخه فعلی و بررسی آپدیت
+	const currentVersion = "2.0.3";
+	const [serverVersion, setServerVersion] = useState(null);
+	const [isUpdateRequired, setIsUpdateRequired] = useState(false);
+
+	// بررسی نسخه جدید
+	const fetchVersion = async () => {
+		try {
+			const response = await getData("version/check/");
+			if (response && response.version) {
+				setServerVersion(response.version);
+
+				// مقایسه نسخه‌ها
+				if (response.version > currentVersion) {
+					setIsUpdateRequired(true);
+				}
+			}
+		} catch (error) {
+			console.error("Error checking for updates:", error);
+		}
+	};
+
 	const handleLogout = () => {
-		// پاک کردن توکن از localStorage
 		localStorage.removeItem("authToken");
-		// انتقال کاربر به صفحه لاگین
 		navigate("/login");
 	};
 
-	// Function to check if user is admin
 	const checkUserAdminStatus = async () => {
 		try {
-			// Make the API call to check admin status
 			const response = await getData("users/is-admin/");
-
-			// If the response indicates the user is an admin, set the state to true
-			if (response.is_admin) {
-				setIsAdmin(true);
-			} else {
-				setIsAdmin(false);
-			}
+			setIsAdmin(response.is_admin || false);
 		} catch (error) {
 			console.error("Error checking admin status:", error);
 			setIsAdmin(false);
 		} finally {
-			setLoading(false); // Stop loading once the API call is completed
+			setLoading(false);
 		}
 	};
 
-	// دریافت ویدیوی آموزشی برای نمایش خودکار (فقط ویدیوهای مشاهده نشده)
 	const fetchTutorialVideo = async () => {
 		try {
 			const response = await getData(
 				"videos/video-unviewed/main-screen/"
 			);
 
-			console.log("Unviewed video API response:", response);
-
-			// بررسی می‌کنیم که آیا پاسخ یک شیء با id است
 			if (response && response.id) {
 				setVideoData(response);
 				setShowVideoModal(true);
-			} else {
-				console.log("No unviewed videos found");
 			}
 		} catch (error) {
 			console.error("Error fetching tutorial video:", error);
 		}
 	};
 
-	// دریافت تمام ویدیوهای آموزشی و فیلتر کردن برای این صفحه
 	const fetchAllTutorialVideos = async () => {
 		try {
 			const response = await getData("videos/all-videos/");
-			console.log("All tutorial videos:", response);
 
 			if (Array.isArray(response) && response.length > 0) {
-				// فیلتر کردن ویدیوها برای صفحه اصلی با استفاده از slug
 				const mainScreenVideos = response.filter(
 					(video) => video.slug === "main-screen"
 				);
 				setTutorialVideos(mainScreenVideos);
-
-				console.log("Main screen videos:", mainScreenVideos);
 			}
 		} catch (error) {
 			console.error("Error fetching all tutorial videos:", error);
@@ -271,21 +300,17 @@ const Home = () => {
 			await postData(`videos/video-is-viewed/main-screen/`, {
 				video_id: videoId,
 			});
-			// بستن مودال پس از موفقیت
 			setShowVideoModal(false);
 			setCurrentVideo(null);
 		} catch (error) {
 			console.error("Error marking video as viewed:", error);
-			// در صورت خطا نیز مودال را ببندیم
 			setShowVideoModal(false);
 			setCurrentVideo(null);
 		}
 	};
 
-	// نمایش ویدیوی آموزشی به درخواست کاربر
 	const handleShowTutorialVideo = () => {
 		if (tutorialVideos.length > 0) {
-			// نمایش اولین ویدیو از لیست ویدیوهای آموزشی
 			setCurrentVideo(tutorialVideos[0]);
 			setShowVideoModal(true);
 		} else {
@@ -293,155 +318,182 @@ const Home = () => {
 		}
 	};
 
+	// هندل کردن دکمه بازگشت
 	useEffect(() => {
-		// چک کردن وضعیت ادمین
+		const handleBackButton = (e) => {
+			if (!backPressedOnce) {
+				e.preventDefault();
+				setBackPressedOnce(true);
+				alert("برای خروج از برنامه، لطفاً از دکمه هوم استفاده کنید.");
+
+				// ریست کردن فلگ بعد از 2 ثانیه
+				setTimeout(() => {
+					setBackPressedOnce(false);
+				}, 2000);
+			}
+		};
+
+		window.addEventListener("popstate", handleBackButton);
+
+		return () => {
+			window.removeEventListener("popstate", handleBackButton);
+		};
+	}, [backPressedOnce]);
+
+	useEffect(() => {
+		const authToken = localStorage.getItem("authToken");
+
+		if (!authToken) {
+			navigate("/login");
+			return;
+		}
+
 		checkUserAdminStatus();
-
-		// دریافت ویدیوی آموزشی مشاهده نشده برای نمایش خودکار
 		fetchTutorialVideo();
-
-		// دریافت همه ویدیوهای آموزشی برای این صفحه
 		fetchAllTutorialVideos();
+		fetchVersion();
 	}, [navigate]);
 
-	// Show loading state while checking admin status
-	if (loading) {
-		return (
-			<div className="flex justify-center items-center h-screen">
-				<div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-			</div>
-		);
-	}
-
-	// Function to handle opening Instagram in both mobile and desktop
+	// Function to handle opening Instagram
 	const handleInstagramClick = () => {
 		const instagramUrl =
 			"https://www.instagram.com/ielts_ghorbanian?igsh=cWN6czhxdDFqNnJq";
 		const instagramAppUrl = `instagram://user?username=ielts_ghorbanian`;
 
-		// Detect if the user is on a mobile device
 		const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
 		if (isMobile) {
-			// Try opening the Instagram app
 			window.location.href = instagramAppUrl;
-			// If the app is not installed, open the web link after a short delay
 			setTimeout(() => {
 				window.location.href = instagramUrl;
 			}, 2000);
 		} else {
-			// On desktop, open the web link in a new tab
 			window.open(instagramUrl, "_blank");
 		}
 	};
 
-	// Function to handle opening Telegram in both mobile and desktop
+	// Function to handle opening Telegram
 	const handleTelegramClick = () => {
 		const telegramUrl = "https://t.me/+1NjakGyNo50yYjU0";
 		const telegramAppUrl = "tg://resolve?domain=Cambridgeielts_13_18";
 
-		// Detect if the user is on a mobile device
 		const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
 		if (isMobile) {
-			// Try opening the Telegram app
 			window.location.href = telegramAppUrl;
-			// If the app is not installed, open the web link after a short delay
 			setTimeout(() => {
 				window.location.href = telegramUrl;
 			}, 2000);
 		} else {
-			// On desktop, open the web link in a new tab
 			window.open(telegramUrl, "_blank");
 		}
 	};
 
-	// Define the list of buttons for normal users (Persian text)
-	const items = [
+	// لیست آیتم‌های منو مطابق با اپلیکیشن
+	const menuItems = [
 		{
 			name: "افزودن لغت",
-			bgColor: "bg-red-100",
-			textColor: "text-red-800",
+			bgColor: "bg-[#FEE2E1]", // 254, 226, 225, 255
+			textColor: "text-[#991B1B]", // 153, 27, 27, 255
 			route: "/categories",
 		},
 		{
-			name: "سیستم لایتنر",
-			bgColor: "bg-emerald-100",
-			textColor: "text-emerald-800",
+			name: "مرور لغت",
+			bgColor: "bg-[#D1FAE5]", // 209, 250, 229, 255
+			textColor: "text-[#065F46]", // 6, 95, 70, 255
 			route: "/leitner-system",
 		},
 		{
+			name: "املا کلمات",
+			bgColor: "bg-[#B4F0FE]", // 180, 240, 254, 255
+			textColor: "text-[#14326E]", // 20, 50, 110, 255
+			route: "/spelling-practice",
+		},
+		{
 			name: "تعیین سطح",
-			bgColor: "bg-cyan-100",
-			textColor: "text-cyan-800",
+			bgColor: "bg-[#D0FAFE]", // 208, 250, 254, 255
+			textColor: "text-[#155E75]", // 21, 94, 117, 255
 			route: "/level-check",
 		},
 		{
 			name: "لینک اینستاگرام",
-			bgColor: "bg-purple-100",
-			textColor: "text-purple-800",
-			route: "#",
+			bgColor: "bg-[#F3E8FF]", // 243, 232, 255, 255
+			textColor: "text-[#155E75]", // 21, 94, 117, 255
 			onClick: handleInstagramClick,
 		},
 		{
 			name: "درباره برنامه",
-			bgColor: "bg-gray-100",
-			textColor: "text-gray-800",
+			bgColor: "bg-[#F3F4F6]", // 243, 244, 246, 255
+			textColor: "text-[#1F2937]", // 31, 41, 55, 255
 			route: "/about",
 		},
 		{
 			name: "سوالات متداول",
-			bgColor: "bg-blue-100",
-			textColor: "text-blue-800",
-			route: "#",
+			bgColor: "bg-[#DBE9FE]", // 219, 233, 254, 255
+			textColor: "text-[#1D40AE]", // 29, 64, 174, 255
 			onClick: handleTelegramClick,
 		},
 		{
 			name: "حساب کاربری",
-			bgColor: "#EBF0FA",
-			textColor: "#1E407C",
+			bgColor: "bg-[#EBF0FA]", // 235, 240, 250, 255
+			textColor: "text-[#1E407C]", // 30, 64, 124, 255
 			onClick: () => setShowLogoutModal(true),
 		},
 	];
 
+	if (loading) {
+		return (
+			<div className="flex justify-center items-center h-screen bg-[#F9FAFB]">
+				<div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+			</div>
+		);
+	}
+
+	// اگر آپدیت نیاز است
+	if (isUpdateRequired) {
+		return <UpdateRequiredModal isOpen={true} />;
+	}
+
 	return (
-		<div className="font-Dana min-h-screen bg-gray-50 flex flex-col">
-			{/* Header with Tutorial Button */}
+		<div className="font-Dana min-h-screen bg-[#F9FAFB] flex flex-col">
+			{/* Header */}
 			<div className="bg-white py-4 px-6 shadow-md flex justify-between items-center">
 				<TutorialButton onClick={handleShowTutorialVideo} />
 				<h1 className="text-gray-800 text-xl font-bold">جعبه لایتنر</h1>
 			</div>
 
-			{/* Button Section */}
-			<div className="flex-grow flex flex-col gap-4 p-6">
-				{items.map((item, index) => (
-					<button
-						key={index}
-						className={`w-full py-3 rounded-lg font-bold ${item.bgColor} ${item.textColor} shadow-md hover:opacity-90`}
-						onClick={() => {
-							if (item.onClick) {
-								item.onClick();
-							} else {
-								navigate(item.route);
-							}
-						}}
-					>
-						{item.name}
-					</button>
-				))}
+			{/* Menu Items */}
+			<div className="flex-grow p-4">
+				<div className="mt-2 space-y-2">
+					{menuItems.map((item, index) => (
+						<button
+							key={index}
+							className={`w-full py-4 rounded-lg font-bold shadow-md ${item.bgColor} ${item.textColor} transition-transform active:scale-[0.98]`}
+							onClick={() => {
+								if (item.onClick) {
+									item.onClick();
+								} else if (item.route) {
+									navigate(item.route);
+								}
+							}}
+						>
+							{item.name}
+						</button>
+					))}
 
-				{/* Conditionally render the admin button if the user is an admin */}
-				{isAdmin && (
-					<button
-						className="w-full py-3 rounded-lg font-bold bg-orange-100 text-orange-800 shadow-md hover:opacity-90"
-						onClick={() => navigate("/admin")}
-					>
-						پنل ادمین
-					</button>
-				)}
+					{/* Admin Panel Button (Only for admins) */}
+					{isAdmin && (
+						<button
+							className="w-full py-4 rounded-lg font-bold shadow-md bg-[#FEEED8] text-[#1F2937] transition-transform active:scale-[0.98]"
+							onClick={() => navigate("/admin")}
+						>
+							پنل ادمین
+						</button>
+					)}
+				</div>
 			</div>
 
-			{/* Modal خروج */}
+			{/* Modals */}
 			<LogoutModal
 				isOpen={showLogoutModal}
 				onClose={() => setShowLogoutModal(false)}

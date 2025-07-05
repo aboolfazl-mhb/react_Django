@@ -21,6 +21,10 @@ import ForgotPassword from "./pages/forgotPassword/ForgotPassword.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Admin from "./pages/admin/Admin.jsx";
 import GroupManagement from "./pages/admin/GroupManagement.jsx";
+// اضافه کردن صفحه املای کلمات
+import SpellingSystem from "./pages/spellingSystem/SpellingSystem.jsx";
+import SpellingBox from "./pages/spellingBox/SpellingBox.jsx";
+import WritingCard from "./pages/writingCard/WritingCard.jsx";
 
 export default function App() {
 	const authToken = localStorage.getItem("authToken");
@@ -116,6 +120,31 @@ export default function App() {
 					element={
 						<ProtectedRoute>
 							<EditCard />
+						</ProtectedRoute>
+					}
+				/>
+				{/* اضافه کردن مسیرهای صفحه املای کلمات */}
+				<Route
+					path="/spelling-practice"
+					element={
+						<ProtectedRoute>
+							<SpellingSystem />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/spelling-box/:id/:isPartOfGroup/:isAdmin/:deckName/:isWriting"
+					element={
+						<ProtectedRoute>
+							<SpellingBox />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/writing-card/:encodedData"
+					element={
+						<ProtectedRoute>
+							<WritingCard />
 						</ProtectedRoute>
 					}
 				/>

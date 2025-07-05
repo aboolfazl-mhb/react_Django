@@ -55,6 +55,16 @@ module.exports = {
 			backfaceVisibility: {
 				hidden: "hidden",
 			},
+			animation: {
+				scaleIn:
+					"scaleIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards",
+			},
+			keyframes: {
+				scaleIn: {
+					"0%": { transform: "scale(0.8)", opacity: 0 },
+					"100%": { transform: "scale(1)", opacity: 1 },
+				},
+			},
 		},
 		screens: {
 			xs: "480px",

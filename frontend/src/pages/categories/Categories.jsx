@@ -1,23 +1,23 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
 import { IoMenu } from "react-icons/io5";
 import { AiOutlinePlus } from "react-icons/ai";
 import { SiMicrosoftexcel } from "react-icons/si";
-import { FaFolderOpen } from "react-icons/fa6";
+import { FaFolderOpen } from "react-icons/fa";
 import { MdEdit, MdVideoLibrary } from "react-icons/md";
-import { BsThreeDotsVertical } from "react-icons/bs"; // اضافه کردن آیکن سه نقطه
-import { FaVideo } from "react-icons/fa"; // اضافه کردن آیکون ویدیو
+import { BsThreeDotsVertical } from "react-icons/bs";
+import { FaAngleDown, FaAngleUp } from "react-icons/fa";
 // files
-import { getData, postData, deleteData, patchData } from "../../services/api"; // Your existing getData function
+import { getData, postData, deleteData, patchData } from "../../services/api";
 
 // TutorialButton Component - دکمه نمایش ویدیوی آموزشی
 const TutorialButton = ({ onClick }) => {
 	return (
 		<button
 			onClick={onClick}
-			className="flex items-center justify-center w-10 h-10 rounded-full  text-white transition-colors ml-2"
+			className="flex items-center justify-center w-10 h-10 rounded-full text-white transition-colors ml-2"
 			aria-label="نمایش ویدیوی آموزشی"
 		>
 			<svg
@@ -203,14 +203,564 @@ const DeleteModal = ({ isOpen, onClose, onConfirm }) => {
 	);
 };
 
+// تعریف کلاس CategoryNode برای ساختار درختی
+class CategoryNode {
+	constructor(name, fullPath, level, isWritingMode = false) {
+		this.name = name;
+		this.fullPath = fullPath;
+		this.level = level;
+		this.isWritingMode = isWritingMode;
+		this.children = [];
+		this.categories = [];
+	}
+}
+
+// تابع کمکی برای شمارش تعداد کل کتگوری‌ها در یک نود و زیرنودهای آن
+const countAllCategories = (node) => {
+	let count = node.categories.length;
+	for (const child of node.children) {
+		count += countAllCategories(child);
+	}
+	return count;
+};
+
+// کامپوننت آیتم کتگوری
+const CategoryItem = ({
+	category,
+	onTap,
+	onDelete,
+	onEdit,
+	isAdmin,
+	itemHasVideo,
+	handleShowItemVideo,
+	isDuplicate = false,
+}) => {
+	const [isDeleting, setIsDeleting] = useState(false);
+	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+	const [isVisible, setIsVisible] = useState(true);
+
+	// تابع کمکی برای استخراج نام نمایشی فصل
+	const extractCategoryDisplayName = (fullName) => {
+		let cleanName = fullName;
+
+		// حذف #W# اگر وجود داره
+		if (cleanName.startsWith("#W#")) {
+			cleanName = cleanName.substring(3);
+		}
+
+		// اگر شامل / باشه، آخرین قسمت رو برگردون
+		return cleanName.includes("/") ? cleanName.split("/").pop() : cleanName;
+	};
+
+	// استخراج نام نمایشی فصل
+	const displayName = extractCategoryDisplayName(category.name);
+
+	// تشخیص اینکه آیا Writing است یا نه
+	const isWritingCategory = category.name.startsWith("#W#");
+
+	return (
+		<>
+			{/* دیالوگ حذف */}
+			{showDeleteDialog && (
+				<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+					<div className="bg-white rounded-lg p-6 max-w-sm mx-auto">
+						<h3 className="text-lg font-bold mb-4 text-right">
+							حذف فصل
+						</h3>
+						<p className="text-right">
+							آیا مطمئن هستید که می‌خواهید این فصل را حذف کنید؟
+						</p>
+						<div className="flex justify-between mt-6 gap-3">
+							<button
+								onClick={() => {
+									setIsDeleting(true);
+									setShowDeleteDialog(false);
+									onDelete(category.id);
+								}}
+								className="px-4 py-2 text-white bg-red-500 rounded-md hover:bg-red-600"
+							>
+								بله
+							</button>
+							<button
+								onClick={() => setShowDeleteDialog(false)}
+								className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
+							>
+								خیر
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			<div
+				className={`w-full transition-all duration-300 ${
+					isVisible ? "opacity-100" : "opacity-0"
+				}`}
+			>
+				<div
+					className={`p-3 rounded-lg ${
+						category.group?.length && !isAdmin
+							? "bg-[#B0E57C] cursor-not-allowed"
+							: "bg-white cursor-pointer"
+					} shadow text-right mb-2 relative hover:shadow-md transition-shadow`}
+					onClick={() => {
+						if (category.group?.length && !isAdmin) {
+							alert(
+								"نمی‌توانید به دسته کلمه‌ای اضافه کنید زیرا مربوط به ادمین است."
+							);
+						} else if (!isDeleting) {
+							onTap(category);
+						}
+					}}
+					onContextMenu={(e) => {
+						if (isAdmin) {
+							e.preventDefault();
+							onEdit(category);
+						}
+					}}
+				>
+					<div className="flex justify-between items-center">
+						<div className="flex-1 flex items-center gap-2">
+							{/* نشان‌گر نوع فصل */}
+							{isWritingCategory && (
+								<div className="bg-blue-500 text-white text-xs font-bold px-2 py-0.5 rounded">
+									W
+								</div>
+							)}
+							{!isWritingCategory && (
+								<div className="bg-yellow-600 text-white text-xs font-bold px-2 py-0.5 rounded">
+									R
+								</div>
+							)}
+
+							{/* آیکن ویدیو برای آیتم‌هایی که ویدیو دارند */}
+							{itemHasVideo(category.id) && (
+								<button
+									onClick={(e) => {
+										e.stopPropagation();
+										handleShowItemVideo(category.id);
+									}}
+									className="p-1 text-blue-600 hover:text-blue-800 bg-blue-100 rounded-full"
+									title={`مشاهده ویدیوی آموزشی ${displayName}`}
+								>
+									<MdVideoLibrary size={16} />
+								</button>
+							)}
+
+							<span className="text-gray-800 font-medium">
+								{displayName}
+							</span>
+						</div>
+
+						<div className="flex items-center gap-2">
+							{isDeleting ? (
+								<div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+							) : (
+								<>
+									<button
+										onClick={(e) => {
+											e.stopPropagation();
+											onEdit(category);
+										}}
+										className={`p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-full ${
+											category.group?.length && !isAdmin
+												? "hidden"
+												: ""
+										}`}
+									>
+										<MdEdit size={16} />
+									</button>
+									<button
+										onClick={(e) => {
+											e.stopPropagation();
+											if (
+												!category.group?.length ||
+												isAdmin
+											) {
+												setShowDeleteDialog(true);
+											}
+										}}
+										className={`p-1.5 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-full ${
+											category.group?.length && !isAdmin
+												? "hidden"
+												: ""
+										}`}
+									>
+										<BsThreeDotsVertical size={16} />
+									</button>
+								</>
+							)}
+						</div>
+					</div>
+				</div>
+			</div>
+		</>
+	);
+};
+
+// کامپوننت درخت کتگوری
+const CategoryTreeItem = ({
+	node,
+	categoryStates,
+	onCategoryStateChange,
+	onTap,
+	onDelete,
+	onEdit,
+	isAdmin,
+	folderHasVideo,
+	handleShowFolderVideo,
+	itemHasVideo,
+	handleShowItemVideo,
+}) => {
+	const isExpanded = categoryStates[node.fullPath] || false;
+
+	// رنگ‌های مختلف برای Reading و Writing
+	const folderColors = node.isWritingMode
+		? [
+				"#E3F2FD", // آبی روشن
+				"#BBDEFB", // آبی متوسط
+				"#90CAF9", // آبی
+				"#64B5F6", // آبی تیره‌تر
+				"#42A5F5", // آبی تیره
+				"#2196F3", // آبی اصلی
+				"#1E88E5", // آبی تیره‌تر
+				"#1976D2", // آبی خیلی تیره
+		  ]
+		: [
+				"#FFE4B5", // سطح 0 - کرم اصلی
+				"#FFF8DC", // سطح 1 - کرم روشن‌تر
+				"#FFEFD5", // سطح 2 - کرم ملایم
+				"#FAEBD7", // سطح 3 - کرم آنتیک
+				"#FFE4E1", // سطح 4 - کرم صورتی
+				"#FFFAF0", // سطح 5 - کرم خیلی روشن
+				"#FFE4CD", // سطح 6 - کرم نارنجی
+				"#FDF5E6", // سطح 7 - کرم طلایی
+		  ];
+
+	const borderColors = node.isWritingMode
+		? [
+				"#2196F3",
+				"#1976D2",
+				"#1565C0",
+				"#0D47A1",
+				"#0277BD",
+				"#0288D1",
+				"#0288D1",
+				"#01579B",
+		  ]
+		: [
+				"#D4AF37", // طلایی
+				"#DAA520", // طلایی تیره
+				"#B8860B", // طلایی تیره‌تر
+				"#CD853F", // قهوه‌ای طلایی
+				"#DEB887", // قهوه‌ای روشن
+				"#F0E68C", // خاکی
+				"#EEE8AA", // خاکی روشن
+				"#FFD700", // طلایی خالص
+		  ];
+
+	const folderColor = folderColors[node.level % folderColors.length];
+	const borderColor = borderColors[node.level % borderColors.length];
+
+	const hasVideo = folderHasVideo(node.name);
+	const totalCategories = countAllCategories(node);
+
+	return (
+		<div className="mb-4">
+			{/* کارت پوشه */}
+			<div
+				className={`rounded-lg cursor-pointer transition-all duration-300`}
+				style={{
+					backgroundColor: isExpanded
+						? folderColor
+						: `${folderColor}cc`,
+					borderWidth: isExpanded ? "2px" : "1px",
+					borderStyle: "solid",
+					borderColor: isExpanded ? borderColor : `${borderColor}b3`,
+					borderRadius: "12px",
+				}}
+			>
+				<div
+					className="p-4"
+					onClick={() =>
+						onCategoryStateChange(node.fullPath, !isExpanded)
+					}
+				>
+					<div className="flex items-center justify-between">
+						<div className="flex items-center gap-2 flex-1">
+							<div className="relative">
+								<FaFolderOpen
+									className={`text-2xl ${
+										node.isWritingMode
+											? "text-blue-600"
+											: "text-yellow-600"
+									}`}
+								/>
+								{hasVideo && (
+									<div className="absolute -bottom-1 -right-1 w-3 h-3 bg-blue-500 rounded-full border border-white"></div>
+								)}
+							</div>
+
+							<div className="mr-2">
+								<div className="flex items-center">
+									<span className="font-semibold text-lg">
+										{node.name}
+									</span>
+									{/* نشان‌گر نوع (Writing/Reading) */}
+									{node.isWritingMode ? (
+										<span className="mx-2 bg-blue-500 text-white text-xs px-2 py-0.5 rounded">
+											W
+										</span>
+									) : (
+										<span className="mx-2 bg-yellow-600 text-white text-xs px-2 py-0.5 rounded">
+											R
+										</span>
+									)}
+								</div>
+
+								{/* نمایش تعداد کتگوری‌ها */}
+								{totalCategories > 0 && (
+									<span className="text-gray-600 text-xs">
+										{totalCategories} فصل
+									</span>
+								)}
+							</div>
+						</div>
+
+						<div className="flex items-center">
+							{hasVideo && (
+								<div
+									className={`w-10 h-10 rounded-full ${
+										node.isWritingMode
+											? "bg-blue-600"
+											: "bg-yellow-600"
+									} flex items-center justify-center cursor-pointer hover:opacity-90 mr-2`}
+									onClick={(e) => {
+										e.stopPropagation();
+										handleShowFolderVideo(node.name);
+									}}
+								>
+									<MdVideoLibrary className="text-white text-xl" />
+								</div>
+							)}
+							{isExpanded ? (
+								<FaAngleUp className="text-gray-600" />
+							) : (
+								<FaAngleDown className="text-gray-600" />
+							)}
+						</div>
+					</div>
+				</div>
+
+				{/* محتویات پوشه */}
+				<div
+					className={`overflow-hidden transition-all duration-300`}
+					style={{
+						maxHeight: isExpanded ? "5000px" : "0",
+						opacity: isExpanded ? 1 : 0,
+						visibility: isExpanded ? "visible" : "hidden",
+						padding: isExpanded ? "12px" : "0",
+					}}
+				>
+					{/* زیرپوشه‌ها */}
+					{node.children.map((childNode, index) => (
+						<div
+							key={`${childNode.fullPath}-${index}`}
+							className="border-r-2 border-dashed pr-4 mr-2"
+							style={{
+								borderColor: childNode.isWritingMode
+									? "#2196F3"
+									: "#D4AF37",
+							}}
+						>
+							<CategoryTreeItem
+								node={childNode}
+								categoryStates={categoryStates}
+								onCategoryStateChange={onCategoryStateChange}
+								onTap={onTap}
+								onDelete={onDelete}
+								onEdit={onEdit}
+								isAdmin={isAdmin}
+								folderHasVideo={folderHasVideo}
+								handleShowFolderVideo={handleShowFolderVideo}
+								itemHasVideo={itemHasVideo}
+								handleShowItemVideo={handleShowItemVideo}
+							/>
+						</div>
+					))}
+
+					{/* آیتم‌های پوشه */}
+					{node.categories.length > 0 && (
+						<div
+							className={`${
+								node.children.length > 0
+									? "border-r-2 border-dashed pr-4 mr-2"
+									: ""
+							}`}
+							style={{
+								borderColor: node.isWritingMode
+									? "#2196F3"
+									: "#D4AF37",
+							}}
+						>
+							{node.categories.map((category, index) => (
+								<CategoryItem
+									key={`${category.id}-${index}`}
+									category={category}
+									onTap={onTap}
+									onDelete={onDelete}
+									onEdit={onEdit}
+									isAdmin={isAdmin}
+									itemHasVideo={itemHasVideo}
+									handleShowItemVideo={handleShowItemVideo}
+									isDuplicate={true}
+								/>
+							))}
+						</div>
+					)}
+				</div>
+			</div>
+		</div>
+	);
+};
+
+// ساخت ساختار درختی از داده‌ها
+const buildCategoryTree = (categories) => {
+	const rootNodes = {};
+	const allNodes = {};
+
+	// تابع کمکی برای تشخیص حالت نوشتن
+	const isWritingMode = (name) => name.startsWith("#W#");
+
+	// تابع کمکی برای پاکسازی نام
+	const cleanName = (name) => {
+		return isWritingMode(name) ? name.substring(3) : name;
+	};
+
+	// اول، همه کتگوری‌ها را پردازش می‌کنیم
+	categories.forEach((category) => {
+		const originalName = category.name;
+		const isWriting = isWritingMode(originalName);
+		let name = cleanName(originalName);
+
+		// الگوی 1: /group/name (با اسلش ابتدایی)
+		if (name.startsWith("/")) {
+			const parts = name.substring(1).split("/");
+			if (parts.length >= 2) {
+				const folderName = parts[0];
+				const categoryName = parts[1];
+
+				// کلید برای این پوشه
+				const folderKey = `${isWriting ? "W:" : "R:"}${folderName}`;
+
+				// اگر این پوشه قبلاً ایجاد نشده، آن را ایجاد کنید
+				if (!rootNodes[folderKey]) {
+					const node = new CategoryNode(
+						folderName,
+						folderKey,
+						0,
+						isWriting
+					);
+					rootNodes[folderKey] = node;
+					allNodes[folderKey] = node;
+				}
+
+				// اضافه کردن کتگوری به پوشه
+				rootNodes[folderKey].categories.push({
+					...category,
+					name: originalName, // حفظ نام اصلی با پیشوند #W# اگر وجود داشته باشد
+				});
+			}
+		}
+		// الگوی 2: group/name (بدون اسلش ابتدایی)
+		else if (name.includes("/")) {
+			const parts = name.split("/");
+			if (parts.length >= 2) {
+				const folderName = parts[0];
+				const categoryName = parts[1];
+
+				// کلید برای این پوشه
+				const folderKey = `${isWriting ? "W:" : "R:"}${folderName}`;
+
+				// اگر این پوشه قبلاً ایجاد نشده، آن را ایجاد کنید
+				if (!rootNodes[folderKey]) {
+					const node = new CategoryNode(
+						folderName,
+						folderKey,
+						0,
+						isWriting
+					);
+					rootNodes[folderKey] = node;
+					allNodes[folderKey] = node;
+				}
+
+				// اضافه کردن کتگوری به پوشه
+				rootNodes[folderKey].categories.push({
+					...category,
+					name: originalName, // حفظ نام اصلی با پیشوند #W# اگر وجود داشته باشد
+				});
+			}
+		}
+		// الگوی 3: name (بدون گروه)
+		else {
+			// کلید برای پوشه "بدون دسته"
+			const folderKey = isWriting ? "W:بدون دسته" : "R:بدون دسته";
+
+			// اگر این پوشه قبلاً ایجاد نشده، آن را ایجاد کنید
+			if (!rootNodes[folderKey]) {
+				const node = new CategoryNode(
+					"بدون دسته",
+					folderKey,
+					0,
+					isWriting
+				);
+				rootNodes[folderKey] = node;
+				allNodes[folderKey] = node;
+			}
+
+			// اضافه کردن کتگوری به پوشه
+			rootNodes[folderKey].categories.push({
+				...category,
+				name: originalName, // حفظ نام اصلی با پیشوند #W# اگر وجود داشته باشد
+			});
+		}
+	});
+
+	// مرتب‌سازی نودها
+	const sortNode = (node) => {
+		node.children.sort((a, b) => a.name.localeCompare(b.name));
+		node.categories.sort((a, b) => {
+			const nameA = cleanName(a.name).split("/").pop();
+			const nameB = cleanName(b.name).split("/").pop();
+			return nameA.localeCompare(nameB);
+		});
+		node.children.forEach(sortNode);
+	};
+
+	// تبدیل به آرایه و مرتب‌سازی
+	const result = Object.values(rootNodes);
+	result.sort((a, b) => {
+		// اول بر اساس نوع (Reading قبل از Writing)
+		if (a.isWritingMode !== b.isWritingMode) {
+			return a.isWritingMode ? 1 : -1;
+		}
+		// سپس بر اساس نام
+		return a.name.localeCompare(b.name);
+	});
+
+	result.forEach(sortNode);
+
+	return result;
+};
+
 const Categories = () => {
 	const navigate = useNavigate();
-	const [menuOpen, setMenuOpen] = useState(false); // Dropdown state
-	const [modalOpen, setModalOpen] = useState(false); // Modal state
-	const [newCategoryName, setNewCategoryName] = useState(""); // Input state for new category name
+	const [menuOpen, setMenuOpen] = useState(false);
+	const [modalOpen, setModalOpen] = useState(false);
+	const [newCategoryName, setNewCategoryName] = useState("");
 	const menuRef = useRef(null);
 	const [categories, setCategories] = useState([]);
-	const [expandedFolders, setExpandedFolders] = useState({});
+	const [categoryStates, setCategoryStates] = useState({});
 
 	const [selectedCategoryId, setSelectedCategoryId] = useState(null);
 	const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -240,9 +790,16 @@ const Categories = () => {
 	const [selectedItemVideo, setSelectedItemVideo] = useState(null);
 	const [showItemVideoModal, setShowItemVideoModal] = useState(false);
 
-	// اضافه کردن state‌های جدید برای ویدیوهای آموزشی
 	const [tutorialVideos, setTutorialVideos] = useState([]);
 	const [currentVideo, setCurrentVideo] = useState(null);
+
+	// تابع جدید برای تغییر وضعیت کتگوری
+	const handleCategoryStateChange = (path, isExpanded) => {
+		setCategoryStates((prev) => ({
+			...prev,
+			[path]: isExpanded,
+		}));
+	};
 
 	const checkAdminStatus = async () => {
 		try {
@@ -263,7 +820,6 @@ const Categories = () => {
 
 			console.log("Video response:", response);
 
-			// بررسی می‌کنیم که آیا response یک شیء است و id دارد
 			if (response && response.id) {
 				setVideoData(response);
 				setShowVideoModal(true);
@@ -275,14 +831,12 @@ const Categories = () => {
 		}
 	};
 
-	// دریافت تمام ویدیوهای آموزشی و فیلتر کردن برای این صفحه
 	const fetchAllTutorialVideos = async () => {
 		try {
 			const response = await getData("videos/all-videos/");
 			console.log("All tutorial videos:", response);
 
 			if (Array.isArray(response) && response.length > 0) {
-				// فیلتر کردن ویدیوها برای صفحه دسته‌بندی‌ها با استفاده از slug
 				const categoryVideos = response.filter(
 					(video) => video.slug === "category-list-screen"
 				);
@@ -295,15 +849,12 @@ const Categories = () => {
 		}
 	};
 
-	// نمایش ویدیوی آموزشی به درخواست کاربر
 	const handleShowTutorialVideo = () => {
 		if (tutorialVideos.length > 0) {
-			// اگر فقط یک ویدیو وجود دارد، آن را نمایش دهید
 			if (tutorialVideos.length === 1) {
 				setCurrentVideo(tutorialVideos[0]);
 				setShowVideoModal(true);
 			} else {
-				// اگر چندین ویدیو وجود دارد، اولین ویدیو را نمایش دهید
 				setCurrentVideo(tutorialVideos[0]);
 				setShowVideoModal(true);
 			}
@@ -318,12 +869,10 @@ const Categories = () => {
 				await postData(`videos/video-is-viewed/category-list-screen/`, {
 					video_id: videoData.id,
 				});
-				// بستن مودال پس از موفقیت
 				setShowVideoModal(false);
 			}
 		} catch (error) {
 			console.error("Error marking video as viewed:", error);
-			// در صورت خطا نیز مودال را ببندیم
 			setShowVideoModal(false);
 		}
 	};
@@ -377,7 +926,7 @@ const Categories = () => {
 		if (item && item.video_url) {
 			setSelectedItemVideo({
 				url: item.video_url,
-				name: item.deck_name.split("/").pop(), // نام آیتم بدون مسیر
+				name: item.deck_name.split("/").pop(),
 			});
 			setShowItemVideoModal(true);
 		}
@@ -388,14 +937,10 @@ const Categories = () => {
 		setSelectedItemVideo(null);
 	};
 
-	const handleDeleteCategory = async () => {
+	const handleDeleteCategory = async (categoryId) => {
 		try {
-			await deleteData(`leitner/decks/${selectedCategoryId}/`);
-			// بروزرسانی لیست دسته‌ها
-			setCategories(
-				categories.filter((cat) => cat.id !== selectedCategoryId)
-			);
-			// بستن مودال و ریست کردن selectedCategoryId
+			await deleteData(`leitner/decks/${categoryId}/`);
+			setCategories(categories.filter((cat) => cat.id !== categoryId));
 			setDeleteModalOpen(false);
 			setSelectedCategoryId(null);
 			alert("دسته با موفقیت حذف شد!");
@@ -405,7 +950,6 @@ const Categories = () => {
 		}
 	};
 
-	// Close dropdown when clicking outside
 	useEffect(() => {
 		const handleClickOutside = (event) => {
 			if (menuRef.current && !menuRef.current.contains(event.target)) {
@@ -419,11 +963,14 @@ const Categories = () => {
 		};
 	}, []);
 
-	// Handle creating a new category
-	const handleCreateCategory = async (categoryName) => {
+	const handleCreateCategory = async (categoryName, isWriting = false) => {
 		if (categoryName.trim()) {
 			try {
-				const requestBody = { name: categoryName };
+				// اضافه کردن پیشوند #W# برای حالت نوشتن
+				const finalName = isWriting
+					? `#W#${categoryName}`
+					: categoryName;
+				const requestBody = { name: finalName };
 				const response = await postData("leitner/decks/", requestBody);
 				setCategories((prev) => [...prev, response]);
 				setModalOpen(false);
@@ -441,45 +988,6 @@ const Categories = () => {
 		}
 	};
 
-	const groupCategories = (categories) => {
-		const grouped = {};
-
-		categories.forEach((category) => {
-			if (category.name.startsWith("/")) {
-				const [, folder, subCategory] = category.name.split("/");
-				if (!grouped[folder]) {
-					grouped[folder] = [];
-				}
-				grouped[folder].push({
-					name: subCategory,
-					id: category.id,
-					group: category.group,
-				});
-			} else {
-				if (!grouped["بدون دسته"]) {
-					grouped["بدون دسته"] = [];
-				}
-				grouped["بدون دسته"].push({
-					name: category.name,
-					id: category.id,
-					group: category.group,
-				});
-			}
-		});
-
-		return grouped;
-	};
-
-	// Function to fetch categories from the backend
-	const fetchCategories = async () => {
-		try {
-			const response = await getData("leitner/decks/");
-			setCategories(response);
-		} catch (err) {
-			console.error("Error fetching categories:", err);
-		}
-	};
-
 	const handleEdit = async (
 		categoryId,
 		oldName,
@@ -488,22 +996,29 @@ const Categories = () => {
 		isInGroup
 	) => {
 		try {
+			// بررسی کنید که آیا نام فعلی با #W# شروع می‌شود
+			const isWritingMode = oldName.startsWith("#W#");
+
 			// ساخت مسیر جدید
-			const newPath =
-				isInGroup && newGroupName
-					? `/${newGroupName}/${newName}`
-					: newName;
+			let newPath = newName;
+
+			if (isInGroup && newGroupName) {
+				newPath = `/${newGroupName}/${newName}`;
+			}
+
+			// حفظ پیشوند #W# اگر قبلاً وجود داشته
+			if (isWritingMode) {
+				newPath = `#W#${newPath}`;
+			}
 
 			console.log(
 				`Renaming category ${categoryId} from '${oldName}' to '${newPath}'`
 			);
 
-			// ارسال درخواست PATCH با axios
 			await patchData(`leitner/decks/${categoryId}/`, {
 				name: newPath,
 			});
 
-			// به‌روزرسانی موفق
 			await fetchCategories();
 			setShowEditModal(false);
 			alert("دسته با موفقیت ویرایش شد!");
@@ -511,9 +1026,7 @@ const Categories = () => {
 			console.error("Error editing category:", error);
 
 			if (axios.isAxiosError(error)) {
-				// خطاهای axios
 				if (error.response) {
-					// سرور پاسخ داد اما با کد وضعیت خطا
 					switch (error.response.status) {
 						case 400:
 							alert("داده‌های ارسالی نامعتبر است");
@@ -522,8 +1035,6 @@ const Categories = () => {
 							alert(
 								"نشست شما منقضی شده است. لطفاً دوباره وارد شوید"
 							);
-							// می‌توانید کاربر را به صفحه لاگین هدایت کنید
-							// navigate('/login');
 							break;
 						case 403:
 							alert("شما دسترسی به این عملیات را ندارید");
@@ -540,26 +1051,79 @@ const Categories = () => {
 							);
 					}
 				} else if (error.request) {
-					// درخواست ارسال شد اما پاسخی دریافت نشد
 					alert(
 						"خطا در ارتباط با سرور. لطفاً اتصال اینترنت خود را بررسی کنید"
 					);
 				} else {
-					// خطا در تنظیم درخواست
 					alert("خطا در ارسال درخواست. لطفاً دوباره تلاش کنید");
 				}
 			} else {
-				// سایر خطاها
 				alert("خطای غیرمنتظره. لطفاً دوباره تلاش کنید");
 			}
 		}
 	};
 
+	const handleEditCategory = (category) => {
+		// تشخیص اینکه آیا Writing است یا نه
+		const isWritingMode = category.name.startsWith("#W#");
+
+		// پاکسازی نام از پیشوند #W# اگر وجود داشته باشد
+		let cleanName = isWritingMode
+			? category.name.substring(3)
+			: category.name;
+
+		let groupName = null;
+		let categoryName = cleanName;
+		let isInGroupState = false;
+
+		// اگر نام دسته با / شروع می‌شود یا شامل / است، یعنی در یک گروه است
+		if (cleanName.startsWith("/")) {
+			const parts = cleanName.substring(1).split("/");
+			if (parts.length >= 2) {
+				groupName = parts[0];
+				categoryName = parts[1];
+				isInGroupState = true;
+			}
+		} else if (cleanName.includes("/")) {
+			const parts = cleanName.split("/");
+			if (parts.length >= 2) {
+				groupName = parts[0];
+				categoryName = parts[1];
+				isInGroupState = true;
+			}
+		}
+
+		setEditingCategory({
+			...category,
+			originalName: categoryName,
+			isWritingMode: isWritingMode,
+		});
+		setSelectedGroupForEdit(groupName);
+		setIsInGroupForEdit(isInGroupState);
+		setNewGroupNameForEdit("");
+		setShowEditModal(true);
+	};
+
+	const handleNavigateToAddCard = (category) => {
+		navigate(`/add-card?deckId=${category.id}`);
+	};
+
 	useEffect(() => {
 		const groups = new Set();
 		categories.forEach((category) => {
-			if (category.name.startsWith("/")) {
-				const parts = category.name.substring(1).split("/");
+			// پاکسازی نام از پیشوند #W# اگر وجود داشته باشد
+			let cleanName = category.name;
+			if (cleanName.startsWith("#W#")) {
+				cleanName = cleanName.substring(3);
+			}
+
+			if (cleanName.startsWith("/")) {
+				const parts = cleanName.substring(1).split("/");
+				if (parts.length >= 1) {
+					groups.add(parts[0]);
+				}
+			} else if (cleanName.includes("/")) {
+				const parts = cleanName.split("/");
 				if (parts.length >= 1) {
 					groups.add(parts[0]);
 				}
@@ -568,13 +1132,19 @@ const Categories = () => {
 		setExistingGroups(Array.from(groups));
 	}, [categories]);
 
-	// Fetch categories when the component loads
+	const fetchCategories = async () => {
+		try {
+			const response = await getData("leitner/decks/");
+			setCategories(response);
+		} catch (err) {
+			console.error("Error fetching categories:", err);
+		}
+	};
+
 	useEffect(() => {
-		// Check if the user is logged in (assume authToken is stored in localStorage)
 		const authToken = localStorage.getItem("authToken");
 
 		if (!authToken) {
-			// If not logged in, redirect to the login page
 			navigate("/");
 			return;
 		}
@@ -584,8 +1154,15 @@ const Categories = () => {
 		fetchTutorialVideo();
 		fetchFolderVideos();
 		fetchLeitnerBoxes();
-		fetchAllTutorialVideos(); // اضافه کردن این خط
+		fetchAllTutorialVideos();
 	}, []);
+
+	// ساخت درخت کتگوری‌ها
+	const categoryTree = useMemo(() => {
+		return buildCategoryTree(categories);
+	}, [categories]);
+
+	const [isWritingMode, setIsWritingMode] = useState(false);
 
 	return (
 		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800">
@@ -607,13 +1184,33 @@ const Categories = () => {
 									className="flex items-center justify-end gap-x-2 w-full px-3 py-2 text-gray-800 hover:bg-gray-200 rounded-lg"
 									onClick={() => {
 										setMenuOpen(false);
+										setIsWritingMode(false); // حالت خواندن
 										setModalOpen(true);
 									}}
 								>
-									<span>ساخت دسته جدید</span>
-									<span className="flex items-center">
+									<span>ساخت دسته جدید مرور لغت</span>
+									<div className="flex items-center">
 										<AiOutlinePlus />
-									</span>
+										<span className="bg-yellow-600 text-white text-xs font-bold ml-1 px-1.5 rounded">
+											R
+										</span>
+									</div>
+								</button>
+								<button
+									className="flex items-center justify-end gap-x-2 w-full px-3 py-2 text-gray-800 hover:bg-gray-200 rounded-lg"
+									onClick={() => {
+										setMenuOpen(false);
+										setIsWritingMode(true); // حالت نوشتن
+										setModalOpen(true);
+									}}
+								>
+									<span>ساخت دسته جدید املای کلمات</span>
+									<div className="flex items-center">
+										<AiOutlinePlus />
+										<span className="bg-blue-500 text-white text-xs font-bold ml-1 px-1.5 rounded">
+											W
+										</span>
+									</div>
 								</button>
 								<button
 									className="flex items-center justify-end gap-x-2 w-full px-3 py-2 text-gray-800 hover:bg-gray-200 rounded-lg"
@@ -640,158 +1237,41 @@ const Categories = () => {
 				</h1>
 			</div>
 
-			{/* Categories List */}
+			{/* Categories List - نمایش ساختار درختی */}
 			<div className="p-4 text-right" dir="rtl">
-				{Object.entries(groupCategories(categories)).map(
-					([folder, items]) => (
-						<div
-							key={folder}
-							className="mb-4 bg-[#FFE4B5] rounded-lg p-4 cursor-pointer"
-						>
-							<div className="flex items-center justify-between">
-								<div
-									className="flex items-center gap-2 flex-grow"
-									onClick={() =>
-										setExpandedFolders((prev) => ({
-											...prev,
-											[folder]: !prev[folder],
-										}))
-									}
-								>
-									<FaFolderOpen className="text-2xl text-yellow-600" />
-									<span className="mr-2">{folder}</span>
-								</div>
-
-								{/* نمایش آیکن ویدیو برای فولدرهایی که ویدیو دارند */}
-								{folderHasVideo(folder) && (
-									<button
-										onClick={(e) => {
-											e.stopPropagation();
-											handleShowFolderVideo(folder);
-										}}
-										className="p-2 text-blue-600 hover:text-blue-800 bg-white rounded-full"
-										title={`مشاهده ویدیوی آموزشی ${folder}`}
-									>
-										<MdVideoLibrary size={20} />
-									</button>
-								)}
-							</div>
-
-							{expandedFolders[folder] && (
-								<div className="mt-4 space-y-2">
-									{items.map((item) => (
-										<div
-											key={item.id}
-											className={`p-3 rounded-lg ${
-												item.group?.length && !isAdmin
-													? "bg-[#B0E57C] cursor-not-allowed"
-													: "bg-white cursor-pointer"
-											} shadow text-right relative`}
-										>
-											<div className="flex justify-between items-center">
-												<div className="flex items-center gap-2">
-													{/* آیکن ویدیو برای آیتم‌هایی که ویدیو دارند */}
-													{itemHasVideo(item.id) && (
-														<button
-															onClick={(e) => {
-																e.stopPropagation();
-																handleShowItemVideo(
-																	item.id
-																);
-															}}
-															className="p-2 text-blue-600 hover:text-blue-800"
-															title={`مشاهده ویدیوی آموزشی ${item.name}`}
-														>
-															<MdVideoLibrary
-																size={20}
-															/>
-														</button>
-													)}
-													<span
-														onClick={(e) => {
-															e.stopPropagation();
-															if (
-																item.group
-																	?.length &&
-																!isAdmin
-															) {
-																alert(
-																	"نمی‌توانید به دسته کلمه‌ای اضافه کنید زیرا مربوط به ادمین است."
-																);
-															} else {
-																navigate(
-																	`/add-card?deckId=${item.id}`
-																);
-															}
-														}}
-													>
-														{item.name}
-													</span>
-												</div>
-												<div className="flex items-center">
-													<button
-														onClick={(e) => {
-															e.stopPropagation();
-															setEditingCategory(
-																item
-															);
-															setShowEditModal(
-																true
-															);
-														}}
-														className={`p-2 text-blue-600 hover:text-blue-800 ${
-															item.group
-																?.length &&
-															!isAdmin
-																? "hidden"
-																: ""
-														}`}
-													>
-														<MdEdit size={20} />
-													</button>
-													<button
-														onClick={(e) => {
-															e.stopPropagation();
-															if (
-																!item.group
-																	?.length ||
-																isAdmin
-															) {
-																setSelectedCategoryId(
-																	item.id
-																);
-																setDeleteModalOpen(
-																	true
-																);
-															}
-														}}
-														className={`p-2 ${
-															item.group
-																?.length &&
-															!isAdmin
-																? "hidden"
-																: ""
-														}`}
-													>
-														<BsThreeDotsVertical />
-													</button>
-												</div>
-											</div>
-										</div>
-									))}
-								</div>
-							)}
-						</div>
-					)
-				)}
+				{categoryTree.map((rootNode, index) => (
+					<CategoryTreeItem
+						key={`${rootNode.fullPath}-${index}`}
+						node={rootNode}
+						categoryStates={categoryStates}
+						onCategoryStateChange={handleCategoryStateChange}
+						onTap={handleNavigateToAddCard}
+						onDelete={handleDeleteCategory}
+						onEdit={handleEditCategory}
+						isAdmin={isAdmin}
+						folderHasVideo={folderHasVideo}
+						handleShowFolderVideo={handleShowFolderVideo}
+						itemHasVideo={itemHasVideo}
+						handleShowItemVideo={handleShowItemVideo}
+					/>
+				))}
 			</div>
 
 			{/* Modal for Creating New Category */}
 			{modalOpen && (
 				<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
 					<div className="bg-white rounded-lg p-6 w-[90%] max-w-md">
-						<h2 className="text-lg font-bold text-gray-800 mb-4">
+						<h2 className="text-lg font-bold text-right text-gray-800 mb-4">
 							ایجاد دسته جدید
+							<span
+								className={`mr-2 text-white text-xs px-2 py-0.5 rounded ${
+									isWritingMode
+										? "bg-blue-500"
+										: "bg-yellow-600"
+								}`}
+							>
+								{isWritingMode ? "W" : "R"}
+							</span>
 						</h2>
 
 						{/* Text Input for Category Name */}
@@ -803,7 +1283,11 @@ const Categories = () => {
 								onChange={(e) =>
 									setNewCategoryName(e.target.value)
 								}
-								className="w-full p-3 bg-transparent border-2 border-blue-500/50 rounded-xl text-right text-gray-800 placeholder-gray-400 focus:outline-none"
+								className={`w-full p-3 bg-transparent border-2 rounded-xl text-right text-gray-800 placeholder-gray-400 focus:outline-none ${
+									isWritingMode
+										? "border-blue-500/50"
+										: "border-yellow-600/50"
+								}`}
 							/>
 						</div>
 
@@ -816,7 +1300,11 @@ const Categories = () => {
 								type="checkbox"
 								checked={isInGroup}
 								onChange={(e) => setIsInGroup(e.target.checked)}
-								className="w-4 h-4 text-blue-600 cursor-pointer"
+								className={`w-4 h-4 cursor-pointer ${
+									isWritingMode
+										? "text-blue-600"
+										: "text-yellow-600"
+								}`}
 							/>
 							<span className="mr-2 text-gray-700">
 								اضافه کردن به گروه
@@ -836,7 +1324,11 @@ const Categories = () => {
 											setNewGroupName(e.target.value);
 											setSelectedGroup(null);
 										}}
-										className="w-full p-3 mb-4 bg-transparent border-2 border-blue-500/50 rounded-xl text-right text-gray-800 placeholder-gray-400 focus:outline-none"
+										className={`w-full p-3 mb-4 bg-transparent border-2 rounded-xl text-right text-gray-800 placeholder-gray-400 focus:outline-none ${
+											isWritingMode
+												? "border-blue-500/50"
+												: "border-yellow-600/50"
+										}`}
 									/>
 								)}
 
@@ -860,7 +1352,11 @@ const Categories = () => {
 													setSelectedGroup(group);
 													setNewGroupName("");
 												}}
-												className="w-4 h-4 text-blue-600"
+												className={`w-4 h-4 ${
+													isWritingMode
+														? "text-blue-600"
+														: "text-yellow-600"
+												}`}
 											/>
 											<span className="mr-2">
 												{group}
@@ -882,13 +1378,18 @@ const Categories = () => {
 											? `/${finalGroupName}/${newCategoryName}`
 											: newCategoryName;
 
-									handleCreateCategory(finalCategoryName);
+									handleCreateCategory(
+										finalCategoryName,
+										isWritingMode
+									);
 								}}
 								disabled={!newCategoryName}
 								className={`px-6 py-2 rounded-lg ${
-									newCategoryName
+									!newCategoryName
+										? "bg-gray-300 text-gray-500 cursor-not-allowed"
+										: isWritingMode
 										? "bg-blue-500 text-white hover:bg-blue-600"
-										: "bg-gray-300 text-gray-500 cursor-not-allowed"
+										: "bg-yellow-600 text-white hover:bg-yellow-700"
 								}`}
 							>
 								ایجاد
@@ -917,15 +1418,24 @@ const Categories = () => {
 					setDeleteModalOpen(false);
 					setSelectedCategoryId(null);
 				}}
-				onConfirm={handleDeleteCategory}
+				onConfirm={() => handleDeleteCategory(selectedCategoryId)}
 			/>
 
 			{/* Edit Modal */}
 			{showEditModal && editingCategory && (
 				<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
 					<div className="bg-white rounded-lg p-6 w-[90%] max-w-md">
-						<h2 className="text-lg font-bold text-right text-gray-800 mb-4">
-							ویرایش گروه فصل
+						<h2 className="text-lg font-bold text-right text-gray-800 mb-4 flex items-center justify-between">
+							<span>ویرایش گروه فصل</span>
+							<span
+								className={`text-white text-xs px-2 py-0.5 rounded ${
+									editingCategory.isWritingMode
+										? "bg-blue-500"
+										: "bg-yellow-600"
+								}`}
+							>
+								{editingCategory.isWritingMode ? "W" : "R"}
+							</span>
 						</h2>
 
 						{/* Group Selection Section */}
@@ -942,7 +1452,11 @@ const Categories = () => {
 										setNewGroupNameForEdit(e.target.value);
 										setSelectedGroupForEdit(null);
 									}}
-									className="w-full p-3 mb-4 bg-transparent border-2 border-blue-500/50 rounded-xl text-right"
+									className={`w-full p-3 mb-4 bg-transparent border-2 rounded-xl text-right ${
+										editingCategory.isWritingMode
+											? "border-blue-500/50"
+											: "border-yellow-600/50"
+									}`}
 								/>
 							)}
 
@@ -966,7 +1480,11 @@ const Categories = () => {
 												setSelectedGroupForEdit(group);
 												setNewGroupNameForEdit("");
 											}}
-											className="ml-2"
+											className={`ml-2 ${
+												editingCategory.isWritingMode
+													? "text-blue-500"
+													: "text-yellow-600"
+											}`}
 										/>
 										<span>{group}</span>
 									</div>
@@ -981,19 +1499,22 @@ const Categories = () => {
 									const finalGroupName =
 										newGroupNameForEdit ||
 										selectedGroupForEdit;
-									const currentName = editingCategory.name
-										.split("/")
-										.pop();
+									const currentName =
+										editingCategory.originalName;
 
 									handleEdit(
 										editingCategory.id,
-										currentName,
+										editingCategory.name,
 										currentName,
 										finalGroupName,
 										finalGroupName != null
 									);
 								}}
-								className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+								className={`px-6 py-2 text-white rounded-lg ${
+									editingCategory.isWritingMode
+										? "bg-blue-500 hover:bg-blue-600"
+										: "bg-yellow-600 hover:bg-yellow-700"
+								}`}
 							>
 								تایید
 							</button>
