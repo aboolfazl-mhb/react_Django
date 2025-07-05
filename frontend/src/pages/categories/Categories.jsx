@@ -2,13 +2,23 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
-import { IoMenu } from "react-icons/io5";
-import { AiOutlinePlus } from "react-icons/ai";
+import { IoMenu, IoArrowBack, IoCheckmarkCircle, IoAdd } from "react-icons/io5";
+import {
+	AiOutlinePlus,
+	AiOutlineEdit,
+	AiOutlineFolder,
+	AiOutlineCheck,
+} from "react-icons/ai";
 import { SiMicrosoftexcel } from "react-icons/si";
 import { FaFolderOpen } from "react-icons/fa";
-import { MdEdit, MdVideoLibrary } from "react-icons/md";
-import { BsThreeDotsVertical } from "react-icons/bs";
-import { FaAngleDown, FaAngleUp } from "react-icons/fa";
+import {
+	MdEdit,
+	MdVideoLibrary,
+	MdDriveFileRenameOutline,
+	MdCreateNewFolder,
+} from "react-icons/md";
+import { BsThreeDotsVertical, BsArrowRightShort } from "react-icons/bs";
+import { FaAngleDown, FaAngleUp, FaPlayCircle } from "react-icons/fa";
 // files
 import { getData, postData, deleteData, patchData } from "../../services/api";
 
@@ -793,6 +803,781 @@ const Categories = () => {
 	const [tutorialVideos, setTutorialVideos] = useState([]);
 	const [currentVideo, setCurrentVideo] = useState(null);
 
+	const [currentStep, setCurrentStep] = useState("ENTER_NAME"); // 'ENTER_NAME' یا 'SELECT_PATH'
+	const [selectedPath, setSelectedPath] = useState("");
+	const [selectedParentPath, setSelectedParentPath] = useState("");
+
+	const [expandedFolders, setExpandedFolders] = useState([]);
+	const [folderTreeForModal, setFolderTreeForModal] = useState([]);
+	const [expandedFoldersInModal, setExpandedFoldersInModal] = useState([]);
+
+	// کامپوننت درخت فولدر
+	const FolderTreeItem = ({
+		node,
+		expandedFolders,
+		toggleFolder,
+		onTap,
+		onDelete,
+		onEdit,
+		isAdmin,
+		folderVideos,
+		itemHasVideo,
+		handleShowItemVideo,
+		level = 0, // اضافه کردن پارامتر level برای تورفتگی
+	}) => {
+		const isExpanded = expandedFolders.includes(node.fullPath);
+
+		// تابع کمکی برای پاکسازی نام پوشه از پیشوندها
+		const cleanFolderName = (name) => {
+			// حذف پیشوند R: یا W:
+			if (name.startsWith("R:") || name.startsWith("W:")) {
+				return name.substring(2);
+			}
+			return name;
+		};
+
+		// رنگ‌های مختلف برای Reading و Writing
+		const folderColors = node.isWritingMode
+			? [
+					"#E3F2FD", // آبی روشن
+					"#BBDEFB", // آبی متوسط
+					"#90CAF9", // آبی
+					"#64B5F6", // آبی تیره‌تر
+					"#42A5F5", // آبی تیره
+					"#2196F3", // آبی اصلی
+					"#1E88E5", // آبی تیره‌تر
+					"#1976D2", // آبی خیلی تیره
+			  ]
+			: [
+					"#FFE4B5", // سطح 0 - کرم اصلی
+					"#FFF8DC", // سطح 1 - کرم روشن‌تر
+					"#FFEFD5", // سطح 2 - کرم ملایم
+					"#FAEBD7", // سطح 3 - کرم آنتیک
+					"#FFE4E1", // سطح 4 - کرم صورتی
+					"#FFFAF0", // سطح 5 - کرم خیلی روشن
+					"#FFE4CD", // سطح 6 - کرم نارنجی
+					"#FDF5E6", // سطح 7 - کرم طلایی
+			  ];
+
+		const borderColors = node.isWritingMode
+			? [
+					"#2196F3",
+					"#1976D2",
+					"#1565C0",
+					"#0D47A1",
+					"#0277BD",
+					"#0288D1",
+					"#0288D1",
+					"#01579B",
+			  ]
+			: [
+					"#D4AF37", // طلایی
+					"#DAA520", // طلایی تیره
+					"#B8860B", // طلایی تیره‌تر
+					"#CD853F", // قهوه‌ای طلایی
+					"#DEB887", // قهوه‌ای روشن
+					"#F0E68C", // خاکی
+					"#EEE8AA", // خاکی روشن
+					"#FFD700", // طلایی خالص
+			  ];
+
+		const folderColor = folderColors[node.level % folderColors.length];
+		const borderColor = borderColors[node.level % borderColors.length];
+
+		// بررسی وجود ویدیو برای این پوشه
+		const hasVideo =
+			folderVideos &&
+			folderVideos.some((video) => video.folder_name === node.name);
+
+		// تعداد کل فصل‌ها در این پوشه و زیرپوشه‌ها
+		const totalCategories =
+			node.categories.length +
+			node.children.reduce(
+				(sum, child) => sum + child.categories.length,
+				0
+			);
+
+		return (
+			<div
+				className={`mb-4 w-full ${
+					level > 0 ? "border-r-2 border-dashed pr-4 mr-2" : ""
+				}`}
+				style={{
+					borderColor: node.isWritingMode ? "#2196F3" : "#D4AF37",
+				}}
+			>
+				{/* کارت پوشه */}
+				<div
+					className={`rounded-lg cursor-pointer transition-all duration-300 ${
+						level > 0 ? "relative" : ""
+					}`}
+					style={{
+						backgroundColor: isExpanded
+							? folderColor
+							: `${folderColor}cc`,
+						borderWidth: isExpanded ? "2px" : "1px",
+						borderStyle: "solid",
+						borderColor: isExpanded
+							? borderColor
+							: `${borderColor}b3`,
+						borderRadius: "12px",
+					}}
+				>
+					<div
+						className="p-4"
+						onClick={() => toggleFolder(node.fullPath)}
+					>
+						<div className="flex items-center justify-between">
+							<div className="flex items-center gap-2 flex-1">
+								<div className="relative">
+									<FaFolderOpen
+										className={`text-2xl ${
+											node.isWritingMode
+												? "text-blue-600"
+												: "text-yellow-600"
+										}`}
+									/>
+									{hasVideo && (
+										<div className="absolute -bottom-1 -right-1 w-3 h-3 bg-blue-500 rounded-full border border-white"></div>
+									)}
+								</div>
+
+								<div className="mr-2">
+									<div className="flex items-center">
+										<span className="font-semibold text-lg">
+											{cleanFolderName(node.name)}
+										</span>
+
+										{/* نشان‌گر نوع (Writing/Reading) */}
+										{node.isWritingMode ? (
+											<span className="mx-2 bg-blue-500 text-white text-xs px-2 py-0.5 rounded">
+												W
+											</span>
+										) : (
+											<span className="mx-2 bg-yellow-600 text-white text-xs px-2 py-0.5 rounded">
+												R
+											</span>
+										)}
+									</div>
+
+									{/* نمایش تعداد کتگوری‌ها */}
+									{totalCategories > 0 && (
+										<span className="text-gray-600 text-xs">
+											{totalCategories} فصل
+										</span>
+									)}
+								</div>
+							</div>
+
+							<div className="flex items-center">
+								{hasVideo && (
+									<div
+										className={`w-10 h-10 rounded-full ${
+											node.isWritingMode
+												? "bg-blue-600"
+												: "bg-[#E65100]"
+										} flex items-center justify-center cursor-pointer hover:opacity-90 animate-pulse mr-2`}
+										onClick={(e) => {
+											e.stopPropagation();
+											const video = folderVideos.find(
+												(v) =>
+													v.folder_name === node.name
+											);
+											if (video) {
+												handleShowItemVideo(video);
+											}
+										}}
+									>
+										<FaPlayCircle className="text-white text-xl" />
+									</div>
+								)}
+								{isExpanded ? (
+									<FaAngleUp className="text-gray-600" />
+								) : (
+									<FaAngleDown className="text-gray-600" />
+								)}
+							</div>
+						</div>
+					</div>
+
+					{/* محتویات پوشه - فقط وقتی باز است نمایش داده می‌شود */}
+					<div
+						className={`overflow-hidden transition-all duration-300`}
+						style={{
+							maxHeight: isExpanded ? "5000px" : "0",
+							opacity: isExpanded ? 1 : 0,
+							visibility: isExpanded ? "visible" : "hidden",
+							padding: isExpanded ? "12px" : "0",
+							transition: isExpanded
+								? "max-height 0.3s ease-in, opacity 0.3s ease-in, visibility 0s"
+								: "max-height 0.3s ease-out, opacity 0.3s ease-out, visibility 0s 0.3s",
+						}}
+					>
+						{/* زیرپوشه‌ها */}
+						{node.children.map((childNode, index) => (
+							<FolderTreeItem
+								key={`${childNode.fullPath}-${index}`}
+								node={childNode}
+								expandedFolders={expandedFolders}
+								toggleFolder={toggleFolder}
+								onTap={onTap}
+								onDelete={onDelete}
+								isAdmin={isAdmin}
+								folderVideos={folderVideos}
+								onEdit={onEdit}
+								itemHasVideo={itemHasVideo}
+								handleShowItemVideo={handleShowItemVideo}
+								level={level + 1} // افزایش سطح برای زیرپوشه‌ها
+							/>
+						))}
+
+						{/* آیتم‌های پوشه - فقط نمایش فصل‌هایی که مستقیماً به این پوشه تعلق دارند */}
+						{node.categories.length > 0 && (
+							<div
+								className={`${
+									node.children.length > 0
+										? "border-r-2 border-dashed pr-4 mr-2"
+										: ""
+								}`}
+								style={{
+									borderColor: node.isWritingMode
+										? "#2196F3"
+										: "#D4AF37",
+								}}
+							>
+								{node.categories.map((category, index) => (
+									<CategoryItem
+										key={`${category.id}-${index}`}
+										category={category}
+										onTap={onTap}
+										onDelete={onDelete}
+										onEdit={onEdit}
+										isAdmin={isAdmin}
+										itemHasVideo={itemHasVideo}
+										handleShowItemVideo={
+											handleShowItemVideo
+										}
+									/>
+								))}
+							</div>
+						)}
+					</div>
+				</div>
+			</div>
+		);
+	};
+
+	// آیتم درخت پوشه برای مودال ایجاد فصل جدید
+	const FolderTreeItemSelect = ({
+		folder,
+		expandedFolders,
+		toggleFolder,
+		selectedPath,
+		onSelectPath,
+		onSelectParentPath,
+		level,
+	}) => {
+		const isExpanded = expandedFolders.includes(folder.path);
+		const isSelected = selectedPath === folder.path;
+
+		return (
+			<div className="folder-tree-item">
+				{/* سطر پوشه */}
+				<div
+					className={`flex items-center justify-between p-2 rounded-md transition-colors ${
+						isSelected ? "bg-blue-100" : "hover:bg-gray-100"
+					}`}
+					style={{
+						paddingRight: `${level * 16 + 8}px`,
+					}}
+				>
+					<div className="flex items-center">
+						<button
+							onClick={(e) => {
+								e.stopPropagation();
+								onSelectParentPath(folder.path || "");
+							}}
+							className="p-1 text-green-600 hover:text-green-800 transition-colors"
+							title="استفاده به عنوان مسیر والد"
+						>
+							<IoAdd size={18} />
+						</button>
+					</div>
+
+					<div className="flex items-center flex-grow">
+						{/* آیکن باز/بسته کردن پوشه اگر زیرپوشه داشته باشد */}
+						{folder.children && folder.children.length > 0 && (
+							<button
+								onClick={(e) => {
+									e.stopPropagation();
+									toggleFolder(folder.path);
+								}}
+								className="p-1 text-gray-500 hover:text-gray-700"
+							>
+								{isExpanded ? (
+									<FaAngleUp size={16} />
+								) : (
+									<FaAngleDown size={16} />
+								)}
+							</button>
+						)}
+
+						{/* آیکن و نام پوشه */}
+						<div
+							className="flex items-center flex-grow cursor-pointer"
+							onClick={() => onSelectPath(folder.path)}
+						>
+							<span
+								className={`ml-2 ${
+									isSelected
+										? "text-blue-600"
+										: "text-gray-600"
+								}`}
+							>
+								<FaFolderOpen size={20} />
+							</span>
+
+							<span
+								className={`${
+									isSelected
+										? "font-medium text-blue-700"
+										: "text-gray-800"
+								}`}
+							>
+								{folder.displayName}
+							</span>
+
+							{isSelected && (
+								<span className="mr-2 text-blue-600">
+									<AiOutlineCheck size={18} />
+								</span>
+							)}
+						</div>
+					</div>
+				</div>
+
+				{/* زیرپوشه‌ها */}
+				{folder.children && folder.children.length > 0 && (
+					<div
+						className="overflow-hidden transition-all duration-300"
+						style={{
+							maxHeight: isExpanded ? "1000px" : "0",
+							opacity: isExpanded ? 1 : 0,
+							visibility: isExpanded ? "visible" : "hidden",
+						}}
+					>
+						{folder.children.map((childFolder) => (
+							<div
+								key={childFolder.path}
+								className="border-r-2 border-dashed mr-4 pr-4"
+								style={{
+									borderColor: childFolder.isWriting
+										? "#2196F3"
+										: "#D4AF37",
+								}}
+							>
+								<FolderTreeItemSelect
+									folder={childFolder}
+									expandedFolders={expandedFolders}
+									toggleFolder={toggleFolder}
+									selectedPath={selectedPath}
+									onSelectPath={onSelectPath}
+									onSelectParentPath={onSelectParentPath}
+									level={level + 1}
+								/>
+							</div>
+						))}
+					</div>
+				)}
+			</div>
+		);
+	};
+
+	// ساخت ساختار درختی از داده‌ها
+	const buildFolderTree = (categories) => {
+		const rootNodes = {};
+		const allNodes = {};
+
+		// تابع کمکی برای تشخیص حالت نوشتن
+		const isWritingMode = (name) => name.startsWith("#W#");
+
+		// تابع کمکی برای پاکسازی نام
+		const cleanName = (name) => {
+			return isWritingMode(name) ? name.substring(3) : name;
+		};
+
+		// ایجاد یا دریافت یک نود در مسیر مشخص
+		const getOrCreateNode = (path, isWriting, level) => {
+			if (allNodes[path]) {
+				return allNodes[path];
+			}
+
+			const parts = path.split("/");
+			const nodeName = parts[parts.length - 1];
+			const node = new CategoryNode(nodeName, path, level, isWriting);
+
+			allNodes[path] = node;
+
+			// اگر این یک نود ریشه است
+			if (parts.length === 1) {
+				rootNodes[path] = node;
+			} else {
+				// در غیر این صورت، به عنوان فرزند به والد اضافه کنید
+				const parentPath = parts.slice(0, -1).join("/");
+				const parent = getOrCreateNode(
+					parentPath,
+					isWriting,
+					level - 1
+				);
+				parent.children.push(node);
+			}
+
+			return node;
+		};
+
+		// پردازش تمام دسته‌ها
+		categories.forEach((category) => {
+			const originalName = category.name;
+			const isWriting = isWritingMode(originalName);
+			let name = cleanName(originalName);
+
+			// حذف اسلش ابتدایی اگر وجود دارد
+			if (name.startsWith("/")) {
+				name = name.substring(1);
+			}
+
+			// تقسیم نام به بخش‌های مسیر
+			const pathParts = name.split("/");
+
+			// اگر این یک مسیر است (شامل اسلش)
+			if (pathParts.length > 1) {
+				// آخرین بخش نام دسته است، بقیه مسیر پوشه
+				const categoryName = pathParts.pop();
+
+				// ساخت مسیر کامل پوشه
+				const folderPath = pathParts.join("/");
+
+				// پیشوند برای جداسازی پوشه‌های Reading و Writing
+				const prefix = isWriting ? "W:" : "R:";
+
+				// ایجاد یا دریافت نود پوشه
+				const folderNode = getOrCreateNode(
+					`${prefix}${folderPath}`,
+					isWriting,
+					pathParts.length - 1
+				);
+
+				// اضافه کردن دسته به پوشه
+				folderNode.categories.push({
+					...category,
+					name: originalName, // حفظ نام اصلی
+				});
+			} else {
+				// این یک دسته بدون پوشه است
+				const prefix = isWriting ? "W:" : "R:";
+				const rootNode = getOrCreateNode(
+					`${prefix}بدون دسته`,
+					isWriting,
+					0
+				);
+
+				rootNode.categories.push({
+					...category,
+					name: originalName,
+				});
+			}
+		});
+
+		// مرتب‌سازی نودها
+		const sortNode = (node) => {
+			node.children.sort((a, b) => a.name.localeCompare(b.name));
+			node.categories.sort((a, b) => {
+				const nameA = cleanName(a.name).split("/").pop();
+				const nameB = cleanName(b.name).split("/").pop();
+				return nameA.localeCompare(nameB);
+			});
+			node.children.forEach(sortNode);
+		};
+
+		// تبدیل به آرایه و مرتب‌سازی
+		const result = Object.values(rootNodes);
+		result.sort((a, b) => {
+			// اول بر اساس نوع (Reading قبل از Writing)
+			if (a.isWritingMode !== b.isWritingMode) {
+				return a.isWritingMode ? 1 : -1;
+			}
+			// سپس بر اساس نام
+			return a.name.localeCompare(b.name);
+		});
+
+		result.forEach(sortNode);
+		return result;
+	};
+
+	const toggleFolder = (folderPath) => {
+		setExpandedFolders((prev) => {
+			if (prev.includes(folderPath)) {
+				return prev.filter((path) => path !== folderPath);
+			} else {
+				return [...prev, folderPath];
+			}
+		});
+	};
+
+	const buildFolderTreeForModal = (categories) => {
+		const tree = [];
+		const nodeMap = {};
+
+		// اضافه کردن گزینه ریشه
+		const rootNode = {
+			path: "",
+			displayName: "ریشه (بدون دسته)",
+			children: [],
+			level: 0,
+			isWriting: false,
+		};
+		tree.push(rootNode);
+		nodeMap[""] = rootNode;
+
+		// استخراج همه مسیرهای ممکن از دسته‌های موجود
+		categories.forEach((category) => {
+			let name = category.name;
+			const isWriting = name.startsWith("#W#");
+
+			if (name.startsWith("#W#")) {
+				name = name.substring(3);
+			}
+
+			if (name.startsWith("/")) {
+				name = name.substring(1);
+			}
+
+			if (name.includes("/")) {
+				const parts = name.split("/");
+
+				// ساخت مسیر برای هر بخش از پوشه
+				let currentPath = "";
+				for (let i = 0; i < parts.length - 1; i++) {
+					const part = parts[i];
+					const parentPath = currentPath;
+
+					if (currentPath) {
+						currentPath += "/" + part;
+					} else {
+						currentPath = part;
+					}
+
+					// اگر این مسیر قبلاً ایجاد نشده است
+					if (!nodeMap[currentPath]) {
+						const newNode = {
+							path: currentPath,
+							displayName: part,
+							children: [],
+							level: i + 1,
+							isWriting: isWriting,
+						};
+
+						// اضافه کردن به نقشه نودها
+						nodeMap[currentPath] = newNode;
+
+						// اضافه کردن به والد
+						if (parentPath === "") {
+							tree.push(newNode);
+						} else if (nodeMap[parentPath]) {
+							nodeMap[parentPath].children.push(newNode);
+						}
+					}
+				}
+			}
+		});
+
+		// مرتب‌سازی پوشه‌ها بر اساس نام
+		const sortFolders = (folders) => {
+			folders.sort((a, b) => a.displayName.localeCompare(b.displayName));
+			folders.forEach((folder) => {
+				if (folder.children && folder.children.length > 0) {
+					sortFolders(folder.children);
+				}
+			});
+		};
+
+		sortFolders(tree);
+		return tree;
+	};
+
+	const FolderTreeItemForModal = ({
+		folder,
+		expandedFolders,
+		toggleFolder,
+		selectedPath,
+		onSelectPath,
+		onSelectParentPath,
+		level,
+	}) => {
+		const isExpanded = expandedFolders.includes(folder.path);
+		const isSelected = selectedPath === folder.path;
+
+		return (
+			<div className="folder-tree-item">
+				{/* سطر پوشه */}
+				<div
+					className={`flex items-center justify-between p-2 rounded-md transition-colors ${
+						isSelected ? "bg-blue-100" : "hover:bg-gray-100"
+					}`}
+					style={{
+						paddingRight: `${level * 16 + 8}px`,
+					}}
+				>
+					<div className="flex items-center">
+						<button
+							onClick={(e) => {
+								e.stopPropagation();
+								onSelectParentPath(folder.path || "");
+							}}
+							className="p-1 text-green-600 hover:text-green-800 transition-colors"
+							title="استفاده به عنوان مسیر والد"
+						>
+							<IoAdd size={18} />
+						</button>
+					</div>
+
+					<div className="flex items-center flex-grow">
+						{/* آیکن باز/بسته کردن پوشه اگر زیرپوشه داشته باشد */}
+						{folder.children && folder.children.length > 0 && (
+							<button
+								onClick={(e) => {
+									e.stopPropagation();
+									toggleFolder(folder.path);
+								}}
+								className="p-1 text-gray-500 hover:text-gray-700"
+							>
+								{isExpanded ? (
+									<FaAngleUp size={16} />
+								) : (
+									<FaAngleDown size={16} />
+								)}
+							</button>
+						)}
+
+						{/* آیکن و نام پوشه */}
+						<div
+							className="flex items-center flex-grow cursor-pointer"
+							onClick={() => onSelectPath(folder.path)}
+						>
+							<span
+								className={`ml-2 ${
+									isSelected
+										? "text-blue-600"
+										: "text-gray-600"
+								}`}
+							>
+								<FaFolderOpen size={20} />
+							</span>
+
+							<span
+								className={`${
+									isSelected
+										? "font-medium text-blue-700"
+										: "text-gray-800"
+								}`}
+							>
+								{folder.displayName}
+							</span>
+
+							{isSelected && (
+								<span className="mr-2 text-blue-600">
+									<AiOutlineCheck size={18} />
+								</span>
+							)}
+						</div>
+					</div>
+				</div>
+
+				{/* زیرپوشه‌ها */}
+				{folder.children && folder.children.length > 0 && (
+					<div
+						className="overflow-hidden transition-all duration-300"
+						style={{
+							maxHeight: isExpanded ? "1000px" : "0",
+							opacity: isExpanded ? 1 : 0,
+							visibility: isExpanded ? "visible" : "hidden",
+						}}
+					>
+						{folder.children.map((childFolder) => (
+							<div
+								key={childFolder.path}
+								className="border-r-2 border-dashed mr-4 pr-4"
+								style={{
+									borderColor: childFolder.isWriting
+										? "#2196F3"
+										: "#D4AF37",
+								}}
+							>
+								<FolderTreeItemForModal
+									folder={childFolder}
+									expandedFolders={expandedFolders}
+									toggleFolder={toggleFolder}
+									selectedPath={selectedPath}
+									onSelectPath={onSelectPath}
+									onSelectParentPath={onSelectParentPath}
+									level={level + 1}
+								/>
+							</div>
+						))}
+					</div>
+				)}
+			</div>
+		);
+	};
+
+	const FolderTreeForModal = ({
+		folders,
+		expandedFolders,
+		toggleFolder,
+		selectedPath,
+		onSelectPath,
+		onSelectParentPath,
+	}) => {
+		return (
+			<div className="bg-white border border-gray-200 rounded-xl shadow-sm max-h-60 overflow-y-auto">
+				{folders.map((folder) => (
+					<FolderTreeItemForModal
+						key={folder.path}
+						folder={folder}
+						expandedFolders={expandedFolders}
+						toggleFolder={toggleFolder}
+						selectedPath={selectedPath}
+						onSelectPath={onSelectPath}
+						onSelectParentPath={onSelectParentPath}
+						level={0}
+					/>
+				))}
+			</div>
+		);
+	};
+
+	const toggleFolderInModal = (folderPath) => {
+		setExpandedFoldersInModal((prev) => {
+			if (prev.includes(folderPath)) {
+				return prev.filter((path) => path !== folderPath);
+			} else {
+				return [...prev, folderPath];
+			}
+		});
+	};
+
+	// بروزرسانی ساختار درختی پوشه‌ها هنگام باز شدن مودال
+	useEffect(() => {
+		if (modalOpen) {
+			const folderTree = buildFolderTreeForModal(categories);
+			setFolderTreeForModal(folderTree);
+		}
+	}, [modalOpen, categories]);
+
+	const folderTree = useMemo(() => {
+		return buildFolderTree(categories);
+	}, [categories]);
+
 	// تابع جدید برای تغییر وضعیت کتگوری
 	const handleCategoryStateChange = (path, isExpanded) => {
 		setCategoryStates((prev) => ({
@@ -963,14 +1748,10 @@ const Categories = () => {
 		};
 	}, []);
 
-	const handleCreateCategory = async (categoryName, isWriting = false) => {
-		if (categoryName.trim()) {
+	const handleCreateCategory = async (categoryPath) => {
+		if (categoryPath.trim()) {
 			try {
-				// اضافه کردن پیشوند #W# برای حالت نوشتن
-				const finalName = isWriting
-					? `#W#${categoryName}`
-					: categoryName;
-				const requestBody = { name: finalName };
+				const requestBody = { name: categoryPath };
 				const response = await postData("leitner/decks/", requestBody);
 				setCategories((prev) => [...prev, response]);
 				setModalOpen(false);
@@ -978,6 +1759,9 @@ const Categories = () => {
 				setNewGroupName("");
 				setSelectedGroup(null);
 				setIsInGroup(false);
+				setCurrentStep("ENTER_NAME");
+				setSelectedPath("");
+				setSelectedParentPath("");
 				alert("دسته جدید با موفقیت ایجاد شد!");
 			} catch (err) {
 				console.error("Error creating category:", err);
@@ -1237,175 +2021,442 @@ const Categories = () => {
 				</h1>
 			</div>
 
-			{/* Categories List - نمایش ساختار درختی */}
 			<div className="p-4 text-right" dir="rtl">
-				{categoryTree.map((rootNode, index) => (
-					<CategoryTreeItem
+				{folderTree.map((rootNode, index) => (
+					<FolderTreeItem
 						key={`${rootNode.fullPath}-${index}`}
 						node={rootNode}
-						categoryStates={categoryStates}
-						onCategoryStateChange={handleCategoryStateChange}
+						expandedFolders={expandedFolders}
+						toggleFolder={toggleFolder}
 						onTap={handleNavigateToAddCard}
 						onDelete={handleDeleteCategory}
 						onEdit={handleEditCategory}
 						isAdmin={isAdmin}
-						folderHasVideo={folderHasVideo}
-						handleShowFolderVideo={handleShowFolderVideo}
+						folderVideos={folderVideos}
 						itemHasVideo={itemHasVideo}
 						handleShowItemVideo={handleShowItemVideo}
+						level={0} // سطح ریشه
 					/>
 				))}
 			</div>
 
-			{/* Modal for Creating New Category */}
 			{modalOpen && (
 				<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
-					<div className="bg-white rounded-lg p-6 w-[90%] max-w-md">
-						<h2 className="text-lg font-bold text-right text-gray-800 mb-4">
-							ایجاد دسته جدید
-							<span
-								className={`mr-2 text-white text-xs px-2 py-0.5 rounded ${
-									isWritingMode
-										? "bg-blue-500"
-										: "bg-yellow-600"
-								}`}
-							>
-								{isWritingMode ? "W" : "R"}
-							</span>
-						</h2>
+					<div className="bg-white rounded-2xl p-6 w-[90%] max-w-md max-h-[90vh] overflow-hidden flex flex-col">
+						{/* هدر مودال */}
+						<div className="flex items-center mb-4">
+							{currentStep === "SELECT_PATH" && (
+								<button
+									onClick={() => setCurrentStep("ENTER_NAME")}
+									className="p-2 rounded-full hover:bg-gray-100 text-blue-600"
+								>
+									<IoArrowBack size={20} />
+								</button>
+							)}
 
-						{/* Text Input for Category Name */}
-						<div className="mb-4">
-							<input
-								type="text"
-								placeholder="نام دسته"
-								value={newCategoryName}
-								onChange={(e) =>
-									setNewCategoryName(e.target.value)
-								}
-								className={`w-full p-3 bg-transparent border-2 rounded-xl text-right text-gray-800 placeholder-gray-400 focus:outline-none ${
-									isWritingMode
-										? "border-blue-500/50"
-										: "border-yellow-600/50"
-								}`}
-							/>
+							<div className="flex-1">
+								<h2 className="text-lg font-bold text-gray-800">
+									ایجاد فصل جدید
+								</h2>
+								<p className="text-sm text-blue-600">
+									{currentStep === "ENTER_NAME"
+										? "مرحله ۱: نام فصل"
+										: "مرحله ۲: انتخاب مسیر"}
+								</p>
+							</div>
 						</div>
 
-						{/* Checkbox for Group Selection */}
-						<div
-							className="flex items-center justify-end gap-2 mb-4 cursor-pointer"
-							onClick={() => setIsInGroup(!isInGroup)}
-						>
-							<input
-								type="checkbox"
-								checked={isInGroup}
-								onChange={(e) => setIsInGroup(e.target.checked)}
-								className={`w-4 h-4 cursor-pointer ${
-									isWritingMode
-										? "text-blue-600"
-										: "text-yellow-600"
-								}`}
-							/>
-							<span className="mr-2 text-gray-700">
-								اضافه کردن به گروه
-							</span>
-						</div>
+						{/* بدنه مودال */}
+						<div className="flex-1 overflow-y-auto">
+							{currentStep === "ENTER_NAME" ? (
+								// مرحله اول: وارد کردن نام فصل
+								<div className="bg-blue-50 rounded-xl p-6">
+									<div className="mb-6 text-center">
+										<p className="text-gray-700 font-medium">
+											نام فصل جدید را وارد کنید
+										</p>
+									</div>
 
-						{/* Group Selection Section */}
-						{isInGroup && (
-							<div className="mb-4">
-								{/* New Group Input */}
-								{!selectedGroup && (
-									<input
-										type="text"
-										placeholder="نام گروه جدید"
-										value={newGroupName}
-										onChange={(e) => {
-											setNewGroupName(e.target.value);
-											setSelectedGroup(null);
-										}}
-										className={`w-full p-3 mb-4 bg-transparent border-2 rounded-xl text-right text-gray-800 placeholder-gray-400 focus:outline-none ${
-											isWritingMode
-												? "border-blue-500/50"
-												: "border-yellow-600/50"
-										}`}
-									/>
-								)}
-
-								{/* Existing Groups List */}
-								<div className="max-h-[200px] overflow-y-auto border border-gray-300 rounded-lg">
-									{existingGroups.map((group) => (
-										<div
-											key={group}
-											className="flex items-center justify-end gap-2 p-2 hover:bg-gray-100 cursor-pointer"
-											onClick={() => {
-												setSelectedGroup(group);
-												setNewGroupName("");
-											}}
-										>
+									<div className="mb-6">
+										<div className="relative">
 											<input
-												type="radio"
-												checked={
-													selectedGroup === group
+												type="text"
+												value={newCategoryName}
+												onChange={(e) =>
+													setNewCategoryName(
+														e.target.value
+													)
 												}
-												onChange={() => {
-													setSelectedGroup(group);
-													setNewGroupName("");
-												}}
-												className={`w-4 h-4 ${
-													isWritingMode
-														? "text-blue-600"
-														: "text-yellow-600"
-												}`}
+												placeholder="نام فصل"
+												className="w-full p-3 pr-10 bg-white border border-gray-300 rounded-xl text-right focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 											/>
-											<span className="mr-2">
-												{group}
+											<div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-blue-600">
+												<AiOutlineEdit size={20} />
+											</div>
+										</div>
+									</div>
+
+									{/* انتخاب نوع فصل (Reading/Writing) */}
+									<div
+										className={`p-4 rounded-xl ${
+											isWritingMode
+												? "bg-red-50"
+												: "bg-green-50"
+										}`}
+									>
+										<p className="text-center font-medium mb-2">
+											نوع دسته:
+										</p>
+
+										<div className="flex items-center justify-between">
+											<span
+												className={`${
+													!isWritingMode
+														? "font-semibold text-green-700"
+														: "text-gray-500"
+												}`}
+											>
+												Reading
+											</span>
+
+											{/* کامپوننت سوییچ */}
+											<div
+												className={`relative inline-flex h-6 w-12 items-center rounded-full transition-colors ${
+													isWritingMode
+														? "bg-red-200"
+														: "bg-green-200"
+												}`}
+												onClick={() =>
+													setIsWritingMode(
+														!isWritingMode
+													)
+												}
+											>
+												<span
+													className={`inline-block h-5 w-5 transform rounded-full transition-transform ${
+														isWritingMode
+															? "translate-x-7 bg-red-500"
+															: "translate-x-1 bg-green-500"
+													}`}
+												/>
+											</div>
+
+											<span
+												className={`${
+													isWritingMode
+														? "font-semibold text-red-600"
+														: "text-gray-500"
+												}`}
+											>
+												Writing
 											</span>
 										</div>
-									))}
+									</div>
 								</div>
-							</div>
-						)}
+							) : (
+								// مرحله دوم: انتخاب مسیر
+								<div className="space-y-4">
+									{/* نمایش نام فصل انتخاب شده */}
+									<div className="bg-green-50 p-4 rounded-xl">
+										<div className="flex items-center">
+											<IoCheckmarkCircle
+												size={20}
+												className="text-green-600 ml-2"
+											/>
+											<span className="text-green-800 font-medium">
+												فصل: {newCategoryName}
+											</span>
+										</div>
+									</div>
 
-						{/* Action Buttons */}
+									<h3 className="font-semibold text-gray-800">
+										انتخاب مسیر:
+									</h3>
+
+									{/* فیلد ایجاد پوشه جدید */}
+									<div className="bg-amber-50 p-4 rounded-xl">
+										<div className="flex items-center mb-3">
+											<MdCreateNewFolder
+												size={20}
+												className="text-amber-600 ml-2"
+											/>
+											<span className="text-amber-800 font-medium">
+												ایجاد پوشه جدید
+											</span>
+										</div>
+
+										<div className="relative">
+											<input
+												type="text"
+												value={newGroupName}
+												onChange={(e) =>
+													setNewGroupName(
+														e.target.value
+													)
+												}
+												placeholder="نام پوشه جدید"
+												className="w-full p-3 pr-10 bg-white border border-gray-300 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+											/>
+											<div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-amber-600">
+												<MdDriveFileRenameOutline
+													size={20}
+												/>
+											</div>
+
+											{newGroupName.trim() && (
+												<button
+													onClick={() => {
+														if (
+															newGroupName.trim()
+														) {
+															// ایجاد مسیر جدید با توجه به مسیر والد انتخاب شده
+															const newPath =
+																selectedParentPath
+																	? `${selectedParentPath}/${newGroupName}`
+																	: newGroupName;
+
+															setSelectedPath(
+																newPath
+															);
+															setSelectedParentPath(
+																newPath
+															);
+															setNewGroupName("");
+
+															// به‌روزرسانی درخت پوشه‌ها
+															setFolderTreeForModal(
+																(prev) => {
+																	// ایجاد یک نود جدید
+																	const newNode =
+																		{
+																			path: newPath,
+																			displayName:
+																				newGroupName,
+																			children:
+																				[],
+																			level: selectedParentPath
+																				? selectedParentPath.split(
+																						"/"
+																				  )
+																						.length +
+																				  1
+																				: 1,
+																			isWriting:
+																				isWritingMode,
+																		};
+
+																	// کپی کردن درخت قبلی و اضافه کردن نود جدید
+																	const updatedTree =
+																		[
+																			...prev,
+																		];
+
+																	// اگر مسیر والد خالی است، به ریشه اضافه می‌شود
+																	if (
+																		!selectedParentPath
+																	) {
+																		updatedTree.push(
+																			newNode
+																		);
+																		return updatedTree;
+																	}
+
+																	// در غیر این صورت، به والد مربوطه اضافه می‌شود
+																	const findAndAddToParent =
+																		(
+																			nodes
+																		) => {
+																			for (
+																				let i = 0;
+																				i <
+																				nodes.length;
+																				i++
+																			) {
+																				if (
+																					nodes[
+																						i
+																					]
+																						.path ===
+																					selectedParentPath
+																				) {
+																					nodes[
+																						i
+																					].children.push(
+																						newNode
+																					);
+																					return true;
+																				}
+
+																				if (
+																					nodes[
+																						i
+																					]
+																						.children &&
+																					nodes[
+																						i
+																					]
+																						.children
+																						.length >
+																						0
+																				) {
+																					if (
+																						findAndAddToParent(
+																							nodes[
+																								i
+																							]
+																								.children
+																						)
+																					) {
+																						return true;
+																					}
+																				}
+																			}
+																			return false;
+																		};
+
+																	findAndAddToParent(
+																		updatedTree
+																	);
+																	return updatedTree;
+																}
+															);
+														}
+													}}
+													className="absolute left-2 top-1/2 transform -translate-y-1/2 bg-green-500 text-white p-1 rounded-full hover:bg-green-600"
+												>
+													<IoAdd size={20} />
+												</button>
+											)}
+										</div>
+
+										{selectedParentPath && (
+											<p className="text-sm text-gray-500 mt-1 text-right">
+												در مسیر: {selectedParentPath}
+											</p>
+										)}
+									</div>
+
+									{/* لیست پوشه‌ها با نمایش سلسله مراتبی و درختی */}
+									<FolderTreeForModal
+										folders={folderTreeForModal}
+										expandedFolders={expandedFoldersInModal}
+										toggleFolder={toggleFolderInModal}
+										selectedPath={selectedPath}
+										onSelectPath={(path) => {
+											setSelectedPath(path);
+											setSelectedParentPath(path);
+										}}
+										onSelectParentPath={(path) => {
+											setSelectedParentPath(path);
+										}}
+									/>
+
+									{/* نمایش مسیر انتخاب شده */}
+									{selectedPath && (
+										<div className="bg-blue-50 p-3 rounded-lg">
+											<div className="flex items-center">
+												<FaFolderOpen
+													size={18}
+													className="text-blue-600 ml-2"
+												/>
+												<span className="text-blue-700 text-sm">
+													مسیر انتخاب شده:{" "}
+													{selectedPath}
+												</span>
+											</div>
+										</div>
+									)}
+								</div>
+							)}
+						</div>
+
+						{/* دکمه‌های پایین مودال */}
 						<div className="flex justify-between mt-6">
-							<button
-								onClick={() => {
-									const finalGroupName =
-										newGroupName || selectedGroup;
-									const finalCategoryName =
-										isInGroup && finalGroupName
-											? `/${finalGroupName}/${newCategoryName}`
-											: newCategoryName;
+							{currentStep === "ENTER_NAME" ? (
+								<>
+									<button
+										onClick={() => {
+											if (newCategoryName.trim()) {
+												setCurrentStep("SELECT_PATH");
+											}
+										}}
+										disabled={!newCategoryName.trim()}
+										className={`px-4 py-2 rounded-lg flex items-center ${
+											newCategoryName.trim()
+												? "bg-blue-600 text-white hover:bg-blue-700"
+												: "bg-gray-300 text-gray-500 cursor-not-allowed"
+										}`}
+									>
+										<span>مرحله بعد</span>
+										<BsArrowRightShort
+											size={20}
+											className="mr-1"
+										/>
+									</button>
 
-									handleCreateCategory(
-										finalCategoryName,
-										isWritingMode
-									);
-								}}
-								disabled={!newCategoryName}
-								className={`px-6 py-2 rounded-lg ${
-									!newCategoryName
-										? "bg-gray-300 text-gray-500 cursor-not-allowed"
-										: isWritingMode
-										? "bg-blue-500 text-white hover:bg-blue-600"
-										: "bg-yellow-600 text-white hover:bg-yellow-700"
-								}`}
-							>
-								ایجاد
-							</button>
-							<button
-								onClick={() => {
-									setModalOpen(false);
-									setNewCategoryName("");
-									setNewGroupName("");
-									setSelectedGroup(null);
-									setIsInGroup(false);
-								}}
-								className="px-6 py-2 text-gray-500 hover:text-gray-700"
-							>
-								لغو
-							</button>
+									<button
+										onClick={() => {
+											setModalOpen(false);
+											setNewCategoryName("");
+											setNewGroupName("");
+											setSelectedGroup(null);
+											setIsInGroup(false);
+											setCurrentStep("ENTER_NAME");
+											setSelectedPath("");
+											setSelectedParentPath("");
+										}}
+										className="px-4 py-2 text-gray-600 hover:text-gray-800"
+									>
+										انصراف
+									</button>
+								</>
+							) : (
+								<>
+									<button
+										onClick={() => {
+											const basePath =
+												selectedPath.length > 0
+													? `/${selectedPath}/${newCategoryName}`
+													: newCategoryName;
+
+											// اضافه کردن پیشوند برای حالت نوشتن
+											const finalPath = isWritingMode
+												? `#W#${basePath}`
+												: basePath;
+
+											handleCreateCategory(finalPath);
+											setModalOpen(false);
+											setNewCategoryName("");
+											setNewGroupName("");
+											setSelectedGroup(null);
+											setIsInGroup(false);
+											setCurrentStep("ENTER_NAME");
+											setSelectedPath("");
+											setSelectedParentPath("");
+										}}
+										className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center"
+									>
+										<IoAdd size={18} className="ml-1" />
+										<span>ایجاد فصل</span>
+									</button>
+
+									<button
+										onClick={() => {
+											setModalOpen(false);
+											setNewCategoryName("");
+											setNewGroupName("");
+											setSelectedGroup(null);
+											setIsInGroup(false);
+											setCurrentStep("ENTER_NAME");
+											setSelectedPath("");
+											setSelectedParentPath("");
+										}}
+										className="px-4 py-2 text-gray-600 hover:text-gray-800"
+									>
+										انصراف
+									</button>
+								</>
+							)}
 						</div>
 					</div>
 				</div>
