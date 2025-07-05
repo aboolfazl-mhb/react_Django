@@ -215,13 +215,16 @@ const DeleteModal = ({ isOpen, onClose, onConfirm }) => {
 
 // تعریف کلاس CategoryNode برای ساختار درختی
 class CategoryNode {
-	constructor(name, fullPath, level, isWritingMode = false) {
-		this.name = name;
+	constructor(name, fullPath, level, isWritingMode) {
+		// اگر نام با #W# شروع می‌شود، آن را حذف کنید
+		this.name = name.startsWith("#W#") ? name.substring(3) : name;
 		this.fullPath = fullPath;
 		this.level = level;
 		this.isWritingMode = isWritingMode;
 		this.children = [];
 		this.categories = [];
+		// اضافه کردن فیلد جدید برای مشخص کردن فولدرهایی که باید پنهان شوند
+		this.shouldHide = name.startsWith("#W#");
 	}
 }
 
@@ -422,6 +425,43 @@ const CategoryTreeItem = ({
 	itemHasVideo,
 	handleShowItemVideo,
 }) => {
+	// اگر این نود باید پنهان شود، محتویات آن را مستقیماً نمایش می‌دهیم
+	if (node.shouldHide) {
+		return (
+			<>
+				{node.children.map((childNode, index) => (
+					<CategoryTreeItem
+						key={`${childNode.fullPath}-${index}`}
+						node={childNode}
+						categoryStates={categoryStates}
+						onCategoryStateChange={onCategoryStateChange}
+						onTap={onTap}
+						onDelete={onDelete}
+						onEdit={onEdit}
+						isAdmin={isAdmin}
+						folderHasVideo={folderHasVideo}
+						handleShowFolderVideo={handleShowFolderVideo}
+						itemHasVideo={itemHasVideo}
+						handleShowItemVideo={handleShowItemVideo}
+					/>
+				))}
+				{node.categories.map((category, index) => (
+					<CategoryItem
+						key={`${category.id}-${index}`}
+						category={category}
+						onTap={onTap}
+						onDelete={onDelete}
+						onEdit={onEdit}
+						isAdmin={isAdmin}
+						itemHasVideo={itemHasVideo}
+						handleShowItemVideo={handleShowItemVideo}
+						isDuplicate={true}
+					/>
+				))}
+			</>
+		);
+	}
+
 	const isExpanded = categoryStates[node.fullPath] || false;
 
 	// رنگ‌های مختلف برای Reading و Writing
@@ -657,58 +697,114 @@ const buildCategoryTree = (categories) => {
 		if (name.startsWith("/")) {
 			const parts = name.substring(1).split("/");
 			if (parts.length >= 2) {
-				const folderName = parts[0];
-				const categoryName = parts[1];
+				// اگر فولدر اول #W# است، به فولدر دوم اضافه می‌کنیم
+				if (isWriting && parts.length > 2) {
+					const secondFolderName = parts[1];
+					const categoryName = parts[parts.length - 1];
 
-				// کلید برای این پوشه
-				const folderKey = `${isWriting ? "W:" : "R:"}${folderName}`;
+					// کلید برای فولدر دوم
+					const folderKey = `W:${secondFolderName}`;
 
-				// اگر این پوشه قبلاً ایجاد نشده، آن را ایجاد کنید
-				if (!rootNodes[folderKey]) {
-					const node = new CategoryNode(
-						folderName,
-						folderKey,
-						0,
-						isWriting
-					);
-					rootNodes[folderKey] = node;
-					allNodes[folderKey] = node;
+					// اگر این فولدر قبلاً ایجاد نشده، آن را ایجاد کنید
+					if (!rootNodes[folderKey]) {
+						const node = new CategoryNode(
+							secondFolderName,
+							folderKey,
+							0,
+							isWriting
+						);
+						rootNodes[folderKey] = node;
+						allNodes[folderKey] = node;
+					}
+
+					// اضافه کردن کتگوری به فولدر
+					rootNodes[folderKey].categories.push({
+						...category,
+						name: originalName,
+					});
+				} else {
+					// رفتار معمولی برای فولدرهای غیر #W#
+					const folderName = parts[0];
+					const categoryName = parts[1];
+
+					// کلید برای این پوشه
+					const folderKey = `${isWriting ? "W:" : "R:"}${folderName}`;
+
+					// اگر این پوشه قبلاً ایجاد نشده، آن را ایجاد کنید
+					if (!rootNodes[folderKey]) {
+						const node = new CategoryNode(
+							folderName,
+							folderKey,
+							0,
+							isWriting
+						);
+						rootNodes[folderKey] = node;
+						allNodes[folderKey] = node;
+					}
+
+					// اضافه کردن کتگوری به پوشه
+					rootNodes[folderKey].categories.push({
+						...category,
+						name: originalName,
+					});
 				}
-
-				// اضافه کردن کتگوری به پوشه
-				rootNodes[folderKey].categories.push({
-					...category,
-					name: originalName, // حفظ نام اصلی با پیشوند #W# اگر وجود داشته باشد
-				});
 			}
 		}
 		// الگوی 2: group/name (بدون اسلش ابتدایی)
 		else if (name.includes("/")) {
 			const parts = name.split("/");
 			if (parts.length >= 2) {
-				const folderName = parts[0];
-				const categoryName = parts[1];
+				// اگر فولدر اول #W# است، به فولدر دوم اضافه می‌کنیم
+				if (isWriting && parts.length > 2) {
+					const secondFolderName = parts[1];
+					const categoryName = parts[parts.length - 1];
 
-				// کلید برای این پوشه
-				const folderKey = `${isWriting ? "W:" : "R:"}${folderName}`;
+					// کلید برای فولدر دوم
+					const folderKey = `W:${secondFolderName}`;
 
-				// اگر این پوشه قبلاً ایجاد نشده، آن را ایجاد کنید
-				if (!rootNodes[folderKey]) {
-					const node = new CategoryNode(
-						folderName,
-						folderKey,
-						0,
-						isWriting
-					);
-					rootNodes[folderKey] = node;
-					allNodes[folderKey] = node;
+					// اگر این فولدر قبلاً ایجاد نشده، آن را ایجاد کنید
+					if (!rootNodes[folderKey]) {
+						const node = new CategoryNode(
+							secondFolderName,
+							folderKey,
+							0,
+							isWriting
+						);
+						rootNodes[folderKey] = node;
+						allNodes[folderKey] = node;
+					}
+
+					// اضافه کردن کتگوری به فولدر
+					rootNodes[folderKey].categories.push({
+						...category,
+						name: originalName,
+					});
+				} else {
+					// رفتار معمولی برای فولدرهای غیر #W#
+					const folderName = parts[0];
+					const categoryName = parts[1];
+
+					// کلید برای این پوشه
+					const folderKey = `${isWriting ? "W:" : "R:"}${folderName}`;
+
+					// اگر این پوشه قبلاً ایجاد نشده، آن را ایجاد کنید
+					if (!rootNodes[folderKey]) {
+						const node = new CategoryNode(
+							folderName,
+							folderKey,
+							0,
+							isWriting
+						);
+						rootNodes[folderKey] = node;
+						allNodes[folderKey] = node;
+					}
+
+					// اضافه کردن کتگوری به پوشه
+					rootNodes[folderKey].categories.push({
+						...category,
+						name: originalName,
+					});
 				}
-
-				// اضافه کردن کتگوری به پوشه
-				rootNodes[folderKey].categories.push({
-					...category,
-					name: originalName, // حفظ نام اصلی با پیشوند #W# اگر وجود داشته باشد
-				});
 			}
 		}
 		// الگوی 3: name (بدون گروه)
@@ -731,7 +827,7 @@ const buildCategoryTree = (categories) => {
 			// اضافه کردن کتگوری به پوشه
 			rootNodes[folderKey].categories.push({
 				...category,
-				name: originalName, // حفظ نام اصلی با پیشوند #W# اگر وجود داشته باشد
+				name: originalName,
 			});
 		}
 	});
@@ -810,6 +906,8 @@ const Categories = () => {
 	const [expandedFolders, setExpandedFolders] = useState([]);
 	const [folderTreeForModal, setFolderTreeForModal] = useState([]);
 	const [expandedFoldersInModal, setExpandedFoldersInModal] = useState([]);
+	const [expandedFoldersInEditModal, setExpandedFoldersInEditModal] =
+		useState([]);
 
 	// کامپوننت درخت فولدر
 	const FolderTreeItem = ({
@@ -825,14 +923,55 @@ const Categories = () => {
 		handleShowItemVideo,
 		level = 0, // اضافه کردن پارامتر level برای تورفتگی
 	}) => {
+		if (node.shouldHide) {
+			return (
+				<>
+					{node.children.map((childNode, index) => (
+						<FolderTreeItem
+							key={`${childNode.fullPath}-${index}`}
+							node={childNode}
+							expandedFolders={expandedFolders}
+							toggleFolder={toggleFolder}
+							onTap={onTap}
+							onDelete={onDelete}
+							onEdit={onEdit}
+							isAdmin={isAdmin}
+							folderVideos={folderVideos}
+							itemHasVideo={itemHasVideo}
+							handleShowItemVideo={handleShowItemVideo}
+							level={level} // حفظ سطح فعلی برای زیرپوشه‌ها
+						/>
+					))}
+					{node.categories.map((category, index) => (
+						<CategoryItem
+							key={`${category.id}-${index}`}
+							category={category}
+							onTap={onTap}
+							onDelete={onDelete}
+							onEdit={onEdit}
+							isAdmin={isAdmin}
+							itemHasVideo={itemHasVideo}
+							handleShowItemVideo={handleShowItemVideo}
+						/>
+					))}
+				</>
+			);
+		}
+
 		const isExpanded = expandedFolders.includes(node.fullPath);
 
 		// تابع کمکی برای پاکسازی نام پوشه از پیشوندها
 		const cleanFolderName = (name) => {
+			// حذف پیشوند #W# اگر وجود داشته باشد
+			if (name.startsWith("#W#")) {
+				return name.substring(3);
+			}
+
 			// حذف پیشوند R: یا W:
 			if (name.startsWith("R:") || name.startsWith("W:")) {
 				return name.substring(2);
 			}
+
 			return name;
 		};
 
@@ -1144,7 +1283,9 @@ const Categories = () => {
 										: "text-gray-800"
 								}`}
 							>
-								{folder.displayName}
+								{folder.displayName.startsWith("#W#")
+									? folder.displayName.substring(3)
+									: folder.displayName}
 							</span>
 
 							{isSelected && (
@@ -1203,6 +1344,7 @@ const Categories = () => {
 
 		// تابع کمکی برای پاکسازی نام
 		const cleanName = (name) => {
+			// حذف پیشوند #W# اگر وجود داشته باشد
 			return isWritingMode(name) ? name.substring(3) : name;
 		};
 
@@ -1213,7 +1355,13 @@ const Categories = () => {
 			}
 
 			const parts = path.split("/");
-			const nodeName = parts[parts.length - 1];
+			let nodeName = parts[parts.length - 1];
+
+			// اگر نام پوشه با W: یا R: شروع می‌شود، آن را حذف کنید
+			if (nodeName.startsWith("W:") || nodeName.startsWith("R:")) {
+				nodeName = nodeName.substring(2);
+			}
+
 			const node = new CategoryNode(nodeName, path, level, isWriting);
 
 			allNodes[path] = node;
@@ -1481,7 +1629,9 @@ const Categories = () => {
 										: "text-gray-800"
 								}`}
 							>
-								{folder.displayName}
+								{folder.displayName.startsWith("#W#")
+									? folder.displayName.substring(3)
+									: folder.displayName}
 							</span>
 
 							{isSelected && (
@@ -1556,8 +1706,171 @@ const Categories = () => {
 		);
 	};
 
+	// کامپوننت آیتم پوشه برای مودال ویرایش
+	const FolderTreeItemForEditModal = ({
+		folder,
+		expandedFolders,
+		toggleFolder,
+		selectedPath,
+		onSelectPath,
+		isWritingMode,
+		level,
+	}) => {
+		const isExpanded = expandedFolders.includes(folder.path);
+		const isSelected = selectedPath === folder.path;
+
+		return (
+			<div className="folder-tree-item">
+				{/* سطر پوشه */}
+				<div
+					className={`flex items-center justify-between p-3 cursor-pointer transition-colors ${
+						isSelected ? "bg-blue-100" : "hover:bg-gray-100"
+					}`}
+					style={{
+						paddingRight: `${level * 16 + 8}px`,
+					}}
+					onClick={() => onSelectPath(folder.path)}
+				>
+					<div className="flex items-center">
+						<input
+							type="radio"
+							checked={isSelected}
+							onChange={() => onSelectPath(folder.path)}
+							className={`ml-2 ${
+								isWritingMode
+									? "text-blue-500"
+									: "text-yellow-600"
+							}`}
+							onClick={(e) => e.stopPropagation()}
+						/>
+					</div>
+
+					<div className="flex items-center flex-grow">
+						{/* آیکن باز/بسته کردن پوشه اگر زیرپوشه داشته باشد */}
+						{folder.children && folder.children.length > 0 && (
+							<button
+								onClick={(e) => {
+									e.stopPropagation();
+									toggleFolder(folder.path);
+								}}
+								className="p-1 text-gray-500 hover:text-gray-700"
+							>
+								{isExpanded ? (
+									<FaAngleUp size={16} />
+								) : (
+									<FaAngleDown size={16} />
+								)}
+							</button>
+						)}
+
+						{/* آیکن و نام پوشه */}
+						<div className="flex items-center flex-grow">
+							<span
+								className={`ml-2 ${
+									isSelected
+										? isWritingMode
+											? "text-blue-600"
+											: "text-yellow-600"
+										: isWritingMode
+										? "text-blue-500"
+										: "text-yellow-500"
+								}`}
+							>
+								<FaFolderOpen size={20} />
+							</span>
+
+							<span
+								className={`${
+									isSelected
+										? "font-medium text-blue-700"
+										: "text-gray-800"
+								}`}
+							>
+								{folder.displayName.startsWith("#W#")
+									? folder.displayName.substring(3)
+									: folder.displayName}
+							</span>
+						</div>
+					</div>
+				</div>
+
+				{/* زیرپوشه‌ها */}
+				{folder.children && folder.children.length > 0 && (
+					<div
+						className="overflow-hidden transition-all duration-300"
+						style={{
+							maxHeight: isExpanded ? "1000px" : "0",
+							opacity: isExpanded ? 1 : 0,
+							visibility: isExpanded ? "visible" : "hidden",
+						}}
+					>
+						{folder.children.map((childFolder) => (
+							<div
+								key={childFolder.path}
+								className="border-r-2 border-dashed mr-4 pr-4"
+								style={{
+									borderColor: childFolder.isWriting
+										? "#2196F3"
+										: "#D4AF37",
+								}}
+							>
+								<FolderTreeItemForEditModal
+									folder={childFolder}
+									expandedFolders={expandedFolders}
+									toggleFolder={toggleFolder}
+									selectedPath={selectedPath}
+									onSelectPath={onSelectPath}
+									isWritingMode={isWritingMode}
+									level={level + 1}
+								/>
+							</div>
+						))}
+					</div>
+				)}
+			</div>
+		);
+	};
+
+	// کامپوننت اصلی نمایش درخت پوشه‌ها در مودال ویرایش
+	const FolderTreeForEditModal = ({
+		folders,
+		expandedFolders,
+		toggleFolder,
+		selectedPath,
+		onSelectPath,
+		isWritingMode,
+	}) => {
+		return (
+			<div>
+				{folders.map((folder) => (
+					<FolderTreeItemForEditModal
+						key={folder.path}
+						folder={folder}
+						expandedFolders={expandedFolders}
+						toggleFolder={toggleFolder}
+						selectedPath={selectedPath}
+						onSelectPath={onSelectPath}
+						isWritingMode={isWritingMode}
+						level={0}
+					/>
+				))}
+			</div>
+		);
+	};
+
 	const toggleFolderInModal = (folderPath) => {
 		setExpandedFoldersInModal((prev) => {
+			if (prev.includes(folderPath)) {
+				return prev.filter((path) => path !== folderPath);
+			} else {
+				return [...prev, folderPath];
+			}
+		});
+	};
+
+	// تابع باز و بسته کردن پوشه‌ها در مودال ویرایش
+	const toggleFolderInEditModal = (folderPath) => {
+		setExpandedFoldersInEditModal((prev) => {
 			if (prev.includes(folderPath)) {
 				return prev.filter((path) => path !== folderPath);
 			} else {
@@ -1573,6 +1886,23 @@ const Categories = () => {
 			setFolderTreeForModal(folderTree);
 		}
 	}, [modalOpen, categories]);
+
+	useEffect(() => {
+		if (showEditModal && editingCategory) {
+			const folderTree = buildFolderTreeForModal(categories);
+			setFolderTreeForModal(folderTree);
+
+			// تنظیم مسیر اولیه بر اساس مسیر فعلی فصل
+			const currentPath = editingCategory.name;
+			if (currentPath.includes("/")) {
+				const pathParts = currentPath.split("/");
+				pathParts.pop(); // حذف نام فصل
+				setSelectedGroupForEdit(pathParts.join("/"));
+			} else {
+				setSelectedGroupForEdit("");
+			}
+		}
+	}, [showEditModal, editingCategory, categories]);
 
 	const folderTree = useMemo(() => {
 		return buildFolderTree(categories);
@@ -2475,9 +2805,9 @@ const Categories = () => {
 			{/* Edit Modal */}
 			{showEditModal && editingCategory && (
 				<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
-					<div className="bg-white rounded-lg p-6 w-[90%] max-w-md">
-						<h2 className="text-lg font-bold text-right text-gray-800 mb-4 flex items-center justify-between">
-							<span>ویرایش گروه فصل</span>
+					<div className="bg-white rounded-2xl p-6 w-[90%] max-w-md max-h-[90vh] overflow-hidden flex flex-col">
+						{/* هدر مودال */}
+						<div className="flex items-center justify-between mb-4">
 							<span
 								className={`text-white text-xs px-2 py-0.5 rounded ${
 									editingCategory.isWritingMode
@@ -2487,78 +2817,213 @@ const Categories = () => {
 							>
 								{editingCategory.isWritingMode ? "W" : "R"}
 							</span>
-						</h2>
+							<h2 className="text-lg font-bold text-gray-800">
+								ویرایش فصل
+							</h2>
+						</div>
 
-						{/* Group Selection Section */}
-						<div className="mb-4">
-							<p className="text-right mb-2">:انتخاب گروه</p>
-
-							{/* New Group Input */}
-							{!selectedGroupForEdit && (
-								<input
-									type="text"
-									placeholder="نام گروه جدید"
-									value={newGroupNameForEdit}
-									onChange={(e) => {
-										setNewGroupNameForEdit(e.target.value);
-										setSelectedGroupForEdit(null);
-									}}
-									className={`w-full p-3 mb-4 bg-transparent border-2 rounded-xl text-right ${
-										editingCategory.isWritingMode
-											? "border-blue-500/50"
-											: "border-yellow-600/50"
-									}`}
-								/>
-							)}
-
-							{/* Existing Groups List */}
-							<div className="max-h-[200px] overflow-y-auto border border-gray-300 rounded-lg">
-								{existingGroups.map((group) => (
-									<div
-										key={group}
-										className="flex items-center justify-end gap-2 p-2 hover:bg-gray-100 cursor-pointer"
-										onClick={() => {
-											setSelectedGroupForEdit(group);
-											setNewGroupNameForEdit("");
-										}}
-									>
-										<input
-											type="radio"
-											checked={
-												selectedGroupForEdit === group
-											}
-											onChange={() => {
-												setSelectedGroupForEdit(group);
-												setNewGroupNameForEdit("");
-											}}
-											className={`ml-2 ${
-												editingCategory.isWritingMode
-													? "text-blue-500"
-													: "text-yellow-600"
-											}`}
-										/>
-										<span>{group}</span>
-									</div>
-								))}
+						{/* اطلاعات فصل فعلی */}
+						<div className="bg-gray-50 p-4 rounded-xl mb-4">
+							<div className="flex items-center justify-end mb-2">
+								<span className="font-medium text-gray-700 ml-2">
+									:نام فصل
+								</span>
+								<div className="flex-1 text-right">
+									{editingCategory.name.split("/").pop()}
+								</div>
+							</div>
+							<div className="flex items-center justify-end">
+								<span className="font-medium text-gray-700 ml-2">
+									:مسیر فعلی
+								</span>
+								<div className="flex-1 text-right text-gray-500 text-sm">
+									{editingCategory.name.includes("/")
+										? editingCategory.name.substring(
+												0,
+												editingCategory.name.lastIndexOf(
+													"/"
+												)
+										  )
+										: "بدون مسیر"}
+								</div>
 							</div>
 						</div>
 
-						{/* Action Buttons */}
-						<div className="flex justify-between mt-6">
+						{/* بدنه مودال */}
+						<div className="flex-1 overflow-y-auto">
+							<div className="mb-4">
+								<h3 className="text-right mb-2 font-medium text-gray-800">
+									انتخاب مسیر جدید:
+								</h3>
+
+								{/* ایجاد پوشه جدید */}
+								<div className="bg-amber-50 p-4 rounded-xl mb-4">
+									<div className="flex items-center mb-3">
+										<MdCreateNewFolder
+											size={20}
+											className="text-amber-600 ml-2"
+										/>
+										<span className="text-amber-800 font-medium">
+											ایجاد پوشه جدید
+										</span>
+									</div>
+
+									<div className="relative">
+										<input
+											type="text"
+											value={newGroupNameForEdit}
+											onChange={(e) =>
+												setNewGroupNameForEdit(
+													e.target.value
+												)
+											}
+											placeholder="نام پوشه جدید"
+											className="w-full p-3 pr-10 bg-white border border-gray-300 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+										/>
+										<div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-amber-600">
+											<MdDriveFileRenameOutline
+												size={20}
+											/>
+										</div>
+
+										{newGroupNameForEdit.trim() && (
+											<button
+												onClick={() => {
+													if (
+														newGroupNameForEdit.trim()
+													) {
+														// ایجاد مسیر جدید با توجه به مسیر والد انتخاب شده
+														const newPath =
+															selectedGroupForEdit
+																? `${selectedGroupForEdit}/${newGroupNameForEdit}`
+																: newGroupNameForEdit;
+
+														setSelectedGroupForEdit(
+															newPath
+														);
+														setNewGroupNameForEdit(
+															""
+														);
+													}
+												}}
+												className="absolute left-2 top-1/2 transform -translate-y-1/2 bg-green-500 text-white p-1 rounded-full hover:bg-green-600"
+											>
+												<IoAdd size={20} />
+											</button>
+										)}
+									</div>
+
+									{selectedGroupForEdit && (
+										<p className="text-sm text-gray-500 mt-1 text-right">
+											در مسیر: {selectedGroupForEdit}
+										</p>
+									)}
+								</div>
+
+								{/* نمایش ساختار درختی پوشه‌ها */}
+								<div className="bg-white border border-gray-200 rounded-xl shadow-sm max-h-60 overflow-y-auto">
+									{/* گزینه بدون پوشه */}
+									<div
+										className={`flex items-center justify-between p-3 hover:bg-gray-100 cursor-pointer ${
+											selectedGroupForEdit === ""
+												? "bg-blue-50"
+												: ""
+										}`}
+										onClick={() =>
+											setSelectedGroupForEdit("")
+										}
+									>
+										<div className="flex items-center">
+											<input
+												type="radio"
+												checked={
+													selectedGroupForEdit === ""
+												}
+												onChange={() =>
+													setSelectedGroupForEdit("")
+												}
+												className={`ml-2 ${
+													editingCategory.isWritingMode
+														? "text-blue-500"
+														: "text-yellow-600"
+												}`}
+											/>
+										</div>
+										<div className="flex items-center">
+											<FaFolderOpen
+												className={`ml-2 ${
+													editingCategory.isWritingMode
+														? "text-blue-600"
+														: "text-yellow-600"
+												}`}
+											/>
+											<span className="text-gray-800">
+												ریشه (بدون پوشه)
+											</span>
+										</div>
+									</div>
+
+									{/* ساختار درختی پوشه‌ها */}
+									<FolderTreeForEditModal
+										folders={folderTreeForModal}
+										expandedFolders={expandedFoldersInModal}
+										toggleFolder={toggleFolderInModal}
+										selectedPath={selectedGroupForEdit}
+										onSelectPath={(path) =>
+											setSelectedGroupForEdit(path)
+										}
+										isWritingMode={
+											editingCategory.isWritingMode
+										}
+									/>
+								</div>
+							</div>
+						</div>
+
+						{/* نمایش مسیر انتخاب شده */}
+						{selectedGroupForEdit !== null && (
+							<div className="bg-blue-50 p-3 rounded-lg mb-4">
+								<div className="flex items-center">
+									<FaFolderOpen
+										size={18}
+										className={`ml-2 ${
+											editingCategory.isWritingMode
+												? "text-blue-600"
+												: "text-yellow-600"
+										}`}
+									/>
+									<span className="text-blue-700 text-sm">
+										مسیر انتخاب شده:{" "}
+										{selectedGroupForEdit || "بدون پوشه"}
+									</span>
+								</div>
+							</div>
+						)}
+
+						{/* دکمه‌های پایین مودال */}
+						<div className="flex justify-between mt-4">
 							<button
 								onClick={() => {
-									const finalGroupName =
-										newGroupNameForEdit ||
-										selectedGroupForEdit;
-									const currentName =
-										editingCategory.originalName;
+									// ساخت نام نهایی با ترکیب مسیر و نام فعلی فصل
+									const categoryName = editingCategory.name
+										.split("/")
+										.pop();
+									const finalPath = selectedGroupForEdit
+										? `${selectedGroupForEdit}/${categoryName}`
+										: categoryName;
+
+									// اضافه کردن پیشوند برای حالت نوشتن
+									const finalPathWithPrefix =
+										editingCategory.isWritingMode
+											? `#W#${finalPath}`
+											: finalPath;
 
 									handleEdit(
 										editingCategory.id,
-										editingCategory.name,
-										currentName,
-										finalGroupName,
-										finalGroupName != null
+										finalPathWithPrefix,
+										editingCategory.originalName,
+										selectedGroupForEdit,
+										true
 									);
 								}}
 								className={`px-6 py-2 text-white rounded-lg ${
