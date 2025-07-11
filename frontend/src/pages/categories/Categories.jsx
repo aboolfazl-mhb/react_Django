@@ -1102,7 +1102,7 @@ const Categories = () => {
 									{/* نمایش تعداد کتگوری‌ها */}
 									{totalCategories > 0 && (
 										<span className="text-gray-600 text-xs">
-											{totalCategories} فصل
+											{totalCategories} decks
 										</span>
 									)}
 								</div>
@@ -2302,28 +2302,9 @@ const Categories = () => {
 										setModalOpen(true);
 									}}
 								>
-									<span>ساخت دسته جدید مرور لغت</span>
+									<span>ساخت دسته جدید</span>
 									<div className="flex items-center">
 										<AiOutlinePlus />
-										<span className="bg-yellow-600 text-white text-xs font-bold ml-1 px-1.5 rounded">
-											R
-										</span>
-									</div>
-								</button>
-								<button
-									className="flex items-center justify-end gap-x-2 w-full px-3 py-2 text-gray-800 hover:bg-gray-200 rounded-lg"
-									onClick={() => {
-										setMenuOpen(false);
-										setIsWritingMode(true); // حالت نوشتن
-										setModalOpen(true);
-									}}
-								>
-									<span>ساخت دسته جدید املای کلمات</span>
-									<div className="flex items-center">
-										<AiOutlinePlus />
-										<span className="bg-blue-500 text-white text-xs font-bold ml-1 px-1.5 rounded">
-											W
-										</span>
 									</div>
 								</button>
 								<button
@@ -2446,7 +2427,7 @@ const Categories = () => {
 														: "text-gray-500"
 												}`}
 											>
-												Reading
+												مرور لغت
 											</span>
 
 											{/* کامپوننت سوییچ */}
@@ -2478,7 +2459,7 @@ const Categories = () => {
 														: "text-gray-500"
 												}`}
 											>
-												Writing
+												املای کلمات
 											</span>
 										</div>
 									</div>

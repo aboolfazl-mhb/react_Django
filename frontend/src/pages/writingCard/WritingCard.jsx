@@ -236,7 +236,7 @@ const ProgressBar = ({ current, total }) => {
 			{/* Counter Text */}
 			<div className="absolute top-0 left-0 w-full h-full flex items-center justify-center">
 				<div className="bg-white bg-opacity-90 px-2 py-0.5 rounded-md text-xs font-medium text-blue-600 border border-blue-100">
-					{current} از {total}
+					{current} of {total}
 				</div>
 			</div>
 		</div>
@@ -1479,7 +1479,7 @@ function WritingCard() {
 						{/* Title */}
 						<div className="flex items-center">
 							<h1 className="text-xl text-gray-800">
-								کارت تمرین املا
+								Spelling Practice Card
 							</h1>
 						</div>
 					</div>
@@ -1538,7 +1538,7 @@ function WritingCard() {
 							<input
 								ref={inputRef}
 								type="text"
-								placeholder="کلمه انگلیسی را بنویسید..."
+								placeholder="Enter English word here..."
 								value={userInput}
 								onChange={(e) => setUserInput(e.target.value)}
 								className="w-full p-3 border border-gray-300 rounded-lg mb-4 text-center"
@@ -1561,7 +1561,6 @@ function WritingCard() {
 							<div className="mb-6 w-full">
 								<div className="bg-gray-100 rounded-lg p-3 text-center mb-4">
 									<p className="text-gray-700">
-										کلمه انگلیسی:{" "}
 										<span
 											className="font-bold"
 											style={{
@@ -1575,7 +1574,6 @@ function WritingCard() {
 										</span>
 									</p>
 									<p className="text-gray-700">
-										کلمه فارسی:{" "}
 										<span
 											className="font-bold"
 											style={{
@@ -1591,7 +1589,7 @@ function WritingCard() {
 								</div>
 
 								<p className="text-center mb-3">
-									مقایسه کاراکتر به کاراکتر
+									Character by Character Comparison
 								</p>
 
 								<div className="flex justify-center gap-2 mb-6 flex-wrap">
@@ -1659,14 +1657,27 @@ function WritingCard() {
 
 								<div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-center">
 									<p className="font-bold mb-1">
-										دقت: {accuracyData.accuracy}%
+										Accuracy: {accuracyData.accuracy}%
 									</p>
 									<p className="text-sm">
-										{accuracyData.correctChars} از{" "}
-										{accuracyData.totalChars} کاراکتر صحیح
-										{accuracyData.accuracy < 70 && (
+										{accuracyData.correctChars} of{" "}
+										{accuracyData.totalChars} characters
+										correct
+										{accuracyData.accuracy >= 100 ? (
 											<span className="block mt-1">
-												🙁 قابل قبول نیست
+												Excellent! 🎉
+											</span>
+										) : accuracyData.accuracy >= 80 ? (
+											<span className="block mt-1">
+												Good! Almost perfect 👍
+											</span>
+										) : accuracyData.accuracy >= 60 ? (
+											<span className="block mt-1">
+												Not acceptable 🥲
+											</span>
+										) : (
+											<span className="block mt-1">
+												Need more practice 💪
 											</span>
 										)}
 									</p>

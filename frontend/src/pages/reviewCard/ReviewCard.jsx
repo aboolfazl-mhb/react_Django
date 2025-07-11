@@ -201,19 +201,29 @@ const AudioPlayer = ({ audioUrl }) => {
 	return (
 		<button
 			onClick={togglePlay}
-			className="p-5 rounded-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white transition-all shadow-lg flex items-center justify-center gap-2"
+			className="p-4 rounded-full bg-blue-500 hover:bg-blue-600 text-white transition-all shadow-md flex items-center justify-center"
+			style={{
+				width: "200px",
+				height: "56px",
+			}}
 		>
-			{isPlaying ? (
-				<div className="flex items-center">
-					<MdPause size={28} />
-					<span className="mr-2 text-lg">توقف صدا</span>
-				</div>
-			) : (
-				<div className="flex items-center">
-					<MdPlayArrow size={28} />
-					<span className="mr-2 text-lg">پخش صدا</span>
-				</div>
-			)}
+			<div className="flex items-center">
+				{isPlaying ? (
+					<>
+						<MdPause size={24} />
+						<span className="mr-2 text-base font-medium">
+							توقف صدا
+						</span>
+					</>
+				) : (
+					<>
+						<MdPlayArrow size={24} />
+						<span className="mr-2 text-base font-medium">
+							پخش صدا
+						</span>
+					</>
+				)}
+			</div>
 		</button>
 	);
 };
@@ -251,7 +261,7 @@ const ProgressBar = ({ current, total }) => {
 			{/* Counter Text */}
 			<div className="absolute top-0 left-0 w-full h-full flex items-center justify-center">
 				<div className="bg-white bg-opacity-90 px-2 py-0.5 rounded-md text-xs font-medium text-blue-600 border border-blue-100">
-					{current} از {total}
+					{current} of {total}
 				</div>
 			</div>
 		</div>
@@ -1229,7 +1239,7 @@ function ReviewCard() {
 						{/* Title */}
 						<div className="flex items-center">
 							<h1 className="text-xl mr-4 text-gray-800">
-								بررسی کارت
+								Review Card
 							</h1>
 						</div>
 					</div>
@@ -1239,176 +1249,243 @@ function ReviewCard() {
 			{/* Main Card */}
 			<div className="flex-1 flex items-center justify-center p-4 bg-gray-100">
 				<div
-					className="w-full max-w-5xl bg-white rounded-xl shadow-lg overflow-hidden"
-					onClick={handleCardFlip}
-					style={{
-						backgroundColor: isFlipped
-							? isReversed
-								? cardAppearance.frontColor
-								: cardAppearance.backColor
-							: isReversed
-							? cardAppearance.backColor
-							: cardAppearance.frontColor,
-					}}
+					className="w-full max-w-4xl h-[60vh]"
+					style={{ perspective: "1000px" }}
 				>
-					<div className="relative w-full h-full p-6 md:p-8 flex flex-col items-center justify-between cursor-pointer">
-						{currentCard && (
-							<>
-								{/* Top Section - Text Content with improved styling */}
-								<div className="w-full text-center mb-6">
-									<div
-										className="text-2xl md:text-3xl text-gray-700 leading-relaxed"
-										style={{
-											fontSize: isFlipped
-												? isReversed
-													? `${
-															cardAppearance.frontTextSize *
-															2
-													  }rem`
-													: `${
-															cardAppearance.backTextSize *
-															2
-													  }rem`
-												: isReversed
-												? `${
-														cardAppearance.backTextSize *
-														2
-												  }rem`
-												: `${
-														cardAppearance.frontTextSize *
-														2
-												  }rem`,
-										}}
-										dangerouslySetInnerHTML={{
-											__html: isFlipped
-												? isReversed
-													? currentCard.card
-															.front_grammar
-													: currentCard.card
-															.back_grammar
-												: isReversed
-												? currentCard.card.back_grammar
-												: currentCard.card
-														.front_grammar,
-										}}
-									/>
-								</div>
+					<div
+						className="w-full h-full relative transition-transform duration-700"
+						style={{
+							transformStyle: "preserve-3d",
+							transform: isFlipped
+								? "rotateY(180deg)"
+								: "rotateY(0deg)",
+						}}
+						onClick={handleCardFlip}
+					>
+						{/* Front Side */}
+						<div
+							className="absolute w-full h-full rounded-xl shadow-lg overflow-hidden"
+							style={{
+								backgroundColor: isReversed
+									? cardAppearance.backColor
+									: cardAppearance.frontColor,
+								backfaceVisibility: "hidden",
+							}}
+						>
+							<div className="relative w-full h-full p-8 flex flex-col items-center justify-between">
+								{currentCard && (
+									<>
+										{/* Text Content */}
+										<div className="w-full text-center mb-6 overflow-auto max-h-[40%]">
+											<div
+												className="text-2xl md:text-4xl text-gray-800 leading-relaxed"
+												style={{
+													fontSize: isReversed
+														? `${
+																cardAppearance.backTextSize *
+																2.5
+														  }rem`
+														: `${
+																cardAppearance.frontTextSize *
+																2.5
+														  }rem`,
+													fontWeight: "500",
+												}}
+												dangerouslySetInnerHTML={{
+													__html: isReversed
+														? currentCard.card
+																.back_grammar
+														: currentCard.card
+																.front_grammar,
+												}}
+											/>
+										</div>
 
-								{/* Middle Section - Image (unchanged) */}
-								<div className="flex-grow flex items-center justify-center w-full my-4">
-									{isFlipped
-										? isReversed
-											? currentCard.card.front_photo && (
-													<div className="w-full flex justify-center">
-														<img
-															src={convertToHttps(
-																currentCard.card
-																	.front_photo
-															)}
-															alt="Card"
-															className="max-h-64 md:max-h-96 object-contain rounded-lg"
-														/>
-													</div>
-											  )
-											: currentCard.card.back_photo && (
-													<div className="w-full flex justify-center">
-														<img
-															src={convertToHttps(
-																currentCard.card
-																	.back_photo
-															)}
-															alt="Card"
-															className="max-h-64 md:max-h-96 object-contain rounded-lg"
-														/>
-													</div>
-											  )
-										: isReversed
-										? currentCard.card.back_photo && (
-												<div className="w-full flex justify-center">
-													<img
-														src={convertToHttps(
-															currentCard.card
-																.back_photo
-														)}
-														alt="Card"
-														className="max-h-64 md:max-h-96 object-contain rounded-lg"
-													/>
-												</div>
-										  )
-										: currentCard.card.front_photo && (
-												<div className="w-full flex justify-center">
-													<img
-														src={convertToHttps(
-															currentCard.card
-																.front_photo
-														)}
-														alt="Card"
-														className="max-h-64 md:max-h-96 object-contain rounded-lg"
-													/>
-												</div>
-										  )}
-								</div>
-
-								{/* Bottom Section - Audio Player (unchanged) */}
-								<div className="w-full mt-6">
-									<div className="flex justify-center">
-										{isFlipped
-											? isReversed
+										{/* Image */}
+										<div className="flex-grow flex items-center justify-center w-full my-4 max-h-[40%]">
+											{isReversed
 												? currentCard.card
-														.front_voice && (
-														<div className="audio-player-container">
-															<AudioPlayer
-																audioUrl={convertToHttps(
+														.back_photo && (
+														<div className="w-full flex justify-center">
+															<img
+																src={convertToHttps(
 																	currentCard
 																		.card
-																		.front_voice
+																		.back_photo
 																)}
+																alt="Card"
+																className="max-h-full object-contain rounded-lg"
 															/>
 														</div>
 												  )
 												: currentCard.card
-														.back_voice && (
-														<div className="audio-player-container">
-															<AudioPlayer
-																audioUrl={convertToHttps(
+														.front_photo && (
+														<div className="w-full flex justify-center">
+															<img
+																src={convertToHttps(
 																	currentCard
 																		.card
-																		.back_voice
+																		.front_photo
 																)}
+																alt="Card"
+																className="max-h-full object-contain rounded-lg"
+															/>
+														</div>
+												  )}
+										</div>
+
+										{/* Audio Player */}
+										<div className="w-full mt-auto pt-4">
+											<div className="flex justify-center">
+												{isReversed
+													? currentCard.card
+															.back_voice && (
+															<div className="audio-player-container">
+																<AudioPlayer
+																	audioUrl={convertToHttps(
+																		currentCard
+																			.card
+																			.back_voice
+																	)}
+																/>
+															</div>
+													  )
+													: currentCard.card
+															.front_voice && (
+															<div className="audio-player-container">
+																<AudioPlayer
+																	audioUrl={convertToHttps(
+																		currentCard
+																			.card
+																			.front_voice
+																	)}
+																/>
+															</div>
+													  )}
+											</div>
+										</div>
+
+										{/* Flip Indicator */}
+										<div className="absolute bottom-3 right-3 text-gray-500 text-sm bg-white bg-opacity-70 px-2 py-1 rounded-md">
+											برای مشاهده پشت کارت کلیک کنید
+										</div>
+									</>
+								)}
+							</div>
+						</div>
+
+						{/* Back Side */}
+						<div
+							className="absolute w-full h-full rounded-xl shadow-lg overflow-hidden"
+							style={{
+								backgroundColor: isReversed
+									? cardAppearance.frontColor
+									: cardAppearance.backColor,
+								backfaceVisibility: "hidden",
+								transform: "rotateY(180deg)",
+							}}
+						>
+							<div className="relative w-full h-full p-8 flex flex-col items-center justify-between">
+								{currentCard && (
+									<>
+										{/* Text Content */}
+										<div className="w-full text-center mb-6 overflow-auto max-h-[40%]">
+											<div
+												className="text-2xl md:text-4xl text-gray-800 leading-relaxed"
+												style={{
+													fontSize: isReversed
+														? `${
+																cardAppearance.frontTextSize *
+																2.5
+														  }rem`
+														: `${
+																cardAppearance.backTextSize *
+																2.5
+														  }rem`,
+													fontWeight: "500",
+												}}
+												dangerouslySetInnerHTML={{
+													__html: isReversed
+														? currentCard.card
+																.front_grammar
+														: currentCard.card
+																.back_grammar,
+												}}
+											/>
+										</div>
+
+										{/* Image */}
+										<div className="flex-grow flex items-center justify-center w-full my-4 max-h-[40%]">
+											{isReversed
+												? currentCard.card
+														.front_photo && (
+														<div className="w-full flex justify-center">
+															<img
+																src={convertToHttps(
+																	currentCard
+																		.card
+																		.front_photo
+																)}
+																alt="Card"
+																className="max-h-full object-contain rounded-lg"
 															/>
 														</div>
 												  )
-											: isReversed
-											? currentCard.card.back_voice && (
-													<div className="audio-player-container">
-														<AudioPlayer
-															audioUrl={convertToHttps(
-																currentCard.card
-																	.back_voice
-															)}
-														/>
-													</div>
-											  )
-											: currentCard.card.front_voice && (
-													<div className="audio-player-container">
-														<AudioPlayer
-															audioUrl={convertToHttps(
-																currentCard.card
-																	.front_voice
-															)}
-														/>
-													</div>
-											  )}
-									</div>
-								</div>
+												: currentCard.card
+														.back_photo && (
+														<div className="w-full flex justify-center">
+															<img
+																src={convertToHttps(
+																	currentCard
+																		.card
+																		.back_photo
+																)}
+																alt="Card"
+																className="max-h-full object-contain rounded-lg"
+															/>
+														</div>
+												  )}
+										</div>
 
-								{/* Card Flip Indicator (unchanged) */}
-								<div className="absolute bottom-2 right-2 text-gray-400 text-sm">
-									برای مشاهده {isFlipped ? "روی" : "پشت"} کارت
-									کلیک کنید
-								</div>
-							</>
-						)}
+										{/* Audio Player */}
+										<div className="w-full mt-auto pt-4">
+											<div className="flex justify-center">
+												{isReversed
+													? currentCard.card
+															.front_voice && (
+															<div className="audio-player-container">
+																<AudioPlayer
+																	audioUrl={convertToHttps(
+																		currentCard
+																			.card
+																			.front_voice
+																	)}
+																/>
+															</div>
+													  )
+													: currentCard.card
+															.back_voice && (
+															<div className="audio-player-container">
+																<AudioPlayer
+																	audioUrl={convertToHttps(
+																		currentCard
+																			.card
+																			.back_voice
+																	)}
+																/>
+															</div>
+													  )}
+											</div>
+										</div>
+
+										{/* Flip Indicator */}
+										<div className="absolute bottom-3 right-3 text-gray-500 text-sm bg-white bg-opacity-70 px-2 py-1 rounded-md">
+											برای مشاهده روی کارت کلیک کنید
+										</div>
+									</>
+								)}
+							</div>
+						</div>
 					</div>
 				</div>
 			</div>
