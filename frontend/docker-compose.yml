@@ -17,14 +17,35 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=web_net"
-      - "traefik.http.routers.frontend.entrypoints=http"
-      - "traefik.http.routers.frontend.rule=Host(`flashcardleitner.com`)"
-      - "traefik.http.routers.frontend.service=frontend-secure"
-      - "traefik.http.routers.frontend.middlewares=https-redirect"
-      - "traefik.http.routers.frontend-secure.entrypoints=https"
-      - "traefik.http.routers.frontend-secure.rule=Host(`flashcardleitner.com`)"
-      - "traefik.http.routers.frontend-secure.tls=true"
-      - "traefik.http.routers.frontend-secure.tls.options=default"
-      - "traefik.http.routers.frontend-secure.tls.certresolver=mycert"
-      - "traefik.http.routers.frontend-secure.service=frontend-secure"
-      - "traefik.http.services.frontend-secure.loadbalancer.server.port=3006"
+
+      # HTTP configuration for the .ir domain with redirect to HTTPS
+      - "traefik.http.routers.frontend-ir.entrypoints=http"
+      - "traefik.http.routers.frontend-ir.rule=Host(`flashcardleitner.ir`)"
+      - "traefik.http.routers.frontend-ir.middlewares=https-redirect"
+      - "traefik.http.routers.frontend-ir.service=frontend"
+
+      # HTTPS configuration for the .ir domain
+      - "traefik.http.routers.frontend-secure-ir.entrypoints=https"
+      - "traefik.http.routers.frontend-secure-ir.rule=Host(`flashcardleitner.ir`)"
+      - "traefik.http.routers.frontend-secure-ir.tls=true" # TLS without certresolver
+      - "traefik.http.routers.frontend-secure-ir.service=frontend"
+
+      # HTTP configuration for the .com domain with redirect to HTTPS
+      - "traefik.http.routers.frontend-com.entrypoints=http"
+      - "traefik.http.routers.frontend-com.rule=Host(`flashcardleitner.com`)"
+      - "traefik.http.routers.frontend-com.middlewares=https-redirect"
+      - "traefik.http.routers.frontend-com.service=frontend"
+
+      # HTTPS configuration for the .com domain
+      - "traefik.http.routers.frontend-secure-com.entrypoints=https"
+      - "traefik.http.routers.frontend-secure-com.rule=Host(`flashcardleitner.com`)"
+      - "traefik.http.routers.frontend-secure-com.tls=true" # TLS without certresolver
+      - "traefik.http.routers.frontend-secure-com.service=frontend"
+
+      # Middleware for HTTP to HTTPS redirection
+      - "traefik.http.middlewares.https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.https-redirect.redirectscheme.permanent=true"
+
+      # Service definition - all routers point to port 3006 (based on original config; adjust if needed)
+      - "traefik.http.services.frontend.loadbalancer.server.port=3006"
+
