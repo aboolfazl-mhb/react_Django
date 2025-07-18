@@ -1,253 +1,195 @@
 import React, { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { getData, postData } from "../../services/api";
+import { useNavigate } from "react-router-dom";
 import { IoIosArrowBack } from "react-icons/io";
+import { FaTrash, FaPlus } from "react-icons/fa";
+import { getData, deleteData, postData } from "../../services/api";
 
-const GroupManagement = () => {
-	const { groupId } = useParams();
-	console.log(groupId);
+const GroupsAdminPanel = () => {
 	const navigate = useNavigate();
-	const [showAddUserModal, setShowAddUserModal] = useState(false);
-	const [showRemoveUserModal, setShowRemoveUserModal] = useState(false);
-	const [users, setUsers] = useState([]);
-	const [groupUsers, setGroupUsers] = useState([]);
-	const [selectedUsers, setSelectedUsers] = useState([]);
-	const [searchTerm, setSearchTerm] = useState("");
+	const [groups, setGroups] = useState([]);
+	const [isLoading, setIsLoading] = useState(true);
+	const [error, setError] = useState(null);
+	const [showDialog, setShowDialog] = useState(false);
+	const [newGroupName, setNewGroupName] = useState("");
+	const [confirmDelete, setConfirmDelete] = useState({
+		show: false,
+		id: null,
+		name: "",
+	});
 
-	// دریافت لیست کاربران
-	const fetchUsers = async () => {
+	const fetchGroups = async () => {
+		setIsLoading(true);
 		try {
-			const response = await getData("users/user-list/");
-			setUsers(response);
+			const response = await getData("users/groups/");
+			setGroups(response);
 		} catch (error) {
-			console.error("Error fetching users:", error);
-		}
-	};
-
-	// دریافت لیست کاربران گروه
-	const fetchGroupUsers = async () => {
-		try {
-			const response = await getData(`users/groups/${groupId}/users/`);
-			console.log(response);
-			setGroupUsers(response);
-		} catch (error) {
-			console.error("Error fetching group users:", error);
+			setError("خطا در دریافت اطلاعات");
+		} finally {
+			setIsLoading(false);
 		}
 	};
 
 	useEffect(() => {
-		fetchUsers();
+		fetchGroups();
 	}, []);
 
-	useEffect(() => {
-		if (showRemoveUserModal) {
-			fetchGroupUsers();
-		}
-	}, [showRemoveUserModal]);
-
-	// اضافه کردن کاربران به گروه
-	const handleAddUsers = async () => {
+	const handleDeleteGroup = async (id) => {
 		try {
-			const formData = new FormData();
-			console.log(selectedUsers);
-
-			formData.append("user_ids", JSON.stringify(selectedUsers));
-			formData.append("group_id", groupId);
-
-			const response = await postData(
-				"users/add-users-to-group/",
-				formData
-			);
-			console.log(response);
-			setShowAddUserModal(false);
-			setSelectedUsers([]);
+			await deleteData(`users/groups/${id}/`);
+			fetchGroups();
 		} catch (error) {
-			console.error("Error adding users:", error);
+			setError("خطا در حذف گروه");
 		}
+		setConfirmDelete({ show: false, id: null, name: "" });
 	};
 
-	// حذف کاربران از گروه
-	const handleRemoveUsers = async () => {
-		try {
-			console.log(selectedUsers);
-			const response = await postData("users/remove-from-group/", {
-				user_ids: JSON.stringify(selectedUsers),
-				group_id: groupId,
-			});
-			console.log(response);
-			// setShowRemoveUserModal(false);
-			// setSelectedUsers([]);
-		} catch (error) {
-			console.error("Error removing users:", error);
+	const handleAddGroup = async () => {
+		if (newGroupName.trim()) {
+			try {
+				await postData("users/groups/", { name: newGroupName });
+				fetchGroups();
+				setShowDialog(false);
+				setNewGroupName("");
+			} catch (error) {
+				setError("خطا در ایجاد گروه");
+			}
 		}
-	};
-
-	// Modal Component
-	const Modal = ({ title, isOpen, onClose, onSave, children }) => {
-		if (!isOpen) return null;
-
-		return (
-			<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-				<div className="bg-[#263726] rounded-xl w-[90%] max-w-md p-4">
-					<div className="flex items-center justify-between mb-4">
-						<button onClick={onClose}>
-							<IoIosArrowBack />
-						</button>
-						<h2 className="text-lg">{title}</h2>
-					</div>
-
-					<input
-						type="text"
-						placeholder="جستجوی ایمیل"
-						value={searchTerm}
-						onChange={(e) => setSearchTerm(e.target.value)}
-						className="w-full p-3 mb-4 bg-[#1C2A1C] rounded-lg text-right"
-						dir="rtl"
-					/>
-
-					<div className="max-h-[400px] overflow-y-auto mb-4">
-						{children}
-					</div>
-
-					<div className="flex justify-between gap-4">
-						<button
-							onClick={onSave}
-							className="px-6 py-2 bg-[#98B895] text-black rounded-full"
-						>
-							ذخیره
-						</button>
-						<button
-							onClick={onClose}
-							className="px-6 py-2 text-gray-400"
-						>
-							انصراف
-						</button>
-					</div>
-				</div>
-			</div>
-		);
 	};
 
 	return (
-		<div className="min-h-screen bg-[#1C2A1C] text-white font-Dana">
-			{/* Header */}
-			<div className="flex items-center px-4 py-3">
-				<button onClick={() => navigate(-1)} className="text-xl">
-					<IoIosArrowBack />
+		<div className="min-h-screen bg-gray-50 font-Dana">
+			{/* Header / TopAppBar */}
+			<div className="flex items-center px-4 py-3 bg-white shadow-sm">
+				<button onClick={() => navigate(-1)} className="p-2">
+					<IoIosArrowBack size={24} />
 				</button>
-				<h1 className="text-lg mr-4">مدیریت گروه</h1>
-			</div>
-
-			{/* Management Buttons */}
-			<div className="px-4 py-2 space-y-3">
-				<button
-					onClick={() => setShowAddUserModal(true)}
-					className="w-full p-4 bg-[#263726] rounded-xl text-right"
-				>
-					اضافه کردن یوزر ها
-				</button>
-				<button className="w-full p-4 bg-[#263726] rounded-xl text-right">
-					اضافه کردن فصل
-				</button>
-				<button
-					onClick={() => setShowRemoveUserModal(true)}
-					className="w-full p-4 bg-[#263726] rounded-xl text-right"
-				>
-					پاک کردن یوزر ها
-				</button>
-				<button className="w-full p-4 bg-[#263726] rounded-xl text-right">
-					پاک کردن فصل
-				</button>
-				<button className="w-full p-4 bg-[#263726] rounded-xl text-right">
-					وارد کردن اکسل
+				<h1 className="text-xl font-medium flex-1 text-center mr-8">
+					گروه ها
+				</h1>
+				<button onClick={() => setShowDialog(true)} className="p-2">
+					<FaPlus size={20} />
 				</button>
 			</div>
 
-			{/* Add Users Modal */}
-			<Modal
-				title="اضافه کردن دانشجو به گروه"
-				isOpen={showAddUserModal}
-				onClose={() => setShowAddUserModal(false)}
-				onSave={handleAddUsers}
-			>
-				{users
-					.filter((user) =>
-						user.email
-							.toLowerCase()
-							.includes(searchTerm.toLowerCase())
-					)
-					.map((user) => (
-						<div
-							key={user.id}
-							className="flex items-center justify-between p-3"
-						>
-							<input
-								type="checkbox"
-								checked={selectedUsers.includes(user.id)}
-								onChange={(e) => {
-									if (e.target.checked) {
-										setSelectedUsers([
-											...selectedUsers,
-											user.id,
-										]);
-									} else {
-										setSelectedUsers(
-											selectedUsers.filter(
-												(id) => id !== user.id
-											)
-										);
+			{/* Content */}
+			<div className="px-4 py-6">
+				{isLoading ? (
+					<div className="flex justify-center py-10">
+						<div className="animate-spin rounded-full h-10 w-10 border-b-2 border-gray-900"></div>
+					</div>
+				) : (
+					<div className="space-y-4">
+						{groups.map((group) => (
+							<div
+								key={group.id}
+								className="w-full h-[60px] bg-[#F1F5F9] shadow-sm rounded-xl flex items-center justify-between px-4 cursor-pointer"
+							>
+								<button
+									onClick={() =>
+										setConfirmDelete({
+											show: true,
+											id: group.id,
+											name: group.name,
+										})
 									}
-								}}
-								className="w-5 h-5"
-							/>
-							<span>{user.email}</span>
-						</div>
-					))}
-			</Modal>
+									className="text-red-500"
+								>
+									<FaTrash size={18} />
+								</button>
+								<p
+									className="text-lg font-medium text-gray-800"
+									onClick={() =>
+										navigate(
+											`/managing-group/${group.id}/${group.name}`
+										)
+									}
+								>
+									{group.name}
+								</p>
+							</div>
+						))}
+					</div>
+				)}
+			</div>
 
-			{/* Remove Users Modal */}
-			<Modal
-				title="حذف دانشجو از گروه"
-				isOpen={showRemoveUserModal}
-				onClose={() => setShowRemoveUserModal(false)}
-				onSave={handleRemoveUsers}
-			>
-				{groupUsers
-					.filter((user) =>
-						user.email
-							.toLowerCase()
-							.includes(searchTerm.toLowerCase())
-					)
-					.map((user) => (
-						<div
-							key={user.id}
-							className="flex items-center justify-between p-3"
-						>
-							<input
-								type="checkbox"
-								checked={!selectedUsers.includes(user.id)}
-								onChange={(e) => {
-									if (!e.target.checked) {
-										setSelectedUsers([
-											...selectedUsers,
-											user.id,
-										]);
-									} else {
-										setSelectedUsers(
-											selectedUsers.filter(
-												(id) => id !== user.id
-											)
-										);
-									}
+			{/* Add Group Dialog */}
+			{showDialog && (
+				<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+					<div className="bg-white rounded-lg p-6 w-[90%] max-w-md">
+						<h2 className="text-xl font-medium mb-4 text-center">
+							ایجاد گروه جدید
+						</h2>
+						<input
+							type="text"
+							value={newGroupName}
+							onChange={(e) => setNewGroupName(e.target.value)}
+							placeholder="نام گروه"
+							className="w-full border border-gray-300 rounded-lg p-3 mb-4 text-right"
+						/>
+						<div className="flex justify-between">
+							<button
+								onClick={handleAddGroup}
+								disabled={!newGroupName.trim()}
+								className={`px-4 py-2 rounded-md ${
+									newGroupName.trim()
+										? "bg-blue-500 text-white"
+										: "bg-gray-300 text-gray-500"
+								}`}
+							>
+								ایجاد
+							</button>
+							<button
+								onClick={() => {
+									setShowDialog(false);
+									setNewGroupName("");
 								}}
-								className="w-5 h-5"
-							/>
-							<span>{user.email}</span>
+								className="px-4 py-2 text-gray-500"
+							>
+								لغو
+							</button>
 						</div>
-					))}
-			</Modal>
+					</div>
+				</div>
+			)}
+
+			{/* Confirm Delete Dialog */}
+			{confirmDelete.show && (
+				<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+					<div className="bg-white rounded-lg p-6 w-[90%] max-w-md">
+						<h2 className="text-xl font-medium mb-4 text-center">
+							حذف گروه
+						</h2>
+						<p className="text-center mb-6">
+							آیا می‌خواهید گروه "{confirmDelete.name}" را پاک
+							کنید؟
+						</p>
+						<div className="flex justify-between">
+							<button
+								onClick={() =>
+									handleDeleteGroup(confirmDelete.id)
+								}
+								className="px-4 py-2 rounded-md bg-red-500 text-white"
+							>
+								تایید
+							</button>
+							<button
+								onClick={() =>
+									setConfirmDelete({
+										show: false,
+										id: null,
+										name: "",
+									})
+								}
+								className="px-4 py-2 text-gray-500"
+							>
+								لغو
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
 		</div>
 	);
 };
 
-export default GroupManagement;
+export default GroupsAdminPanel;

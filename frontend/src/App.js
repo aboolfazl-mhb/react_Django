@@ -25,6 +25,11 @@ import GroupManagement from "./pages/admin/GroupManagement.jsx";
 import SpellingSystem from "./pages/spellingSystem/SpellingSystem.jsx";
 import SpellingBox from "./pages/spellingBox/SpellingBox.jsx";
 import WritingCard from "./pages/writingCard/WritingCard.jsx";
+import GroupsAdminPanel from "./pages/admin/GroupManagement.jsx";
+import ManagingGroup from "./pages/admin/ManagingGroup.jsx";
+import AddUserToGroup from "./pages/admin/AddUserToGroup.jsx";
+import RemoveUserFromGroup from "./pages/admin/RemoveUserFromGroup.jsx";
+import GroupUploadExcelScreen from "./pages/admin/GroupUploadExcelScreen.jsx";
 
 export default function App() {
 	const authToken = localStorage.getItem("authToken");
@@ -148,7 +153,6 @@ export default function App() {
 						</ProtectedRoute>
 					}
 				/>
-
 				<Route
 					path="/admin"
 					element={
@@ -157,12 +161,43 @@ export default function App() {
 						</ProtectedRoute>
 					}
 				/>
-
 				<Route
-					path="/group-management/:groupId"
+					path="/groups-admin-panel"
 					element={
 						<ProtectedRoute>
-							<GroupManagement />
+							<GroupsAdminPanel />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/managing-group/:id/:name"
+					element={
+						<ProtectedRoute>
+							<ManagingGroup />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/add-user-to-group/:id"
+					element={
+						<ProtectedRoute>
+							<AddUserToGroup />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/remove-user-from-group/:id"
+					element={
+						<ProtectedRoute>
+							<RemoveUserFromGroup />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/group-upload-excel-screen/:id"
+					element={
+						<ProtectedRoute>
+							<GroupUploadExcelScreen />
 						</ProtectedRoute>
 					}
 				/>

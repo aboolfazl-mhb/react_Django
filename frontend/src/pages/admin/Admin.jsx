@@ -1,144 +1,69 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { useNavigate } from "react-router-dom";
-import { getData, deleteData, postData } from "../../services/api";
-import { FaTrash } from "react-icons/fa";
 import { IoIosArrowBack } from "react-icons/io";
 
 const Admin = () => {
 	const navigate = useNavigate();
-	const [groups, setGroups] = useState([]);
-	const [isLoading, setIsLoading] = useState(true);
-	const [error, setError] = useState(null);
-	const [showModal, setShowModal] = useState(false);
-	const [newGroupName, setNewGroupName] = useState("");
 
-	const fetchGroups = async () => {
-		try {
-			const response = await getData("users/groups/");
-			setGroups(response);
-		} catch (error) {
-			setError("خطا در دریافت اطلاعات");
-		} finally {
-			setIsLoading(false);
-		}
-	};
-
-	useEffect(() => {
-		fetchGroups();
-	}, []);
-
-	const handleDeleteGroup = async (groupId) => {
-		if (window.confirm("آیا از حذف این گروه اطمینان دارید؟")) {
-			try {
-				await deleteData(`users/groups/${groupId}/`);
-				setGroups(groups.filter((group) => group.id !== groupId));
-			} catch (error) {
-				setError("خطا در حذف گروه");
-			}
-		}
-	};
-
-	const handleCreateGroup = async () => {
-		try {
-			console.log(newGroupName);
-			await postData("users/groups/", {
-				name: newGroupName,
-			});
-			fetchGroups();
-			setShowModal(false);
-			setNewGroupName("");
-		} catch (error) {
-			setError("خطا در ایجاد گروه");
-		}
-	};
+	const options = [
+		{
+			title: "گروه بندی",
+			path: "/groups-admin-panel",
+		},
+		{
+			title: "گزینه های توسعه دهنده",
+			path: "/version-screen",
+		},
+		{
+			title: "ویدیو تور آموزش اولیه",
+			path: "/update-video",
+		},
+		{
+			title: "ویدیو پوشه های فصل",
+			path: "/video-folders-screen",
+		},
+		{
+			title: "ویدیو آموزش ثبت نام و ورود",
+			path: "/auth-videos-screen",
+		},
+	];
 
 	return (
-		<div className="min-h-screen bg-[#1C2A1C] text-white font-Dana relative">
-			{/* Header */}
-			<div className="flex items-center justify-between px-4 py-3 bg-[#1C2A1C]">
-				<button
-					onClick={() => setShowModal(true)}
-					className="text-2xl font-light"
-				>
-					+
+		<div className="min-h-screen bg-gray-50 font-Dana">
+			{/* Header / TopAppBar */}
+			<div className="flex items-center px-4 py-3 bg-white shadow-sm">
+				<button onClick={() => navigate(-1)} className="p-2">
+					<IoIosArrowBack size={24} />
 				</button>
-				<h1 className="text-lg">گروه ها</h1>
+				<h1 className="text-xl font-medium flex-1 text-center mr-8">
+					پنل ادمین
+				</h1>
 			</div>
 
-			{/* Error Message */}
-			{error && (
-				<div className="px-4 py-2 text-red-400 text-center">
-					{error}
-				</div>
-			)}
-
-			{/* Groups List */}
-			{isLoading ? (
-				<div className="text-center py-4">در حال بارگذاری...</div>
-			) : (
-				<div className="px-4 py-2 space-y-3">
-					{groups.map((group) => (
-						<div
-							key={group.id}
-							className="flex justify-between items-center p-4 bg-[#263726] rounded-xl cursor-pointer"
-							onClick={() =>
-								navigate(`/group-management/${group.id}`)
-							}
-						>
-							<button
-								onClick={() => handleDeleteGroup(group.id)}
-								className="text-[#FF9494]"
-							>
-								<FaTrash size={18} />
-							</button>
-							<div className="flex-1 text-lg text-right cursor-pointer">
-								{group.name}
-							</div>
-							{console.log(group)}
-						</div>
+			{/* Content */}
+			<div className="px-4 py-6">
+				<div className="space-y-4">
+					{options.map((option, index) => (
+						<React.Fragment key={index}>
+							<OptionButton
+								title={option.title}
+								onClick={() => navigate(option.path)}
+							/>
+						</React.Fragment>
 					))}
 				</div>
-			)}
+			</div>
+		</div>
+	);
+};
 
-			{/* Create Group Modal */}
-			{showModal && (
-				<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-					<div className="bg-[#263726] p-6 rounded-xl w-[90%] max-w-md">
-						<h2 className="text-xl text-center mb-6">
-							ایجاد گروه جدید
-						</h2>
-						<input
-							type="text"
-							placeholder="نام گروه"
-							value={newGroupName}
-							onChange={(e) => setNewGroupName(e.target.value)}
-							className="w-full p-3 mb-6 bg-[#1C2A1C] rounded-lg text-right text-white placeholder-gray-400 focus:outline-none"
-						/>
-						<div className="flex justify-between gap-4">
-							<button
-								onClick={handleCreateGroup}
-								disabled={!newGroupName}
-								className={`px-6 py-2 rounded-full ${
-									newGroupName
-										? "bg-[#90B290] text-black"
-										: "bg-gray-500 cursor-not-allowed"
-								}`}
-							>
-								ایجاد
-							</button>
-							<button
-								onClick={() => {
-									setShowModal(false);
-									setNewGroupName("");
-								}}
-								className="text-gray-400"
-							>
-								لغو
-							</button>
-						</div>
-					</div>
-				</div>
-			)}
+const OptionButton = ({ title, onClick }) => {
+	return (
+		<div
+			onClick={onClick}
+			className="w-full h-[60px] bg-[#F1F5F9] shadow-sm rounded-xl flex items-center justify-center cursor-pointer transition-all hover:shadow-md"
+		>
+			<p className="text-lg font-medium text-gray-800">{title}</p>
 		</div>
 	);
 };
