@@ -30,6 +30,10 @@ import ManagingGroup from "./pages/admin/ManagingGroup.jsx";
 import AddUserToGroup from "./pages/admin/AddUserToGroup.jsx";
 import RemoveUserFromGroup from "./pages/admin/RemoveUserFromGroup.jsx";
 import GroupUploadExcelScreen from "./pages/admin/GroupUploadExcelScreen.jsx";
+import DeckListScreen from "./pages/admin/DeckListScreen.jsx";
+import UpdateVideoScreen from "./pages/admin/UpdateVideoScreen.jsx";
+import VideoFoldersScreen from "./pages/admin/VideoFoldersScreen.jsx";
+import AuthVideosScreen from "./pages/admin/AuthVideosScreen.jsx";
 
 export default function App() {
 	const authToken = localStorage.getItem("authToken");
@@ -198,6 +202,38 @@ export default function App() {
 					element={
 						<ProtectedRoute>
 							<GroupUploadExcelScreen />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/deck-list/:id/:name"
+					element={
+						<ProtectedRoute>
+							<DeckListScreen />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/update-video"
+					element={
+						<ProtectedRoute>
+							<UpdateVideoScreen />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/video-folders-screen"
+					element={
+						<ProtectedRoute>
+							<VideoFoldersScreen />
+						</ProtectedRoute>
+					}
+				/>
+				<Route
+					path="/auth-videos-screen"
+					element={
+						<ProtectedRoute>
+							<AuthVideosScreen />
 						</ProtectedRoute>
 					}
 				/>

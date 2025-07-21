@@ -11,10 +11,6 @@ const Admin = () => {
 			path: "/groups-admin-panel",
 		},
 		{
-			title: "گزینه های توسعه دهنده",
-			path: "/version-screen",
-		},
-		{
 			title: "ویدیو تور آموزش اولیه",
 			path: "/update-video",
 		},

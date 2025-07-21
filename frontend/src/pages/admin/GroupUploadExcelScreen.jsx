@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { IoIosArrowBack } from "react-icons/io";
-import { postData } from "../../services/api";
+import axios from "axios";
 
 const GroupUploadExcelScreen = () => {
 	const navigate = useNavigate();
@@ -19,7 +19,8 @@ const GroupUploadExcelScreen = () => {
 		}
 	};
 
-	const handleUpload = async () => {
+	const handleUpload = async (e) => {
+		e.preventDefault();
 		if (!deckName || !selectedFile) {
 			alert("لطفا تمامی مقادیر را وارد کنید");
 			return;
@@ -34,17 +35,36 @@ const GroupUploadExcelScreen = () => {
 		try {
 			const formData = new FormData();
 			formData.append("deck_name", finalDeckName);
-			formData.append("group_ids", id);
-			formData.append("excelFile", selectedFile);
+			formData.append("group_ids", id); // تغییر به group_ids مطابق API کاتلین
 
-			await postData("leitner/upload-excel/", formData, {
-				headers: {
-					"Content-Type": "multipart/form-data",
-				},
-			});
+			// اضافه کردن فایل بدون مشخص کردن نام فیلد (مطابق با API کاتلین)
+			// یا با نام excel_file (مطابق با کد موفق)
+			formData.append("excel_file", selectedFile);
 
-			alert("فایل با موفقیت ارسال شد");
-			navigate(-1);
+			const authToken = localStorage.getItem("authToken");
+
+			console.log("FormData entries:");
+			for (let pair of formData.entries()) {
+				console.log(pair[0] + ": " + pair[1]);
+			}
+
+			const response = await axios.post(
+				"https://apiweb.flashcardleitner.com/api/leitner/upload-excel/",
+				formData,
+				{
+					headers: {
+						"Content-Type": "multipart/form-data",
+						Authorization: `Bearer ${authToken}`,
+					},
+				}
+			);
+
+			if (response.status === 200 || response.status === 201) {
+				alert("فایل با موفقیت ارسال شد");
+				navigate(-1);
+			} else {
+				setError("خطا در ارسال فایل");
+			}
 		} catch (error) {
 			setError("خطا در ارسال فایل");
 			console.error("Error uploading file:", error);
@@ -67,7 +87,7 @@ const GroupUploadExcelScreen = () => {
 
 			{/* Content */}
 			<div className="px-4 py-6 flex flex-col items-center">
-				<div className="w-full max-w-md">
+				<form className="w-full max-w-md" onSubmit={handleUpload}>
 					{/* Deck Name Field */}
 					<div className="mb-5">
 						<label className="block text-gray-700 mb-2">
@@ -134,17 +154,24 @@ const GroupUploadExcelScreen = () => {
 
 					{/* File Upload */}
 					<div className="mb-5">
-						<label className="block text-gray-700 mb-2">
+						<button
+							type="button"
+							onClick={() =>
+								document.getElementById("excelFile").click()
+							}
+							className="w-full p-3 text-center bg-blue-500 text-white rounded-md cursor-pointer hover:bg-blue-600 transition-colors"
+						>
 							انتخاب فایل اکسل
-						</label>
+						</button>
 						<input
+							id="excelFile"
 							type="file"
-							accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+							accept=".xls,.xlsx"
+							className="hidden"
 							onChange={handleFileChange}
-							className="w-full p-3 border border-gray-300 rounded-lg"
 						/>
 						{selectedFile && (
-							<p className="mt-2 text-sm text-gray-600">
+							<p className="mt-2 text-sm text-gray-600 text-center">
 								فایل انتخاب‌شده: {selectedFile.name}
 							</p>
 						)}
@@ -152,7 +179,7 @@ const GroupUploadExcelScreen = () => {
 
 					{/* Upload Button */}
 					<button
-						onClick={handleUpload}
+						type="submit"
 						disabled={isLoading || !deckName || !selectedFile}
 						className={`w-full py-3 rounded-lg text-white font-medium ${
 							isLoading || !deckName || !selectedFile
@@ -169,7 +196,7 @@ const GroupUploadExcelScreen = () => {
 							{error}
 						</div>
 					)}
-				</div>
+				</form>
 			</div>
 		</div>
 	);
