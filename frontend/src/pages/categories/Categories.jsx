@@ -1123,7 +1123,28 @@ const Categories = () => {
 													v.folder_name === node.name
 											);
 											if (video) {
-												handleShowItemVideo(video);
+												console.log(
+													"Found video:",
+													video
+												);
+
+												// به جای ارسال مستقیم آبجکت ویدیو، یک آبجکت جدید با ساختار مورد نیاز ایجاد می‌کنیم
+												const customVideo = {
+													deck: video.folder_name, // این فیلد برای جستجو در leitnerBoxes استفاده می‌شود
+													video_url: video.url_link, // این فیلد برای url ویدیو استفاده می‌شود
+													deck_name:
+														video.folder_name, // این فیلد برای نام نمایشی استفاده می‌شود
+												};
+
+												// ارسال deck به عنوان deckId
+												handleShowItemVideo(
+													customVideo.deck
+												);
+											} else {
+												console.log(
+													"No video found for folder:",
+													node.name
+												);
 											}
 										}}
 									>
@@ -2036,7 +2057,32 @@ const Categories = () => {
 		return item && item.video_url;
 	};
 
-	const handleShowItemVideo = (deckId) => {
+	const handleShowItemVideo = (deckIdOrVideo) => {
+		// اگر آبجکت ویدیو دریافت شده است
+		if (typeof deckIdOrVideo === "object") {
+			if (deckIdOrVideo.url_link) {
+				// آبجکت از folderVideos
+				setSelectedItemVideo({
+					url: deckIdOrVideo.url_link,
+					name: deckIdOrVideo.folder_name,
+				});
+				setShowItemVideoModal(true);
+				return;
+			} else if (deckIdOrVideo.video_url) {
+				// آبجکت از leitnerBoxes
+				setSelectedItemVideo({
+					url: deckIdOrVideo.video_url,
+					name: deckIdOrVideo.deck_name.split("/").pop(),
+				});
+				setShowItemVideoModal(true);
+				return;
+			}
+		}
+
+		// اگر deckId دریافت شده است
+		const deckId = deckIdOrVideo;
+
+		// ابتدا در leitnerBoxes جستجو می‌کنیم
 		const item = leitnerBoxes.find((box) => box.deck === deckId);
 		if (item && item.video_url) {
 			setSelectedItemVideo({
@@ -2044,7 +2090,21 @@ const Categories = () => {
 				name: item.deck_name.split("/").pop(),
 			});
 			setShowItemVideoModal(true);
+			return;
 		}
+
+		// اگر در leitnerBoxes پیدا نشد، در folderVideos جستجو می‌کنیم
+		const folderVideo = folderVideos?.find((v) => v.folder_name === deckId);
+		if (folderVideo) {
+			setSelectedItemVideo({
+				url: folderVideo.url_link,
+				name: folderVideo.folder_name,
+			});
+			setShowItemVideoModal(true);
+			return;
+		}
+
+		console.warn("No video found for deckId:", deckId);
 	};
 
 	const handleCloseItemVideo = () => {
