@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import {
 	FaFolderOpen,
 	FaFolder,
-	FaPlayCircle,
 	FaVideo,
 	FaTrash,
 	FaAngleDown,
@@ -200,231 +199,6 @@ const DeleteConfirmDialog = ({ isOpen, onClose, onConfirm, isDeleting }) => {
 	);
 };
 
-// کامپوننت دیالوگ آپلود ویدیو
-const VideoUploadDialog = ({
-	isOpen,
-	onClose,
-	onSave,
-	initialUrl = "",
-	categoryId,
-	isLoading,
-	error,
-	success,
-}) => {
-	const [videoUrl, setVideoUrl] = useState(initialUrl);
-
-	useEffect(() => {
-		setVideoUrl(initialUrl);
-	}, [initialUrl]);
-
-	if (!isOpen) return null;
-
-	return (
-		<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-			<div className="bg-white rounded-lg p-6 w-full max-w-md">
-				<h2 className="text-xl font-bold text-gray-800 text-center mb-4">
-					افزودن/ویرایش ویدیو
-				</h2>
-				<div className="mb-6">
-					<label className="block text-gray-700 mb-2">
-						لینک ویدیو:
-					</label>
-					<input
-						type="text"
-						value={videoUrl}
-						onChange={(e) => setVideoUrl(e.target.value)}
-						className="w-full p-2 border border-gray-300 rounded-md"
-						disabled={isLoading}
-					/>
-
-					{isLoading && (
-						<div className="flex items-center justify-center mt-4">
-							<div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mr-2"></div>
-							<span>در حال بروزرسانی...</span>
-						</div>
-					)}
-
-					{error && (
-						<p className="text-red-500 text-center mt-2">{error}</p>
-					)}
-
-					{success && (
-						<p className="text-green-500 text-center mt-2">
-							بروزرسانی با موفقیت انجام شد
-						</p>
-					)}
-				</div>
-				<div className="flex justify-center gap-4">
-					<button
-						onClick={() => onSave(categoryId, videoUrl)}
-						className="px-6 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600"
-						disabled={isLoading}
-					>
-						ذخیره
-					</button>
-					<button
-						onClick={onClose}
-						className="px-6 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300"
-						disabled={isLoading}
-					>
-						انصراف
-					</button>
-				</div>
-			</div>
-		</div>
-	);
-};
-
-// کامپوننت آیتم زیر پوشه
-const SubCategoryItem = ({
-	category,
-	isDuplicate,
-	onTap,
-	onDelete,
-	isAdmin,
-	onVideoUpload,
-}) => {
-	const [isDeleting, setIsDeleting] = useState(false);
-	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-	const [showVideoDialog, setShowVideoDialog] = useState(false);
-
-	// محاسبه درصد پیشرفت
-	const calculateProgress = (stageIntervals) => {
-		if (!stageIntervals || stageIntervals.length === 0) return 0;
-
-		const totalCards = stageIntervals.reduce(
-			(sum, stage) => sum + stage.counts,
-			0
-		);
-		if (totalCards === 0) return 0;
-
-		const maxStage = Math.max(
-			...stageIntervals.map((stage) => stage.stage)
-		);
-
-		let weightedSum = 0;
-		let totalPossibleScore = 0;
-
-		stageIntervals.forEach((stage) => {
-			const weight = (stage.stage - 1) / (maxStage - 1);
-			weightedSum += stage.counts * weight;
-			totalPossibleScore += stage.counts;
-		});
-
-		return totalPossibleScore > 0
-			? (weightedSum / totalPossibleScore) * 100
-			: 0;
-	};
-
-	const progress = calculateProgress(category.stage_intervals);
-	const progressText = `${Math.round(progress)}%`;
-
-	// تعیین رنگ پیشرفت
-	const getProgressColor = () => {
-		if (progress >= 80) return "text-[#4CAF50]";
-		if (progress >= 50) return "text-[#8BC34A]";
-		if (progress >= 25) return "text-[#FFC107]";
-		if (progress > 0) return "text-[#FF9800]";
-		return "text-[#9E9E9E]";
-	};
-
-	const handleDelete = () => {
-		setIsDeleting(true);
-		onDelete(category);
-		setShowDeleteDialog(false);
-	};
-
-	return (
-		<>
-			<div className="w-full bg-white rounded-md shadow-sm mb-2 overflow-hidden">
-				<div
-					className="p-4 flex justify-between items-center cursor-pointer"
-					onClick={() => onTap(category)}
-				>
-					<div className="flex-1">
-						<h3 className="text-[#444444] font-medium text-base">
-							{category.deck_name}
-						</h3>
-					</div>
-
-					<div className="flex items-center">
-						{category.video_url && (
-							<button
-								onClick={(e) => {
-									e.stopPropagation();
-									setShowVideoDialog(true);
-								}}
-								className="mr-2"
-							>
-								<img
-									src="/assets/leitnerboxvideo.png"
-									alt="ویدیو"
-									className="w-6 h-6"
-								/>
-							</button>
-						)}
-
-						<span
-							className={`mx-2 font-medium text-sm ${getProgressColor()}`}
-						>
-							{progressText}
-						</span>
-
-						{isDuplicate &&
-							(isDeleting ? (
-								<div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-							) : (
-								<button
-									onClick={(e) => {
-										e.stopPropagation();
-										setShowDeleteDialog(true);
-									}}
-									className="text-red-500"
-								>
-									<FaTrash size={16} />
-								</button>
-							))}
-					</div>
-				</div>
-
-				{isAdmin && (
-					<>
-						<div className="h-[2px] mx-4 bg-gradient-to-r from-transparent via-blue-300/30 to-transparent"></div>
-						<p
-							className="text-gray-500 text-xs text-center py-1"
-							onClick={(e) => {
-								e.stopPropagation();
-								onVideoUpload(category);
-							}}
-						>
-							برای افزودن/ویرایش ویدیو، نگه دارید
-						</p>
-					</>
-				)}
-			</div>
-
-			{/* دیالوگ نمایش ویدیو */}
-			{showVideoDialog && category.video_url && (
-				<VideoTutorialModal
-					isOpen={showVideoDialog}
-					videoUrl={category.video_url}
-					onClose={() => setShowVideoDialog(false)}
-					onReplay={() => {}}
-					onUnderstand={() => setShowVideoDialog(false)}
-				/>
-			)}
-
-			{/* دیالوگ تایید حذف */}
-			<DeleteConfirmDialog
-				isOpen={showDeleteDialog}
-				onClose={() => setShowDeleteDialog(false)}
-				onConfirm={handleDelete}
-				isDeleting={isDeleting}
-			/>
-		</>
-	);
-};
-
 // ساختار درختی پوشه برای SpellingSystem
 function FolderTreeItem({
 	node,
@@ -440,6 +214,7 @@ function FolderTreeItem({
 
 	// یافتن ویدیوی مربوط به این پوشه
 	const folderVideo = folderVideos?.find((v) => v.folder_name === node.name);
+	console.log(folderVideos);
 
 	// رنگ‌های پوشه برای SpellingSystem - رنگ آبی متمایل به سبز
 	const folderColors = [
@@ -582,7 +357,6 @@ function FolderTreeItem({
 	);
 }
 
-// کامپوننت آیتم زیر پوشه
 // کامپوننت آیتم زیر پوشه
 const CategoryItem = ({ category, isDuplicate, onTap, onDelete, isAdmin }) => {
 	const [isDeleting, setIsDeleting] = useState(false);

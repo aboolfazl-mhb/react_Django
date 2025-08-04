@@ -1,24 +1,45 @@
-import React, { useEffect, useState, useRef, useMemo } from "react";
+import React, {
+	useState,
+	useEffect,
+	useCallback,
+	useMemo,
+	useRef,
+} from "react";
 import { useNavigate } from "react-router-dom";
-// icons
 import {
 	FaFolderOpen,
-	FaPlayCircle,
+	FaFolder,
 	FaVideo,
 	FaTrash,
 	FaAngleDown,
 	FaAngleUp,
+	FaPlay,
+	FaPlayCircle,
 } from "react-icons/fa";
+import { IoMenu, IoArrowBack, IoCheckmarkCircle, IoAdd } from "react-icons/io5";
+import {
+	AiOutlinePlus,
+	AiOutlineEdit,
+	AiOutlineFolder,
+	AiOutlineCheck,
+} from "react-icons/ai";
+import { SiMicrosoftexcel } from "react-icons/si";
+import {
+	MdEdit,
+	MdVideoLibrary,
+	MdDriveFileRenameOutline,
+	MdCreateNewFolder,
+} from "react-icons/md";
+import { BsThreeDotsVertical, BsArrowRightShort } from "react-icons/bs";
 
-// files
-import { getData, postData } from "../../services/api";
+import { getData, postData, deleteData, patchData } from "../../services/api";
 
 // TutorialButton Component - دکمه نمایش ویدیوی آموزشی
 const TutorialButton = ({ onClick }) => {
 	return (
 		<button
 			onClick={onClick}
-			className="flex items-center justify-center w-10 h-10 rounded-full text-white transition-colors"
+			className="flex items-center justify-center w-10 h-10 rounded-full text-white transition-colors ml-2"
 			aria-label="نمایش ویدیوی آموزشی"
 		>
 			<svg
@@ -64,57 +85,6 @@ const TutorialButton = ({ onClick }) => {
 	);
 };
 
-// تعریف کلاس FolderNode برای ساختار درختی
-class FolderNode {
-	constructor(name, fullPath, level) {
-		this.name = name;
-		this.fullPath = fullPath;
-		this.level = level;
-		this.children = [];
-		this.items = [];
-		this.isExpanded = false;
-	}
-}
-
-// محاسبه پیشرفت
-const calculateProgress = (stageIntervals) => {
-	// برای اشکال‌زدایی
-	console.log("Calculating progress with:", stageIntervals);
-
-	// بررسی وجود داده
-	if (!stageIntervals || stageIntervals.length === 0) return 0;
-
-	// محاسبه کل کارت‌ها
-	const totalCards = stageIntervals.reduce(
-		(sum, stage) => sum + stage.counts,
-		0
-	);
-	if (totalCards === 0) return 0;
-
-	// پیدا کردن بالاترین مرحله
-	const maxStage = Math.max(...stageIntervals.map((stage) => stage.stage));
-	if (maxStage <= 1) return 0; // اگر فقط مرحله 1 داریم، پیشرفت صفر است
-
-	let weightedSum = 0;
-	let totalPossibleScore = 0;
-
-	stageIntervals.forEach((stage) => {
-		// وزن این مرحله - مراحل بالاتر وزن بیشتری دارند
-		const weight = (stage.stage - 1) / (maxStage - 1);
-
-		// امتیاز این مرحله = تعداد کارت‌ها × وزن مرحله
-		weightedSum += stage.counts * weight;
-
-		// حداکثر امتیاز ممکن
-		totalPossibleScore += stage.counts;
-	});
-
-	// محاسبه درصد پیشرفت کلی
-	return totalPossibleScore > 0
-		? (weightedSum / totalPossibleScore) * 100
-		: 0;
-};
-
 // VideoTutorialModal Component
 const VideoTutorialModal = ({
 	isOpen,
@@ -123,8 +93,10 @@ const VideoTutorialModal = ({
 	onClose,
 	onReplay,
 	onUnderstand,
+	folderName = null,
+	itemName = null,
 }) => {
-	const videoRef = useRef(null);
+	const videoRef = React.useRef(null);
 	const [videoEnded, setVideoEnded] = useState(false);
 	const [isLoading, setIsLoading] = useState(true);
 
@@ -172,7 +144,13 @@ const VideoTutorialModal = ({
 								×
 							</button>
 						)}
-						<h3 className="text-lg font-bold">ویدیوی آموزشی</h3>
+						<h3 className="text-lg font-bold">
+							{itemName
+								? `آموزش ${itemName}`
+								: folderName
+								? `آموزش پوشه ${folderName}`
+								: "ویدیوی آموزشی"}
+						</h3>
 					</div>
 
 					<div className="relative aspect-video bg-black">
@@ -213,6 +191,385 @@ const VideoTutorialModal = ({
 		</div>
 	);
 };
+
+// DeleteConfirmDialog Component
+const DeleteConfirmDialog = ({ isOpen, onClose, onConfirm, isDeleting }) => {
+	if (!isOpen) return null;
+
+	return (
+		<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+			<div className="bg-white rounded-lg p-6 w-full max-w-md">
+				<h2 className="text-xl font-bold text-gray-800 text-center mb-4">
+					حذف فصل
+				</h2>
+				<p className="text-gray-600 text-center mb-6">
+					آیا مطمئن هستید که می‌خواهید این فصل را حذف کنید؟
+				</p>
+				<div className="flex justify-center gap-4">
+					<button
+						onClick={onConfirm}
+						className="px-6 py-2 bg-red-500 text-white rounded-md hover:bg-red-600"
+						disabled={isDeleting}
+					>
+						{isDeleting ? (
+							<div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto"></div>
+						) : (
+							"بله"
+						)}
+					</button>
+					<button
+						onClick={onClose}
+						className="px-6 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300"
+						disabled={isDeleting}
+					>
+						خیر
+					</button>
+				</div>
+			</div>
+		</div>
+	);
+};
+
+// تعریف کلاس FolderNode برای ساختار درختی
+class FolderNode {
+	constructor(name, fullPath, level) {
+		this.name = name;
+		this.fullPath = fullPath;
+		this.level = level;
+		this.children = [];
+		this.items = [];
+	}
+}
+
+// محاسبه پیشرفت
+const calculateProgress = (stageIntervals) => {
+	// بررسی وجود داده
+	if (!stageIntervals || stageIntervals.length === 0) return 0;
+
+	// محاسبه کل کارت‌ها
+	const totalCards = stageIntervals.reduce(
+		(sum, stage) => sum + stage.counts,
+		0
+	);
+	if (totalCards === 0) return 0;
+
+	// پیدا کردن بالاترین مرحله
+	const maxStage = Math.max(...stageIntervals.map((stage) => stage.stage));
+	if (maxStage <= 1) return 0; // اگر فقط مرحله 1 داریم، پیشرفت صفر است
+
+	let weightedSum = 0;
+	let totalPossibleScore = 0;
+
+	stageIntervals.forEach((stage) => {
+		// وزن این مرحله - مراحل بالاتر وزن بیشتری دارند
+		const weight = (stage.stage - 1) / (maxStage - 1);
+
+		// امتیاز این مرحله = تعداد کارت‌ها × وزن مرحله
+		weightedSum += stage.counts * weight;
+
+		// حداکثر امتیاز ممکن
+		totalPossibleScore += stage.counts;
+	});
+
+	// محاسبه درصد پیشرفت کلی
+	return totalPossibleScore > 0
+		? (weightedSum / totalPossibleScore) * 100
+		: 0;
+};
+
+// CategoryItem Component - اصلاح شده
+const CategoryItem = ({
+	category,
+	isDuplicate,
+	onTap,
+	onDelete,
+	isAdmin,
+	handleShowItemVideo,
+	folderVideos, // اضافه کردن folderVideos به پراپس‌ها
+}) => {
+	const [isDeleting, setIsDeleting] = useState(false);
+	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+
+	// محاسبه پیشرفت
+	const progress = calculateProgress(category.stage_intervals);
+	const progressText = `${Math.round(progress)}%`;
+
+	// بررسی وجود ویدیو برای این آیتم
+	const hasVideo =
+		category.video_url ||
+		(folderVideos && folderVideos[category.deck_name]);
+
+	// تعیین رنگ پیشرفت
+	const getProgressColor = () => {
+		if (progress >= 80) return "text-[#00C853]"; // سبز پررنگ
+		if (progress >= 50) return "text-[#64DD17]"; // سبز روشن
+		if (progress >= 25) return "text-[#FFD600]"; // زرد
+		if (progress > 0) return "text-[#FFAB00]"; // نارنجی
+		return "text-[#9E9E9E]"; // خاکستری
+	};
+
+	const handleDelete = () => {
+		setIsDeleting(true);
+		onDelete(category);
+		setShowDeleteDialog(false);
+	};
+
+	// تابع برای نمایش ویدیو با بررسی منبع آن
+	const showVideo = (e) => {
+		e.stopPropagation();
+		if (category.video_url) {
+			handleShowItemVideo(category);
+		} else if (folderVideos && folderVideos[category.deck_name]) {
+			handleShowItemVideo(folderVideos[category.deck_name]);
+		}
+	};
+
+	return (
+		<>
+			<div className="w-full bg-white rounded-lg shadow-sm mb-2 overflow-hidden">
+				<div
+					className="p-3 flex justify-between items-center cursor-pointer"
+					onClick={() => onTap(category)}
+				>
+					{/* سمت راست - نام آیتم */}
+					<div className="flex items-center">
+						<h3 className="text-gray-700 font-medium text-sm">
+							{category.deck_name}
+						</h3>
+
+						{/* نمایش آیکن ویدیو اگر فصل دارای ویدیو باشد */}
+						{hasVideo && (
+							<button onClick={showVideo} className="mr-2">
+								<FaVideo className="text-yellow-600 text-lg" />
+							</button>
+						)}
+					</div>
+
+					{/* سمت چپ - درصد پیشرفت و دکمه حذف */}
+					<div className="flex items-center">
+						<span
+							className={`mx-2 font-medium text-sm ${getProgressColor()}`}
+						>
+							{progressText}
+						</span>
+
+						{isDuplicate &&
+							(isDeleting ? (
+								<div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+							) : (
+								<div className="flex">
+									<button
+										onClick={(e) => {
+											e.stopPropagation();
+											setShowDeleteDialog(true);
+										}}
+										className="text-red-500 ml-2"
+									>
+										<FaTrash size={14} />
+									</button>
+								</div>
+							))}
+					</div>
+				</div>
+			</div>
+
+			{/* دیالوگ تایید حذف */}
+			<DeleteConfirmDialog
+				isOpen={showDeleteDialog}
+				onClose={() => setShowDeleteDialog(false)}
+				onConfirm={handleDelete}
+				isDeleting={isDeleting}
+			/>
+		</>
+	);
+};
+
+// FolderTreeItem Component
+function FolderTreeItem({
+	node,
+	expandedFolders,
+	toggleFolder,
+	onTap,
+	onDelete,
+	isAdmin,
+	folderVideos,
+	handleShowItemVideo,
+}) {
+	const isExpanded = expandedFolders[node.fullPath] || false;
+	const hasVideo = folderVideos && folderVideos[node.name];
+	console.log(folderVideos);
+	const [showVideoDialog, setShowVideoDialog] = useState(false);
+
+	// رنگ‌های پوشه بر اساس سطح
+	const folderColors = [
+		"#FFE4B5", // سطح 0 - کرم اصلی
+		"#FFF8DC", // سطح 1 - کرم روشن‌تر
+		"#FFEFD5", // سطح 2 - کرم ملایم
+		"#FAEBD7", // سطح 3 - کرم آنتیک
+		"#FFE4E1", // سطح 4 - کرم صورتی
+		"#FFFAF0", // سطح 5 - کرم خیلی روشن
+		"#FFE4CD", // سطح 6 - کرم نارنجی
+		"#FDF5E6", // سطح 7 - کرم طلایی
+	];
+
+	const borderColors = [
+		"#D4AF37", // طلایی
+		"#DAA520", // طلایی تیره
+		"#B8860B", // طلایی تیره‌تر
+		"#CD853F", // قهوه‌ای طلایی
+		"#DEB887", // قهوه‌ای روشن
+		"#F0E68C", // خاکی
+		"#EEE8AA", // خاکی روشن
+		"#FFD700", // طلایی خالص
+	];
+
+	const folderColor = folderColors[node.level % folderColors.length];
+	const borderColor = borderColors[node.level % borderColors.length];
+	const borderWidth = isExpanded ? "2px" : "1px";
+
+	// محاسبه تعداد کل آیتم‌ها
+	const totalItems =
+		node.items.length +
+		node.children.reduce((sum, child) => sum + countAllItems(child), 0);
+
+	// شمارش تمام آیتم‌ها در یک نود
+	function countAllItems(node) {
+		return (
+			node.items.length +
+			node.children.reduce((sum, child) => sum + countAllItems(child), 0)
+		);
+	}
+
+	return (
+		<div className="mb-3">
+			<div
+				className="rounded-xl overflow-hidden transition-all duration-300"
+				style={{
+					backgroundColor: isExpanded
+						? folderColor
+						: `${folderColor}cc`,
+					borderWidth: borderWidth,
+					borderStyle: "solid",
+					borderColor: isExpanded ? borderColor : `${borderColor}b3`,
+				}}
+			>
+				<div
+					className="p-4 cursor-pointer"
+					onClick={() => toggleFolder(node.fullPath)}
+				>
+					<div className="flex justify-between items-center">
+						{/* سمت راست - آیکن فولدر و نام */}
+						<div className="flex items-center">
+							<div className="relative">
+								<FaFolderOpen className="text-2xl text-yellow-600" />
+								{hasVideo && (
+									<div className="absolute -bottom-1 -right-1 w-3 h-3 bg-blue-500 rounded-full border border-white"></div>
+								)}
+							</div>
+
+							<div className="mr-2">
+								<div className="flex items-center">
+									<h3 className="text-gray-800 font-semibold">
+										{node.name}
+									</h3>
+								</div>
+								{totalItems > 0 && (
+									<p className="text-gray-500 text-xs">
+										{totalItems} فصل
+									</p>
+								)}
+							</div>
+						</div>
+
+						{/* سمت چپ - آیکن دراپ‌داون و ویدیو */}
+						<div className="flex items-center gap-2">
+							{hasVideo && (
+								<button
+									onClick={(e) => {
+										e.stopPropagation();
+										handleShowItemVideo(
+											folderVideos[node.name]
+										);
+									}}
+									className="w-8 h-8 rounded-full bg-yellow-600 flex items-center justify-center"
+								>
+									<FaPlay className="text-white text-sm" />
+								</button>
+							)}
+
+							{isExpanded ? (
+								<FaAngleUp className="text-gray-600 text-xl" />
+							) : (
+								<FaAngleDown className="text-gray-600 text-xl" />
+							)}
+						</div>
+					</div>
+				</div>
+			</div>
+
+			{/* محتویات پوشه */}
+			<div
+				className="overflow-hidden transition-all duration-300"
+				style={{
+					maxHeight: isExpanded ? "5000px" : "0",
+					opacity: isExpanded ? 1 : 0,
+					visibility: isExpanded ? "visible" : "hidden",
+					padding: isExpanded ? "12px" : "0",
+				}}
+			>
+				{/* زیرپوشه‌ها */}
+				{node.children.map((childNode, index) => (
+					<div
+						key={`${childNode.fullPath}-${index}`}
+						className="border-r-2 border-dashed pr-4 mr-2"
+						style={{
+							borderColor: "#D4AF37",
+						}}
+					>
+						<FolderTreeItem
+							node={childNode}
+							expandedFolders={expandedFolders}
+							toggleFolder={toggleFolder}
+							onTap={onTap}
+							onDelete={onDelete}
+							isAdmin={isAdmin}
+							folderVideos={folderVideos}
+							handleShowItemVideo={handleShowItemVideo}
+						/>
+					</div>
+				))}
+
+				{/* آیتم‌های پوشه */}
+				{node.items.length > 0 && (
+					<div
+						className={`${
+							node.children.length > 0
+								? "border-r-2 border-dashed pr-4 mr-2"
+								: ""
+						}`}
+						style={{
+							borderColor: "#D4AF37",
+						}}
+					>
+						{/*  در بخش آیتم‌های پوشه در کامپوننت FolderTreeItem */}
+						{node.items.map(([category, isDuplicate], index) => (
+							<CategoryItem
+								key={`${category.id}-${index}`}
+								category={category}
+								isDuplicate={isDuplicate}
+								onTap={onTap}
+								onDelete={onDelete}
+								isAdmin={isAdmin}
+								handleShowItemVideo={handleShowItemVideo}
+								folderVideos={folderVideos} // اضافه کردن این پراپ
+							/>
+						))}
+					</div>
+				)}
+			</div>
+		</div>
+	);
+}
 
 // ساخت ساختار درختی از داده‌ها
 const buildFolderTree = (categories) => {
@@ -305,318 +662,24 @@ const buildFolderTree = (categories) => {
 	return rootNodes;
 };
 
-// شمارش تمام آیتم‌ها در یک نود
-const countAllItems = (node) => {
-	return (
-		node.items.length +
-		node.children.reduce((sum, child) => sum + countAllItems(child), 0)
-	);
-};
-
-// کامپوننت SubCategoryItem
-const SubCategoryItem = ({
-	category,
-	isDuplicate,
-	onTap,
-	onDelete,
-	isAdmin = false,
-}) => {
-	const [isDeleting, setIsDeleting] = useState(false);
-	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-	const [showVideoDialog, setShowVideoDialog] = useState(false);
-
-	const progress = calculateProgress(category.stage_intervals);
-	const progressText = `${Math.round(progress)}%`;
-
-	let progressColor = "#9E9E9E"; // خاکستری (پیش‌فرض)
-	if (progress >= 80) progressColor = "#4CAF50"; // سبز پررنگ
-	else if (progress >= 50) progressColor = "#8BC34A"; // سبز روشن
-	else if (progress >= 25) progressColor = "#FFC107"; // زرد
-	else if (progress > 0) progressColor = "#FF9800"; // نارنجی
-
-	return (
-		<>
-			{/* دیالوگ حذف */}
-			{showDeleteDialog && (
-				<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-					<div className="bg-white rounded-lg p-6 max-w-sm mx-auto">
-						<h3 className="text-lg font-bold mb-4">حذف فصل</h3>
-						<p>آیا مطمئن هستید که می‌خواهید این فصل را حذف کنید؟</p>
-						<div className="flex justify-end mt-6 gap-3">
-							<button
-								onClick={() => setShowDeleteDialog(false)}
-								className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
-							>
-								خیر
-							</button>
-							<button
-								onClick={() => {
-									setIsDeleting(true);
-									setShowDeleteDialog(false);
-									onDelete(category);
-								}}
-								className="px-4 py-2 text-white bg-red-500 rounded-md hover:bg-red-600"
-							>
-								بله
-							</button>
-						</div>
-					</div>
-				</div>
-			)}
-
-			{/* آیتم اصلی */}
-			<div
-				className="p-3 rounded-lg bg-white cursor-pointer shadow text-right mb-2"
-				onClick={() => !isDeleting && onTap(category)}
-			>
-				<div className="flex justify-between items-center">
-					<div className="flex-1">
-						<div>{category.deck_name}</div>
-						{category.video_url && (
-							<div className="text-gray-500 text-xs mt-1">
-								دارای ویدیوی آموزشی
-							</div>
-						)}
-					</div>
-
-					{/* نمایش درصد پیشرفت */}
-					<div className="flex items-center gap-2">
-						<span
-							style={{ color: progressColor, fontWeight: "bold" }}
-						>
-							{progressText}
-						</span>
-
-						{isDuplicate &&
-							(isDeleting ? (
-								<div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-							) : (
-								<button
-									onClick={(e) => {
-										e.stopPropagation();
-										setShowDeleteDialog(true);
-									}}
-									className="text-red-500 hover:text-red-700"
-								>
-									<FaTrash />
-								</button>
-							))}
-					</div>
-				</div>
-			</div>
-		</>
-	);
-};
-
-// کامپوننت FolderTreeItem با بهبود ظاهری برای نمایش سلسله مراتب
-const FolderTreeItem = ({
-	node,
-	expandedFolders,
-	toggleFolder,
-	onTap,
-	onDelete,
-	isAdmin,
-	folderVideos = {},
-	level = 0, // اضافه کردن پارامتر level برای تورفتگی
-}) => {
-	const isExpanded = expandedFolders[node.fullPath] || false;
-	const folderVideo = folderVideos[node.name];
-	const [showVideoDialog, setShowVideoDialog] = useState(false);
-	const hasVideo = folderVideo != null;
-
-	// رنگ‌های پوشه بر اساس سطح
-	const folderColors = [
-		"#FFE4B5", // سطح 0 - کرم اصلی
-		"#FFF8DC", // سطح 1 - کرم روشن‌تر
-		"#FFEFD5", // سطح 2 - کرم ملایم
-		"#FAEBD7", // سطح 3 - کرم آنتیک
-		"#FFE4E1", // سطح 4 - کرم صورتی
-		"#FFFAF0", // سطح 5 - کرم خیلی روشن
-		"#FFE4CD", // سطح 6 - کرم نارنجی
-		"#FDF5E6", // سطح 7 - کرم طلایی
-	];
-
-	const borderColors = [
-		"#D4AF37", // طلایی
-		"#DAA520", // طلایی تیره
-		"#B8860B", // طلایی تیره‌تر
-		"#CD853F", // قهوه‌ای طلایی
-		"#DEB887", // قهوه‌ای روشن
-		"#F0E68C", // خاکی
-		"#EEE8AA", // خاکی روشن
-		"#FFD700", // طلایی خالص
-	];
-
-	const folderColor = folderColors[node.level % folderColors.length];
-	const borderColor = borderColors[node.level % borderColors.length];
-
-	const totalItems = countAllItems(node);
-
-	return (
-		<div
-			className={`mb-4 w-full ${
-				level > 0 ? "border-l-2 border-gray-300 pl-4 ml-2" : ""
-			}`}
-		>
-			{/* ویدیو دیالوگ */}
-			{showVideoDialog && folderVideo && (
-				<VideoTutorialModal
-					isOpen={showVideoDialog}
-					videoUrl={folderVideo.url_link}
-					onClose={() => setShowVideoDialog(false)}
-					onReplay={() => console.log("ویدیو پوشه مجدداً پخش شد")}
-					onUnderstand={() => setShowVideoDialog(false)}
-				/>
-			)}
-
-			{/* کارت پوشه */}
-			<div
-				className={`rounded-lg p-4 cursor-pointer transition-all duration-300 w-full ${
-					level > 0 ? "relative" : ""
-				}`}
-				style={{
-					backgroundColor: isExpanded
-						? folderColor
-						: `${folderColor}cc`,
-					borderWidth: isExpanded ? "2px" : "1px",
-					borderStyle: "solid",
-					borderColor: isExpanded ? borderColor : `${borderColor}b3`,
-					borderRadius: "12px",
-				}}
-				onClick={(e) => {
-					e.stopPropagation();
-					toggleFolder(node.fullPath);
-				}}
-			>
-				{/* نشانگر سطح فولدر (برای فولدرهای سطح 1 به بالا) */}
-				{level > 0 && (
-					<div
-						className="absolute -left-4 top-1/2 w-2 h-[2px] bg-gray-300"
-						style={{ transform: "translateY(-50%)" }}
-					></div>
-				)}
-
-				<div className="flex items-center justify-between">
-					<div className="flex items-center gap-2">
-						<div className="relative">
-							<FaFolderOpen className="text-2xl text-yellow-600" />
-							{hasVideo && (
-								<div className="absolute -bottom-1 -right-1 w-3 h-3 bg-blue-500 rounded-full border border-white"></div>
-							)}
-						</div>
-						<div className="mr-2">
-							<div className="font-semibold text-lg">
-								{node.name}
-							</div>
-							{hasVideo && (
-								<div className="text-gray-600 text-xs">
-									دارای ویدیوی آموزشی
-								</div>
-							)}
-							{totalItems > 0 && (
-								<div className="text-gray-600 text-xs">
-									{totalItems} فصل
-								</div>
-							)}
-						</div>
-					</div>
-
-					<div className="flex items-center">
-						{hasVideo && (
-							<div
-								className="w-10 h-10 rounded-full bg-[#E65100] flex items-center justify-center cursor-pointer animate-pulse mr-2"
-								onClick={(e) => {
-									e.stopPropagation();
-									setShowVideoDialog(true);
-								}}
-							>
-								<FaPlayCircle className="text-white text-xl" />
-							</div>
-						)}
-						{isExpanded ? (
-							<FaAngleUp className="text-gray-600" />
-						) : (
-							<FaAngleDown className="text-gray-600" />
-						)}
-					</div>
-				</div>
-			</div>
-
-			{/* محتویات پوشه */}
-			<div
-				className={`mt-4 space-y-2 overflow-hidden ${
-					isExpanded
-						? "border-r-2 border-dashed border-gray-300 pr-4 mr-2"
-						: ""
-				}`}
-				style={{
-					maxHeight: isExpanded ? "5000px" : "0",
-					opacity: isExpanded ? 1 : 0,
-					visibility: isExpanded ? "visible" : "hidden",
-					transition: isExpanded
-						? "max-height 0.3s ease-in, opacity 0.3s ease-in, visibility 0s"
-						: "max-height 0.3s ease-out, opacity 0.3s ease-out, visibility 0s 0.3s",
-				}}
-			>
-				{/* زیرپوشه‌ها */}
-				{node.children.map((childNode, index) => (
-					<FolderTreeItem
-						key={`${childNode.fullPath}-${index}`}
-						node={childNode}
-						expandedFolders={expandedFolders}
-						toggleFolder={toggleFolder}
-						onTap={onTap}
-						onDelete={onDelete}
-						isAdmin={isAdmin}
-						folderVideos={folderVideos}
-						level={level + 1} // افزایش سطح برای زیرپوشه‌ها
-					/>
-				))}
-
-				{/* آیتم‌های پوشه */}
-				<div
-					className={`${
-						node.children.length > 0
-							? "border-r-2 border-dashed border-gray-300 pr-4 mr-2"
-							: ""
-					}`}
-				>
-					{node.items
-						.filter(
-							([category]) =>
-								!category.deck_name.startsWith("#W#")
-						)
-						.map(([category, isDuplicate], index) => (
-							<SubCategoryItem
-								key={`${category.id}-${index}`}
-								category={category}
-								isDuplicate={isDuplicate}
-								onTap={onTap}
-								onDelete={onDelete}
-								isAdmin={isAdmin}
-							/>
-						))}
-				</div>
-			</div>
-		</div>
-	);
-};
-
+// LeitnerSystem Component
 function LeitnerSystem() {
 	const navigate = useNavigate();
 	const [categories, setCategories] = useState([]);
 	const [isLoading, setIsLoading] = useState(true);
-	// تغییر نام state برای وضوح بیشتر و تغییر مدیریت وضعیت فولدرها
 	const [expandedFolders, setExpandedFolders] = useState({});
+	const [menuOpen, setMenuOpen] = useState(false);
+	const menuRef = useRef(null);
 
 	const [videoData, setVideoData] = useState(null);
 	const [showVideoModal, setShowVideoModal] = useState(false);
 	const [folderVideos, setFolderVideos] = useState({});
-	const [currentFolderVideo, setCurrentFolderVideo] = useState(null);
+	const [currentVideo, setCurrentVideo] = useState(null);
+	const [selectedItemVideo, setSelectedItemVideo] = useState(null);
+	const [showItemVideoModal, setShowItemVideoModal] = useState(false);
 
 	// اضافه کردن state‌های جدید برای ویدیوهای آموزشی
 	const [tutorialVideos, setTutorialVideos] = useState([]);
-	const [currentVideo, setCurrentVideo] = useState(null);
 
 	// برای تست، می‌توانیم isAdmin را true قرار دهیم
 	const [isAdmin, setIsAdmin] = useState(false);
@@ -629,13 +692,22 @@ function LeitnerSystem() {
 		}));
 	};
 
+	// بررسی وضعیت ادمین بودن کاربر
+	const checkAdminStatus = useCallback(async () => {
+		try {
+			const response = await getData("users/is-admin/");
+			setIsAdmin(response.is_admin || false);
+		} catch (error) {
+			console.error("Error checking admin status:", error);
+			setIsAdmin(false);
+		}
+	}, []);
+
 	const fetchTutorialVideo = async () => {
 		try {
 			const response = await getData(
 				"videos/video-unviewed/leitner-system-list-screen/"
 			);
-
-			console.log("Video API response:", response);
 
 			if (response && response.id) {
 				setVideoData(response);
@@ -650,7 +722,6 @@ function LeitnerSystem() {
 	const fetchAllTutorialVideos = async () => {
 		try {
 			const response = await getData("videos/all-videos/");
-			console.log("All tutorial videos:", response);
 
 			if (Array.isArray(response) && response.length > 0) {
 				// فیلتر کردن ویدیوها برای صفحه لایتنر با استفاده از slug
@@ -658,8 +729,6 @@ function LeitnerSystem() {
 					(video) => video.slug === "leitner-system-list-screen"
 				);
 				setTutorialVideos(leitnerVideos);
-
-				console.log("Leitner system videos:", leitnerVideos);
 			}
 		} catch (error) {
 			console.error("Error fetching all tutorial videos:", error);
@@ -669,15 +738,8 @@ function LeitnerSystem() {
 	// نمایش ویدیوی آموزشی به درخواست کاربر
 	const handleShowTutorialVideo = () => {
 		if (tutorialVideos.length > 0) {
-			// اگر فقط یک ویدیو وجود دارد، آن را نمایش دهید
-			if (tutorialVideos.length === 1) {
-				setCurrentVideo(tutorialVideos[0]);
-				setShowVideoModal(true);
-			} else {
-				// اگر چندین ویدیو وجود دارد، اولین ویدیو را نمایش دهید
-				setCurrentVideo(tutorialVideos[0]);
-				setShowVideoModal(true);
-			}
+			setCurrentVideo(tutorialVideos[0]);
+			setShowVideoModal(true);
 		} else {
 			alert("هیچ ویدیوی آموزشی برای این صفحه یافت نشد.");
 		}
@@ -702,7 +764,7 @@ function LeitnerSystem() {
 
 	const fetchFolderVideos = async () => {
 		try {
-			const response = await getData("videos/folder-videos/");
+			const response = await getData("videos/folder/");
 			const videos = {};
 
 			if (Array.isArray(response)) {
@@ -719,13 +781,42 @@ function LeitnerSystem() {
 		}
 	};
 
+	// نمایش ویدیوی آیتم - بهبود یافته
+	const handleShowItemVideo = (itemOrVideo) => {
+		// اگر آبجکت ویدیو دریافت شده است
+		if (typeof itemOrVideo === "object") {
+			if (itemOrVideo.url_link) {
+				// آبجکت از folderVideos
+				setSelectedItemVideo({
+					url: itemOrVideo.url_link,
+					name: itemOrVideo.folder_name,
+				});
+				setShowItemVideoModal(true);
+				return;
+			} else if (itemOrVideo.video_url) {
+				// آبجکت از categories
+				setSelectedItemVideo({
+					url: itemOrVideo.video_url,
+					name: itemOrVideo.deck_name,
+				});
+				setShowItemVideoModal(true);
+				return;
+			}
+		}
+	};
+
+	// بستن ویدیوی آیتم
+	const handleCloseItemVideo = () => {
+		setShowItemVideoModal(false);
+		setSelectedItemVideo(null);
+	};
+
 	// Fetch categories from backend and update Leitner boxes if needed
 	async function fetchCategories() {
 		setIsLoading(true);
 		try {
 			// Fetch categories and decks
 			const data = await getData("leitner/lightner-boxes/");
-			console.log("Fetched Leitner boxes:", data); // اضافه کردن log برای بررسی داده‌ها
 
 			const decks = await getData("leitner/decks/");
 
@@ -768,13 +859,35 @@ function LeitnerSystem() {
 		}
 	}
 
+	// اثر جانبی برای بستن منو با کلیک خارج از آن
+	useEffect(() => {
+		const handleClickOutside = (event) => {
+			if (menuRef.current && !menuRef.current.contains(event.target)) {
+				setMenuOpen(false);
+			}
+		};
+
+		document.addEventListener("mousedown", handleClickOutside);
+		return () => {
+			document.removeEventListener("mousedown", handleClickOutside);
+		};
+	}, []);
+
 	// Fetch categories from the backend
 	useEffect(() => {
+		const authToken = localStorage.getItem("authToken");
+
+		if (!authToken) {
+			navigate("/");
+			return;
+		}
+
 		fetchCategories();
+		checkAdminStatus();
 		fetchTutorialVideo();
 		fetchFolderVideos();
-		fetchAllTutorialVideos(); // اضافه کردن این خط
-	}, []);
+		fetchAllTutorialVideos();
+	}, [navigate, checkAdminStatus]);
 
 	// Navigate to the specific Leitner box
 	const handleCategoryClick = (category) => {
@@ -787,9 +900,10 @@ function LeitnerSystem() {
 			await postData(`leitner/delete-lightner-box/${category.id}/`, {});
 			// بعد از حذف، لیست را به‌روز می‌کنیم
 			fetchCategories();
+			alert("فصل با موفقیت حذف شد!");
 		} catch (error) {
 			console.error("Error deleting category:", error);
-			alert("خطا در حذف فصل");
+			alert("خطا در حذف فصل. لطفاً مجدداً تلاش کنید.");
 		}
 	};
 
@@ -801,9 +915,41 @@ function LeitnerSystem() {
 	return (
 		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800">
 			{/* Top Bar */}
-			<div className="flex items-center justify-between px-4 py-3 bg-white shadow-md">
-				<TutorialButton onClick={handleShowTutorialVideo} />
-				<h1 className="text-lg font-bold text-right">فصل‌ها</h1>
+			<div className="relative flex items-center justify-between px-4 py-3 bg-white shadow-md">
+				<div className="flex items-center">
+					<div className="relative" ref={menuRef}>
+						<button
+							onClick={() => setMenuOpen((prev) => !prev)}
+							className="text-gray-800 text-xl"
+						>
+							<IoMenu />
+						</button>
+
+						{/* Dropdown Menu */}
+						{menuOpen && (
+							<div className="absolute left-0 mt-2 w-[250px] bg-gray-100 shadow-lg rounded-lg p-2 z-50">
+								<button
+									className="flex items-center justify-end gap-x-2 w-full px-3 py-2 text-gray-800 hover:bg-gray-200 rounded-lg"
+									onClick={() => {
+										setMenuOpen(false);
+										navigate("/categories");
+									}}
+								>
+									<span>مدیریت فصل‌ها</span>
+									<div className="flex items-center">
+										<AiOutlineFolder />
+									</div>
+								</button>
+							</div>
+						)}
+					</div>
+
+					<TutorialButton onClick={handleShowTutorialVideo} />
+				</div>
+
+				<h1 className="text-lg font-bold text-right flex-grow">
+					فصل‌ها
+				</h1>
 			</div>
 
 			{/* Loading Indicator */}
@@ -828,12 +974,13 @@ function LeitnerSystem() {
 							onDelete={handleDeleteCategory}
 							isAdmin={isAdmin}
 							folderVideos={folderVideos}
+							handleShowItemVideo={handleShowItemVideo}
 						/>
 					))}
 				</div>
 			)}
 
-			{/* مودال ویدیوی آموزشی اصلی (نمایش خودکار) */}
+			{/* ویدیوی آموزشی صفحه (نمایش خودکار) */}
 			{videoData && !currentVideo && (
 				<VideoTutorialModal
 					isOpen={showVideoModal}
@@ -841,7 +988,7 @@ function LeitnerSystem() {
 					videoId={videoData.id}
 					onClose={() => setShowVideoModal(false)}
 					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
-					onUnderstand={markVideoAsViewed}
+					onUnderstand={() => markVideoAsViewed()}
 				/>
 			)}
 
@@ -876,15 +1023,15 @@ function LeitnerSystem() {
 				/>
 			)}
 
-			{/* مودال ویدیوی پوشه */}
-			{currentFolderVideo && (
+			{/* ویدیوی آموزشی آیتم */}
+			{selectedItemVideo && (
 				<VideoTutorialModal
-					isOpen={!!currentFolderVideo}
-					videoUrl={currentFolderVideo.url_link}
-					videoId={currentFolderVideo.id}
-					onClose={() => setCurrentFolderVideo(null)}
-					onReplay={() => console.log("ویدیو پوشه مجدداً پخش شد")}
-					onUnderstand={() => setCurrentFolderVideo(null)}
+					isOpen={showItemVideoModal}
+					videoUrl={selectedItemVideo.url}
+					itemName={selectedItemVideo.name}
+					onClose={handleCloseItemVideo}
+					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
+					onUnderstand={handleCloseItemVideo}
 				/>
 			)}
 		</div>

@@ -281,35 +281,43 @@ const ImageUploader = ({ onImageSelected, side }) => {
 	const [selectedImage, setSelectedImage] = useState(null);
 	const [previewUrl, setPreviewUrl] = useState(null);
 	const fileInputRef = useRef(null);
+	const dropAreaRef = useRef(null);
 
+	// تابع مشترک برای پردازش فایل تصویر
+	const processImageFile = (file) => {
+		// بررسی نوع فایل
+		if (!file.type.startsWith("image/")) {
+			alert("لطفاً یک فایل تصویری انتخاب کنید");
+			return;
+		}
+
+		// بررسی سایز فایل (مثلاً حداکثر 5MB)
+		if (file.size > 5 * 1024 * 1024) {
+			alert("حجم فایل باید کمتر از 5 مگابایت باشد");
+			return;
+		}
+
+		console.log("Selected image:", file);
+		setSelectedImage(file);
+		onImageSelected(file, side);
+
+		// ایجاد پیش‌نمایش
+		const reader = new FileReader();
+		reader.onloadend = () => {
+			setPreviewUrl(reader.result);
+		};
+		reader.readAsDataURL(file);
+	};
+
+	// انتخاب فایل از طریق دکمه
 	const handleImageSelect = (event) => {
 		const file = event.target.files[0];
 		if (file) {
-			// بررسی نوع فایل
-			if (!file.type.startsWith("image/")) {
-				alert("Please select an image file");
-				return;
-			}
-
-			// بررسی سایز فایل (مثلاً حداکثر 5MB)
-			if (file.size > 5 * 1024 * 1024) {
-				alert("File size should be less than 5MB");
-				return;
-			}
-
-			console.log("Selected image:", file);
-			setSelectedImage(file);
-			onImageSelected(file, side);
-
-			// Create preview URL
-			const reader = new FileReader();
-			reader.onloadend = () => {
-				setPreviewUrl(reader.result);
-			};
-			reader.readAsDataURL(file);
+			processImageFile(file);
 		}
 	};
 
+	// حذف تصویر انتخاب شده
 	const handleDelete = () => {
 		setSelectedImage(null);
 		setPreviewUrl(null);
@@ -319,19 +327,93 @@ const ImageUploader = ({ onImageSelected, side }) => {
 		}
 	};
 
+	// مدیریت درگ-اند-دراپ
+	const handleDragOver = (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		if (dropAreaRef.current) {
+			dropAreaRef.current.classList.add("bg-blue-100", "border-blue-500");
+		}
+	};
+
+	const handleDragLeave = (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		if (dropAreaRef.current) {
+			dropAreaRef.current.classList.remove(
+				"bg-blue-100",
+				"border-blue-500"
+			);
+		}
+	};
+
+	const handleDrop = (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+
+		if (dropAreaRef.current) {
+			dropAreaRef.current.classList.remove(
+				"bg-blue-100",
+				"border-blue-500"
+			);
+		}
+
+		if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+			const file = e.dataTransfer.files[0];
+			processImageFile(file);
+		}
+	};
+
+	// مدیریت کپی-پیست
+	useEffect(() => {
+		const handlePaste = (e) => {
+			// فقط زمانی که این کامپوننت فعال است (هنوز تصویری انتخاب نشده) به پیست واکنش نشان دهد
+			if (selectedImage === null) {
+				const items = e.clipboardData?.items;
+				if (items) {
+					for (let i = 0; i < items.length; i++) {
+						if (items[i].type.indexOf("image") !== -1) {
+							const file = items[i].getAsFile();
+							processImageFile(file);
+							break;
+						}
+					}
+				}
+			}
+		};
+
+		// اضافه کردن event listener برای paste
+		document.addEventListener("paste", handlePaste);
+
+		// پاکسازی event listener
+		return () => {
+			document.removeEventListener("paste", handlePaste);
+		};
+	}, [selectedImage, onImageSelected, side]);
+
 	return (
 		<div className="w-auto">
-			{" "}
-			{/* تغییر از w-full max-w-md به w-auto */}
 			{!selectedImage ? (
-				<div className="flex items-center gap-2 bg-gray-100 p-2 rounded-lg">
-					<button
-						onClick={() => fileInputRef.current.click()}
-						className="p-2 rounded-full bg-blue-500 text-white"
-					>
+				<div
+					ref={dropAreaRef}
+					className="flex flex-col items-center gap-2 bg-gray-100 p-4 rounded-lg border-2 border-dashed border-gray-300 transition-colors"
+					onClick={() => fileInputRef.current.click()}
+					onDragOver={handleDragOver}
+					onDragLeave={handleDragLeave}
+					onDrop={handleDrop}
+				>
+					<button className="p-2 rounded-full bg-blue-500 text-white">
 						<MdOutlineAddAPhoto size={24} />
 					</button>
-					<span className="text-sm text-gray-600">افزودن تصویر</span>
+					<div className="text-center">
+						<span className="text-sm text-gray-600 block">
+							افزودن تصویر
+						</span>
+						<span className="text-xs text-gray-500 block mt-1">
+							می‌توانید تصویر را بکشید و اینجا رها کنید یا از
+							کلیپ‌بورد پیست کنید
+						</span>
+					</div>
 					<input
 						type="file"
 						accept="image/*"
@@ -342,8 +424,6 @@ const ImageUploader = ({ onImageSelected, side }) => {
 				</div>
 			) : (
 				<div className="relative w-[300px]">
-					{" "}
-					{/* اضافه کردن عرض ثابت */}
 					<div className="aspect-w-16 aspect-h-9 rounded-lg overflow-hidden">
 						<img
 							src={previewUrl}
