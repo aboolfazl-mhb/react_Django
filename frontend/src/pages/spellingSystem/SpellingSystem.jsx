@@ -16,6 +16,7 @@ import { getData, postData, deleteData } from "../../services/api";
 const VideoTutorialModal = ({
 	isOpen,
 	videoUrl,
+	videoId, // اضافه کردن پارامتر videoId
 	onClose,
 	onReplay,
 	onUnderstand,
@@ -214,7 +215,25 @@ function FolderTreeItem({
 
 	// یافتن ویدیوی مربوط به این پوشه
 	const folderVideo = folderVideos?.find((v) => v.folder_name === node.name);
-	console.log(folderVideos);
+
+	// تابع جدید برای ثبت مشاهده ویدیو پوشه
+	const markFolderVideoAsViewed = async () => {
+		if (!folderVideo || !folderVideo.id) {
+			setShowVideoDialog(false);
+			return;
+		}
+
+		try {
+			// استفاده از API مناسب برای ثبت مشاهده ویدیو پوشه
+			await postData(`videos/video-is-viewed/folder/`, {
+				video_id: folderVideo.id,
+			});
+			setShowVideoDialog(false);
+		} catch (error) {
+			console.error("Error marking folder video as viewed:", error);
+			setShowVideoDialog(false);
+		}
+	};
 
 	// رنگ‌های پوشه برای SpellingSystem - رنگ آبی متمایل به سبز
 	const folderColors = [
@@ -348,9 +367,10 @@ function FolderTreeItem({
 				<VideoTutorialModal
 					isOpen={showVideoDialog}
 					videoUrl={folderVideo.url_link}
+					videoId={folderVideo.id || null}
 					onClose={() => setShowVideoDialog(false)}
 					onReplay={() => {}}
-					onUnderstand={() => setShowVideoDialog(false)}
+					onUnderstand={markFolderVideoAsViewed} // استفاده از تابع جدید
 				/>
 			)}
 		</div>
@@ -362,6 +382,25 @@ const CategoryItem = ({ category, isDuplicate, onTap, onDelete, isAdmin }) => {
 	const [isDeleting, setIsDeleting] = useState(false);
 	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 	const [showVideoDialog, setShowVideoDialog] = useState(false);
+
+	// تابع جدید برای ثبت مشاهده ویدیو دسته
+	const markCategoryVideoAsViewed = async () => {
+		if (!category.video_id) {
+			setShowVideoDialog(false);
+			return;
+		}
+
+		try {
+			// استفاده از API مناسب برای ثبت مشاهده ویدیو دسته
+			await postData(`videos/video-is-viewed/category/`, {
+				video_id: category.video_id,
+			});
+			setShowVideoDialog(false);
+		} catch (error) {
+			console.error("Error marking category video as viewed:", error);
+			setShowVideoDialog(false);
+		}
+	};
 
 	// محاسبه درصد پیشرفت
 	const calculateProgress = (stageIntervals) => {
@@ -466,9 +505,10 @@ const CategoryItem = ({ category, isDuplicate, onTap, onDelete, isAdmin }) => {
 				<VideoTutorialModal
 					isOpen={showVideoDialog}
 					videoUrl={category.video_url}
+					videoId={category.video_id || null}
 					onClose={() => setShowVideoDialog(false)}
 					onReplay={() => {}}
-					onUnderstand={() => setShowVideoDialog(false)}
+					onUnderstand={markCategoryVideoAsViewed} // استفاده از تابع جدید
 				/>
 			)}
 
@@ -522,18 +562,17 @@ const SpellingSystem = () => {
 		}
 	}, []);
 
-	// علامت‌گذاری ویدیو به عنوان مشاهده شده
-	const markVideoAsViewed = async () => {
-		if (!videoData || !videoData.id) return;
-
+	const markVideoAsViewed = async (videoId) => {
+		console.log(videoId);
 		try {
-			await postData("videos/video-is-viewed/spelling/", {
-				video_id: videoData.id,
+			await postData(`videos/video-is-viewed/list-writing/`, {
+				video_id: videoId,
 			});
+			// بستن مودال پس از موفقیت
 			setShowVideoModal(false);
-			setVideoData(null);
 		} catch (error) {
 			console.error("Error marking video as viewed:", error);
+			// در صورت خطا نیز مودال را ببندیم
 			setShowVideoModal(false);
 		}
 	};
@@ -738,6 +777,24 @@ const SpellingSystem = () => {
 
 	const folderTree = buildFolderTree(categories);
 
+	// تابع برای مدیریت مشاهده ویدیوی پوشه فعلی
+	const handleFolderVideoUnderstand = async () => {
+		if (!currentFolderVideo || !currentFolderVideo.id) {
+			setCurrentFolderVideo(null);
+			return;
+		}
+
+		try {
+			await postData(`videos/video-is-viewed/folder/`, {
+				video_id: currentFolderVideo.id,
+			});
+			setCurrentFolderVideo(null);
+		} catch (error) {
+			console.error("Error marking folder video as viewed:", error);
+			setCurrentFolderVideo(null);
+		}
+	};
+
 	return (
 		<div className="font-Dana min-h-screen bg-gray-50 text-gray-800">
 			{/* Top Bar */}
@@ -781,7 +838,7 @@ const SpellingSystem = () => {
 					videoId={videoData.id}
 					onClose={() => setShowVideoModal(false)}
 					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
-					onUnderstand={markVideoAsViewed}
+					onUnderstand={() => markVideoAsViewed(videoData.id)}
 				/>
 			)}
 
@@ -799,7 +856,7 @@ const SpellingSystem = () => {
 					onUnderstand={() => {
 						// Mark as viewed if needed
 						if (currentVideo.id) {
-							postData(`videos/video-is-viewed/spelling/`, {
+							postData(`videos/video-is-viewed/list-writing/`, {
 								video_id: currentVideo.id,
 							}).then(() => {
 								setShowVideoModal(false);
@@ -821,7 +878,7 @@ const SpellingSystem = () => {
 					videoId={currentFolderVideo.id}
 					onClose={() => setCurrentFolderVideo(null)}
 					onReplay={() => console.log("ویدیو پوشه مجدداً پخش شد")}
-					onUnderstand={() => setCurrentFolderVideo(null)}
+					onUnderstand={handleFolderVideoUnderstand}
 				/>
 			)}
 		</div>
