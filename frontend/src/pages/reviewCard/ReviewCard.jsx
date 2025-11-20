@@ -280,8 +280,8 @@ const AmericanBritishTTS = ({ frontText, backText, isFlipped, isReversed }) => {
       <button
         onClick={isAmericanSpeaking ? stopSpeaking : speakAmerican}
         className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-all text-xs font-semibold shadow-sm hover:shadow-md border ${isAmericanSpeaking
-            ? "bg-blue-100 text-blue-700 hover:bg-blue-200 border-blue-200 animate-pulse"
-            : "bg-blue-50 text-blue-600 hover:bg-blue-100 border-blue-100"
+          ? "bg-blue-100 text-blue-700 hover:bg-blue-200 border-blue-200 animate-pulse"
+          : "bg-blue-50 text-blue-600 hover:bg-blue-100 border-blue-100"
           }`}
         title="تلفظ آمریکایی"
       >
@@ -303,8 +303,8 @@ const AmericanBritishTTS = ({ frontText, backText, isFlipped, isReversed }) => {
       <button
         onClick={isBritishSpeaking ? stopSpeaking : speakBritish}
         className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-all text-xs font-semibold shadow-sm hover:shadow-md border ${isBritishSpeaking
-            ? "bg-green-100 text-green-700 hover:bg-green-200 border-green-200 animate-pulse"
-            : "bg-green-50 text-green-600 hover:bg-green-100 border-green-100"
+          ? "bg-green-100 text-green-700 hover:bg-green-200 border-green-200 animate-pulse"
+          : "bg-green-50 text-green-600 hover:bg-green-100 border-green-100"
           }`}
         title="تلفظ بریتیش"
       >
@@ -933,119 +933,130 @@ function ReviewCard() {
         </div>
       </div>
 
-      {/* Main Card Area - انیمیشن چرخش 3D */}
-      <div className="flex-1 flex items-center justify-center p-4 md:p-6 overflow-auto">
-        <div className="w-full max-w-5xl card-perspective">
-          <div
-            onClick={handleCardFlip}
-            className={`relative w-full cursor-pointer card-container ${isFlipped ? "flipped" : ""
-              }`}
-            style={{ minHeight: "450px" }}
-          >
-            {/* Front Side */}
-            <div className="card-face card-front">
-              <div className="bg-gradient-to-br from-green-100 via-green-200 to-emerald-200 rounded-3xl shadow-2xl p-4 md:p-8 h-full min-h-[450px] border-4 border-white/50 overflow-y-auto">
-                <div className="h-full flex flex-col lg:flex-row gap-4 md:gap-6">
-                  {/* Text Section */}
-                  <div className="lg:w-2/5 flex flex-col justify-start lg:justify-center items-center space-y-4 md:space-y-6">
-                    <div className="w-full">
-                      <div
-                        className="text-gray-800 text-base md:text-xl lg:text-2xl font-bold leading-relaxed text-center p-3 md:p-4 lg:p-6 bg-white/40 backdrop-blur-sm rounded-2xl shadow-lg max-h-[150px] md:max-h-[200px] lg:max-h-[300px] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-transparent"
-                        dangerouslySetInnerHTML={{
-                          __html: content.text,
-                        }}
-                      />
+      {/* Main Card Area - با فاصله استاندارد 16px از هدر و فوتر */}
+      <div className="flex-1 flex flex-col py-4">
+        <div className="flex-1 flex items-center justify-center px-4">
+          <div className="w-full h-full card-perspective">
+            <div
+              onClick={handleCardFlip}
+              className={`relative w-full h-full cursor-pointer card-container ${isFlipped ? "flipped" : ""}`}
+              style={{ height: "calc(100vh - 180px)" }}
+            >
+              {/* Front Side */}
+              <div className="card-face card-front">
+                <div className="bg-gradient-to-br from-green-100 via-green-200 to-emerald-200 rounded-3xl shadow-2xl h-full border-4 border-white/50">
+                  <div className="h-full flex flex-col lg:flex-row">
+                    {/* Text Section */}
+                    <div className="lg:w-2/5 flex flex-col justify-center items-center p-4 md:p-6 lg:p-8">
+                      <div className="w-full mb-4 md:mb-6">
+                        <div
+                          className="text-gray-800 text-xl md:text-2xl lg:text-3xl font-bold leading-relaxed text-center p-4 md:p-6 bg-white/40 backdrop-blur-sm rounded-2xl shadow-lg max-h-[250px] md:max-h-[300px] lg:max-h-[350px] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-transparent"
+                          dangerouslySetInnerHTML={{
+                            __html: content.text,
+                          }}
+                        />
+                      </div>
+
+                      {/* Audio Player */}
+                      {content.audio && (
+                        <div className="mt-2 md:mt-4">
+                          <AudioPlayer
+                            audioUrl={convertToHttps(content.audio)}
+                          />
+                        </div>
+                      )}
                     </div>
 
-                    {/* Audio Player */}
-                    {content.audio && (
-                      <div className="mt-2 md:mt-4">
-                        <AudioPlayer
-                          audioUrl={convertToHttps(
-                            content.audio
-                          )}
-                        />
+                    {/* Image Section */}
+                    {content.image ? (
+                      <div className="lg:w-3/5 flex items-center justify-center p-4 md:p-6 lg:p-8">
+                        <div className="relative group w-full h-full flex items-center justify-center">
+                          <div className="absolute inset-0 bg-gradient-to-r from-green-400 to-emerald-400 rounded-3xl blur-xl opacity-30 group-hover:opacity-50 transition-opacity"></div>
+                          <img
+                            src={convertToHttps(content.image)}
+                            alt="Card"
+                            className="relative max-h-[200px] sm:max-h-[250px] md:max-h-[300px] lg:max-h-[400px] xl:max-h-[500px] w-auto max-w-full object-contain rounded-2xl shadow-2xl"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="lg:w-3/5 flex items-center justify-center p-4 md:p-6 bg-gradient-to-r from-green-200/50 to-emerald-200/50 rounded-3xl m-4">
+                        <div className="text-center text-gray-500">
+                          <svg className="mx-auto h-16 w-16 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </svg>
+                          <p className="mt-2">تصویری برای نمایش وجود ندارد</p>
+                        </div>
                       </div>
                     )}
                   </div>
+                </div>
+              </div>
 
-                  {/* Image Section */}
-                  {content.image && (
-                    <div className="lg:w-3/5 flex items-center justify-center p-2 md:p-4 min-h-[200px]">
-                      <div className="relative group w-full h-full flex items-center justify-center">
-                        <div className="absolute inset-0 bg-gradient-to-r from-green-400 to-emerald-400 rounded-3xl blur-xl opacity-30 group-hover:opacity-50 transition-opacity"></div>
-                        <img
-                          src={convertToHttps(
-                            content.image
-                          )}
-                          alt="Card"
-                          className="relative max-h-[250px] sm:max-h-[300px] md:max-h-[350px] lg:max-h-[400px] w-auto max-w-full object-contain rounded-2xl shadow-2xl"
+              {/* Back Side */}
+              <div className="card-face card-back">
+                <div className="bg-gradient-to-br from-blue-100 via-blue-200 to-cyan-200 rounded-3xl shadow-2xl h-full border-4 border-white/50">
+                  <div className="h-full flex flex-col lg:flex-row">
+                    {/* Text Section */}
+                    <div className="lg:w-2/5 flex flex-col justify-center items-center p-4 md:p-6 lg:p-8">
+                      <div className="w-full mb-4 md:mb-6">
+                        <div
+                          className="text-gray-800 text-xl md:text-2xl lg:text-3xl font-bold leading-relaxed text-center p-4 md:p-6 bg-white/40 backdrop-blur-sm rounded-2xl shadow-lg max-h-[250px] md:max-h-[300px] lg:max-h-[350px] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-transparent"
+                          dangerouslySetInnerHTML={{
+                            __html: content.text,
+                          }}
                         />
                       </div>
+
+                      {/* Audio Player */}
+                      {content.audio && (
+                        <div className="mt-2 md:mt-4">
+                          <AudioPlayer
+                            audioUrl={convertToHttps(content.audio)}
+                          />
+                        </div>
+                      )}
                     </div>
-                  )}
+
+                    {/* Image Section */}
+                    {content.image ? (
+                      <div className="lg:w-3/5 flex items-center justify-center p-4 md:p-6 lg:p-8">
+                        <div className="relative group w-full h-full flex items-center justify-center">
+                          <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-cyan-400 rounded-3xl blur-xl opacity-30 group-hover:opacity-50 transition-opacity"></div>
+                          <img
+                            src={convertToHttps(content.image)}
+                            alt="Card"
+                            className="relative max-h-[200px] sm:max-h-[250px] md:max-h-[300px] lg:max-h-[400px] xl:max-h-[500px] w-auto max-w-full object-contain rounded-2xl shadow-2xl"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="lg:w-3/5 flex items-center justify-center p-4 md:p-6 bg-gradient-to-r from-blue-200/50 to-cyan-200/50 rounded-3xl m-4">
+                        <div className="text-center text-gray-500">
+                          <svg className="mx-auto h-16 w-16 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </svg>
+                          <p className="mt-2">تصویری برای نمایش وجود ندارد</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Back Side */}
-            <div className="card-face card-back">
-              <div className="bg-gradient-to-br from-blue-100 via-blue-200 to-cyan-200 rounded-3xl shadow-2xl p-4 md:p-8 h-full min-h-[450px] border-4 border-white/50 overflow-y-auto">
-                <div className="h-full flex flex-col lg:flex-row gap-4 md:gap-6">
-                  {/* Text Section */}
-                  <div className="lg:w-2/5 flex flex-col justify-start lg:justify-center items-center space-y-4 md:space-y-6">
-                    <div className="w-full">
-                      <div
-                        className="text-gray-800 text-base md:text-xl lg:text-2xl font-bold leading-relaxed text-center p-3 md:p-4 lg:p-6 bg-white/40 backdrop-blur-sm rounded-2xl shadow-lg max-h-[150px] md:max-h-[200px] lg:max-h-[300px] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-transparent"
-                        dangerouslySetInnerHTML={{
-                          __html: content.text,
-                        }}
-                      />
-                    </div>
-
-                    {/* Audio Player */}
-                    {content.audio && (
-                      <div className="mt-2 md:mt-4">
-                        <AudioPlayer
-                          audioUrl={convertToHttps(
-                            content.audio
-                          )}
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Image Section */}
-                  {content.image && (
-                    <div className="lg:w-3/5 flex items-center justify-center p-2 md:p-4 min-h-[200px]">
-                      <div className="relative group w-full h-full flex items-center justify-center">
-                        <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-cyan-400 rounded-3xl blur-xl opacity-30 group-hover:opacity-50 transition-opacity"></div>
-                        <img
-                          src={convertToHttps(
-                            content.image
-                          )}
-                          alt="Card"
-                          className="relative max-h-[250px] sm:max-h-[300px] md:max-h-[350px] lg:max-h-[400px] w-auto max-w-full object-contain rounded-2xl shadow-2xl"
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
+            {/* Hint Text */}
+            <div className="text-center mt-3">
+              <p className="text-gray-500 text-sm bg-white/50 backdrop-blur-sm py-2 px-4 rounded-full inline-block shadow-sm animate-pulse">
+                برای دیدن پشت کارت، روی آن کلیک کنید
+              </p>
             </div>
-          </div>
-
-          {/* Hint Text */}
-          <div className="text-center mt-6">
-            <p className="text-gray-500 text-sm animate-pulse">
-              برای دیدن پشت کارت، روی آن کلیک کنید
-            </p>
           </div>
         </div>
       </div>
 
       {/* Bottom Action Buttons */}
-      <div className="pb-8 px-6">
+      <div className="py-4 px-6">
         {isStorageStage ? (
           // دکمه‌های Storage (X30, X20, X10)
           <div className="max-w-sm mx-auto bg-white rounded-2xl shadow-lg p-4">
@@ -1123,6 +1134,7 @@ function ReviewCard() {
         )}
       </div>
 
+      {/* Modals and other components remain unchanged */}
       <StorageLoadingModal
         isOpen={showStorageModal}
         currentCard={storageProgress.current}
@@ -1278,67 +1290,67 @@ function ReviewCard() {
       )}
 
       <style jsx>{`
-				@keyframes slideUp {
-					from {
-						transform: translateY(100%);
-						opacity: 0;
-					}
-					to {
-						transform: translateY(0);
-						opacity: 1;
-					}
-				}
+      @keyframes slideUp {
+        from {
+          transform: translateY(100%);
+          opacity: 0;
+        }
+        to {
+          transform: translateY(0);
+          opacity: 1;
+        }
+      }
 
-				.animate-slideUp {
-					animation: slideUp 0.3s ease-out;
-				}
+      .animate-slideUp {
+        animation: slideUp 0.3s ease-out;
+      }
 
-				/* 3D Card Flip Animation */
-				.card-perspective {
-					perspective: 1500px;
-				}
+      /* 3D Card Flip Animation */
+      .card-perspective {
+        perspective: 1500px;
+      }
 
-				.card-container {
-					position: relative;
-					transition: transform 0.6s;
-					transform-style: preserve-3d;
-				}
+      .card-container {
+        position: relative;
+        transition: transform 0.6s;
+        transform-style: preserve-3d;
+      }
 
-				.card-container.flipped {
-					transform: rotateY(180deg);
-				}
+      .card-container.flipped {
+        transform: rotateY(180deg);
+      }
 
-				.card-face {
-					position: absolute;
-					width: 100%;
-					height: 100%;
-					backface-visibility: hidden;
-					-webkit-backface-visibility: hidden;
-				}
+      .card-face {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+      }
 
-				.card-front {
-					transform: rotateY(0deg);
-				}
+      .card-front {
+        transform: rotateY(0deg);
+      }
 
-				.card-back {
-					transform: rotateY(180deg);
-				}
+      .card-back {
+        transform: rotateY(180deg);
+      }
 
-				/* انیمیشن Pulse نرم برای hint */
-				@keyframes pulse {
-					0%,
-					100% {
-						opacity: 1;
-					}
-					50% {
-						opacity: 0.5;
-					}
-				}
+      /* انیمیشن Pulse نرم برای hint */
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+      }
 
-				.animate-pulse {
-					animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-				}
-			`}</style>
+      .animate-pulse {
+        animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+      }
+    `}</style>
     </div>
   );
 }
