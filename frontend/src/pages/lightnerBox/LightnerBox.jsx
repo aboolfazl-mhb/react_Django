@@ -2,10 +2,10 @@ import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { MdMoreVert } from "react-icons/md";
 import { AiOutlinePlus } from "react-icons/ai";
-import { FaVideo } from "react-icons/fa"; // اضافه کردن FaVideo
-import { getData, patchData, postData } from "../../services/api"; // Adjust the path to your api.js file
+import { FaVideo } from "react-icons/fa";
+import { getData, patchData, postData } from "../../services/api";
 
-// TutorialButton Component - دکمه نمایش ویدیوی آموزشی
+// TutorialButton Component
 const TutorialButton = ({ onClick }) => {
 	return (
 		<button
@@ -70,7 +70,6 @@ const VideoTutorialModal = ({
 	const [isLoading, setIsLoading] = useState(true);
 
 	useEffect(() => {
-		// وقتی مودال باز می‌شود، فیلم را از اول پخش کنید
 		if (isOpen && videoRef.current) {
 			setIsLoading(true);
 			videoRef.current.currentTime = 0;
@@ -156,13 +155,13 @@ const VideoTutorialModal = ({
 	);
 };
 
-// اضافه کردن کامپوننت CircularProgressChart
+// CircularProgressChart Component
 const CircularProgressChart = ({ totalWords, reviewableWords }) => {
 	const [animatedProgress, setAnimatedProgress] = useState(0);
+	// محاسبه درصد پیشرفت (کلمات قابل مرور نسبت به کل کلمات)
 	const progress = totalWords > 0 ? reviewableWords / totalWords : 0;
 
 	useEffect(() => {
-		// انیمیشن پیشرفت
 		const timer = setTimeout(() => {
 			setAnimatedProgress(progress);
 		}, 100);
@@ -172,10 +171,8 @@ const CircularProgressChart = ({ totalWords, reviewableWords }) => {
 
 	return (
 		<div className="relative w-[70px] h-[70px]">
-			{/* دایره پس‌زمینه */}
 			<div className="absolute inset-0 rounded-full border-4 border-gray-200"></div>
 
-			{/* دایره پیشرفت */}
 			<svg className="absolute inset-0 w-full h-full -rotate-90">
 				<circle
 					cx="35"
@@ -190,11 +187,12 @@ const CircularProgressChart = ({ totalWords, reviewableWords }) => {
 				/>
 			</svg>
 
-			{/* متن وسط دایره */}
 			<div className="absolute inset-0 flex flex-col items-center justify-center">
+				{/* عدد بالا: تعداد کلمات قابل مرور */}
 				<span className="text-sm font-bold text-green-700">
 					{reviewableWords}
 				</span>
+				{/* عدد پایین: کل تعداد کلمات */}
 				<span className="text-xs text-gray-500">از {totalWords}</span>
 			</div>
 		</div>
@@ -210,7 +208,7 @@ function LightnerBox() {
 	const [showDialog, setShowDialog] = useState(false);
 	const [selectedStage, setSelectedStage] = useState(null);
 	const [newDays, setNewDays] = useState("");
-	const [uniqueStages, setUniqueStages] = useState([]); // New state for unique stages
+	const [uniqueStages, setUniqueStages] = useState([]);
 	const [responseData, setResponseData] = useState([]);
 
 	const [showAddStageDialog, setShowAddStageDialog] = useState(false);
@@ -220,7 +218,6 @@ function LightnerBox() {
 	const [showVideoModal, setShowVideoModal] = useState(false);
 	const [videoLoading, setVideoLoading] = useState(false);
 
-	// اضافه کردن state‌های جدید برای ویدیوهای آموزشی
 	const [tutorialVideos, setTutorialVideos] = useState([]);
 	const [currentVideo, setCurrentVideo] = useState(null);
 
@@ -231,14 +228,9 @@ function LightnerBox() {
 				"videos/video-unviewed/leitner-box-screen/"
 			);
 
-			console.log("Video API response:", response);
-
-			// بررسی می‌کنیم که آیا پاسخ یک شیء با id است
 			if (response && response.id) {
 				setVideoData(response);
 				setShowVideoModal(true);
-			} else {
-				console.log("No unviewed videos found");
 			}
 		} catch (error) {
 			console.error("Error fetching tutorial video:", error);
@@ -247,35 +239,26 @@ function LightnerBox() {
 		}
 	};
 
-	// دریافت تمام ویدیوهای آموزشی و فیلتر کردن برای این صفحه
 	const fetchAllTutorialVideos = async () => {
 		try {
 			const response = await getData("videos/all-videos/");
-			console.log("All tutorial videos:", response);
-
 			if (Array.isArray(response) && response.length > 0) {
-				// فیلتر کردن ویدیوها برای صفحه لایتنر باکس با استفاده از slug
 				const leitnerBoxVideos = response.filter(
 					(video) => video.slug === "leitner-box-screen"
 				);
 				setTutorialVideos(leitnerBoxVideos);
-
-				console.log("Leitner box videos:", leitnerBoxVideos);
 			}
 		} catch (error) {
 			console.error("Error fetching all tutorial videos:", error);
 		}
 	};
 
-	// نمایش ویدیوی آموزشی به درخواست کاربر
 	const handleShowTutorialVideo = () => {
 		if (tutorialVideos.length > 0) {
-			// اگر فقط یک ویدیو وجود دارد، آن را نمایش دهید
 			if (tutorialVideos.length === 1) {
 				setCurrentVideo(tutorialVideos[0]);
 				setShowVideoModal(true);
 			} else {
-				// اگر چندین ویدیو وجود دارد، اولین ویدیو را نمایش دهید
 				setCurrentVideo(tutorialVideos[0]);
 				setShowVideoModal(true);
 			}
@@ -289,16 +272,13 @@ function LightnerBox() {
 			await postData(`videos/video-is-viewed/leitner-box-screen/`, {
 				video_id: videoId,
 			});
-			// بستن مودال پس از موفقیت
 			setShowVideoModal(false);
 		} catch (error) {
 			console.error("Error marking video as viewed:", error);
-			// در صورت خطا نیز مودال را ببندیم
 			setShowVideoModal(false);
 		}
 	};
 
-	// Fetch Lightner box data
 	async function fetchStages() {
 		setIsLoading(true);
 		try {
@@ -311,7 +291,6 @@ function LightnerBox() {
 		}
 	}
 
-	// Fetch additional data for coloring stages
 	async function fetchStagesColor() {
 		setIsLoading(true);
 		try {
@@ -320,7 +299,6 @@ function LightnerBox() {
 			);
 			setResponseData(response);
 
-			// Get unique stages from response
 			const uniqueStages = response.reduce((acc, item) => {
 				if (!acc.some((stage) => stage.stage === item.stage)) {
 					acc.push(item);
@@ -329,7 +307,6 @@ function LightnerBox() {
 			}, []);
 			setUniqueStages(uniqueStages);
 
-			// Merge uniqueStages info into main stages if needed
 			setStages((prevStages) =>
 				prevStages.map((stage) => {
 					const matched = uniqueStages.find(
@@ -349,22 +326,19 @@ function LightnerBox() {
 		fetchStages();
 		fetchStagesColor();
 		fetchTutorialVideo();
-		fetchAllTutorialVideos(); // اضافه کردن این خط
+		fetchAllTutorialVideos();
 	}, [id]);
 
-	// Open dialog for editing interval or deleting stage
 	const handleOpenDialog = (stage) => {
 		setSelectedStage(stage);
 		setShowDialog(true);
 	};
 
-	// Close dialog
 	const handleCloseDialog = () => {
 		setShowDialog(false);
 		setNewDays("");
 	};
 
-	// Save changes (PATCH request)
 	const handleSaveChanges = async () => {
 		try {
 			const updatedStages = stages.map((stage) => {
@@ -393,47 +367,14 @@ function LightnerBox() {
 			);
 
 			if (response) {
-				console.log(
-					"Stage intervals successfully updated on the server."
-				);
 				setStages(updatedStages);
 				handleCloseDialog();
-			} else {
-				console.error("Failed to update stages:");
 			}
 		} catch (error) {
 			console.error("Error saving changes:", error);
 		}
 	};
 
-	// Delete stage
-	const handleDeleteStage = async () => {
-		try {
-			const updatedStages = stages.filter(
-				(stage) => stage.stage !== selectedStage.stage
-			);
-
-			const requestBody = {
-				stage_intervals: updatedStages.map((stage) => ({
-					stage: stage.stage,
-					interval:
-						stage.interval === "00:00:00"
-							? "0 00:00:00"
-							: stage.interval,
-					counts: stage.counts,
-				})),
-			};
-
-			await patchData(`leitner/lightner-boxes/${id}/`, requestBody);
-			console.log("Stage successfully updated on the server.");
-			setStages(updatedStages);
-			handleCloseDialog();
-		} catch (error) {
-			console.error("Error deleting stage:", error);
-		}
-	};
-
-	// Clickable stage => go to review page
 	const handleStageClick = (clickedStage) => {
 		const isClickable = uniqueStages.some(
 			(uniqueStage) => uniqueStage.stage === clickedStage.stage
@@ -450,7 +391,6 @@ function LightnerBox() {
 				stageId: id,
 			};
 
-			// Encode data in Base64
 			const encodedData = btoa(
 				encodeURIComponent(JSON.stringify(stageData))
 			);
@@ -535,6 +475,10 @@ function LightnerBox() {
 						const isClickable = uniqueStages.some(
 							(uniqueStage) => uniqueStage.stage === stage.stage
 						);
+
+						// محاسبه تعداد کارت‌های قابل مرور برای این استیج
+						const reviewableCount = responseData.filter(item => item.stage === stage.stage).length;
+
 						return (
 							<div
 								key={stage.stage}
@@ -561,7 +505,7 @@ function LightnerBox() {
 											{getDisplayStageName(stage.stage)}
 										</p>
 										<p className="font-medium text-black">
-											تعداد کلمات: {stage.counts}
+											تعداد کل کلمات: {stage.counts}
 										</p>
 										<p className="font-medium text-black">
 											{stage.stage === 1 ? (
@@ -576,8 +520,8 @@ function LightnerBox() {
 													)[0] === "00:00:00"
 														? "0"
 														: stage.interval.split(
-																" "
-														  )[0]}{" "}
+															" "
+														)[0]}{" "}
 													روز
 												</>
 											)}
@@ -588,11 +532,12 @@ function LightnerBox() {
 											</p>
 										)}
 									</div>
-									{/* اضافه کردن نمایش دایره پیشرفت در سمت چپ */}
+
+									{/* نمایش دایره پیشرفت با مقادیر صحیح */}
 									{stage.counts > 0 && (
 										<CircularProgressChart
 											totalWords={stage.counts}
-											reviewableWords={stage.counts}
+											reviewableWords={reviewableCount}
 										/>
 									)}
 								</div>
@@ -605,7 +550,6 @@ function LightnerBox() {
 			{/* Dialog */}
 			{showDialog && (
 				<div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-					{/* Dialog background and content in light mode */}
 					<div className="bg-white text-gray-800 p-6 rounded-lg shadow-lg w-4/5 max-w-md">
 						<h2 className="text-lg font-bold text-center mb-4">
 							تغییر تعداد روزها یا حذف لایتنر باکس
@@ -624,11 +568,10 @@ function LightnerBox() {
 							<button
 								onClick={handleSaveChanges}
 								disabled={!newDays}
-								className={`px-4 py-2 rounded-lg transition-colors ${
-									newDays
+								className={`px-4 py-2 rounded-lg transition-colors ${newDays
 										? "bg-green-500 text-white hover:bg-green-600"
 										: "bg-gray-300 text-gray-600 cursor-not-allowed"
-								}`}
+									}`}
 							>
 								ذخیره
 							</button>
@@ -639,12 +582,6 @@ function LightnerBox() {
 								لغو
 							</button>
 						</div>
-						{/* <button
-							onClick={handleDeleteStage}
-							className="bg-red-600 text-white w-full py-2 rounded-lg mt-4 hover:bg-red-700 transition-colors"
-						>
-							حذف لایتنر باکس
-						</button> */}
 					</div>
 				</div>
 			)}
@@ -672,11 +609,10 @@ function LightnerBox() {
 							<button
 								onClick={handleAddStage}
 								disabled={!newStageInterval}
-								className={`px-6 py-2 rounded-lg ${
-									newStageInterval
+								className={`px-6 py-2 rounded-lg ${newStageInterval
 										? "bg-blue-500 text-white hover:bg-blue-600"
 										: "bg-gray-300 text-gray-600 cursor-not-allowed"
-								}`}
+									}`}
 							>
 								اضافه کن
 							</button>
@@ -694,7 +630,7 @@ function LightnerBox() {
 				</div>
 			)}
 
-			{/* مودال ویدیوی آموزشی اصلی (نمایش خودکار) */}
+			{/* مودال ویدیوی آموزشی */}
 			{videoData && !currentVideo && (
 				<VideoTutorialModal
 					isOpen={showVideoModal}
@@ -706,7 +642,6 @@ function LightnerBox() {
 				/>
 			)}
 
-			{/* مودال ویدیوی آموزشی (برای نمایش با کلیک کاربر) */}
 			{currentVideo && showVideoModal && (
 				<VideoTutorialModal
 					isOpen={showVideoModal}
@@ -718,7 +653,6 @@ function LightnerBox() {
 					}}
 					onReplay={() => console.log("ویدیو مجدداً پخش شد")}
 					onUnderstand={() => {
-						// Mark as viewed if needed
 						if (currentVideo.id) {
 							postData(
 								`videos/video-is-viewed/leitner-box-screen/`,

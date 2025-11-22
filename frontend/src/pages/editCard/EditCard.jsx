@@ -1,7 +1,7 @@
 // src/pages/EditCard.jsx
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import axios from "axios"; // Make sure to import axios
+import axios from "axios";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 import {
@@ -15,6 +15,7 @@ import {
 } from "react-icons/md";
 import { getData, patchData } from "../../services/api";
 
+// --- AudioRecorder Component ---
 const AudioRecorder = ({ onAudioRecorded, side }) => {
 	const [isRecording, setIsRecording] = useState(false);
 	const [isPlaying, setIsPlaying] = useState(false);
@@ -90,9 +91,8 @@ const AudioRecorder = ({ onAudioRecorded, side }) => {
 			{!audioBlob ? (
 				<button
 					onClick={isRecording ? stopRecording : startRecording}
-					className={`p-2 rounded-full ${
-						isRecording ? "bg-red-500" : "bg-blue-500"
-					} text-white`}
+					className={`p-2 rounded-full ${isRecording ? "bg-red-500" : "bg-blue-500"
+						} text-white`}
 				>
 					{isRecording ? <MdStop size={24} /> : <MdMic size={24} />}
 				</button>
@@ -120,46 +120,55 @@ const AudioRecorder = ({ onAudioRecorded, side }) => {
 				{isRecording
 					? "در حال ضبط..."
 					: audioBlob
-					? "فایل صوتی"
-					: "ضبط صدا"}
+						? "فایل صوتی"
+						: "ضبط صدا"}
 			</span>
 		</div>
 	);
 };
 
+// --- ImageUploader Component (Updated with Paste & Drag-Drop) ---
 const ImageUploader = ({ onImageSelected, side }) => {
 	const [selectedImage, setSelectedImage] = useState(null);
 	const [previewUrl, setPreviewUrl] = useState(null);
 	const fileInputRef = useRef(null);
+	const dropAreaRef = useRef(null);
 
+	// تابع مشترک برای پردازش فایل تصویر
+	const processImageFile = (file) => {
+		// بررسی نوع فایل
+		if (!file.type.startsWith("image/")) {
+			alert("لطفاً یک فایل تصویری انتخاب کنید");
+			return;
+		}
+
+		// بررسی سایز فایل (مثلاً حداکثر 5MB)
+		if (file.size > 5 * 1024 * 1024) {
+			alert("حجم فایل باید کمتر از 5 مگابایت باشد");
+			return;
+		}
+
+		console.log("Selected image:", file);
+		setSelectedImage(file);
+		onImageSelected(file, side);
+
+		// ایجاد پیش‌نمایش
+		const reader = new FileReader();
+		reader.onloadend = () => {
+			setPreviewUrl(reader.result);
+		};
+		reader.readAsDataURL(file);
+	};
+
+	// انتخاب فایل از طریق دکمه
 	const handleImageSelect = (event) => {
 		const file = event.target.files[0];
 		if (file) {
-			// بررسی نوع فایل
-			if (!file.type.startsWith("image/")) {
-				alert("Please select an image file");
-				return;
-			}
-
-			// بررسی سایز فایل (مثلاً حداکثر 5MB)
-			if (file.size > 5 * 1024 * 1024) {
-				alert("File size should be less than 5MB");
-				return;
-			}
-
-			console.log("Selected image:", file);
-			setSelectedImage(file);
-			onImageSelected(file, side);
-
-			// Create preview URL
-			const reader = new FileReader();
-			reader.onloadend = () => {
-				setPreviewUrl(reader.result);
-			};
-			reader.readAsDataURL(file);
+			processImageFile(file);
 		}
 	};
 
+	// حذف تصویر انتخاب شده
 	const handleDelete = () => {
 		setSelectedImage(null);
 		setPreviewUrl(null);
@@ -169,19 +178,92 @@ const ImageUploader = ({ onImageSelected, side }) => {
 		}
 	};
 
+	// مدیریت درگ-اند-دراپ
+	const handleDragOver = (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		if (dropAreaRef.current) {
+			dropAreaRef.current.classList.add("bg-blue-100", "border-blue-500");
+		}
+	};
+
+	const handleDragLeave = (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		if (dropAreaRef.current) {
+			dropAreaRef.current.classList.remove(
+				"bg-blue-100",
+				"border-blue-500"
+			);
+		}
+	};
+
+	const handleDrop = (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+
+		if (dropAreaRef.current) {
+			dropAreaRef.current.classList.remove(
+				"bg-blue-100",
+				"border-blue-500"
+			);
+		}
+
+		if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+			const file = e.dataTransfer.files[0];
+			processImageFile(file);
+		}
+	};
+
+	// مدیریت کپی-پیست (CTRL+V)
+	useEffect(() => {
+		const handlePaste = (e) => {
+			// فقط زمانی که تصویری انتخاب نشده است عمل کند
+			if (selectedImage === null) {
+				const items = e.clipboardData?.items;
+				if (items) {
+					for (let i = 0; i < items.length; i++) {
+						if (items[i].type.indexOf("image") !== -1) {
+							const file = items[i].getAsFile();
+							processImageFile(file);
+							break;
+						}
+					}
+				}
+			}
+		};
+
+		// اضافه کردن event listener
+		document.addEventListener("paste", handlePaste);
+
+		// پاکسازی
+		return () => {
+			document.removeEventListener("paste", handlePaste);
+		};
+	}, [selectedImage]);
+
 	return (
 		<div className="w-auto">
-			{" "}
-			{/* تغییر از w-full max-w-md به w-auto */}
 			{!selectedImage ? (
-				<div className="flex items-center gap-2 bg-gray-100 p-2 rounded-lg">
-					<button
-						onClick={() => fileInputRef.current.click()}
-						className="p-2 rounded-full bg-blue-500 text-white"
-					>
+				<div
+					ref={dropAreaRef}
+					className="flex flex-col items-center gap-2 bg-gray-100 p-4 rounded-lg border-2 border-dashed border-gray-300 transition-colors cursor-pointer hover:bg-gray-200"
+					onClick={() => fileInputRef.current.click()}
+					onDragOver={handleDragOver}
+					onDragLeave={handleDragLeave}
+					onDrop={handleDrop}
+				>
+					<button className="p-2 rounded-full bg-blue-500 text-white pointer-events-none">
 						<MdOutlineAddAPhoto size={24} />
 					</button>
-					<span className="text-sm text-gray-600">افزودن تصویر</span>
+					<div className="text-center pointer-events-none">
+						<span className="text-sm text-gray-600 block">
+							افزودن تصویر
+						</span>
+						<span className="text-xs text-gray-500 block mt-1">
+							تصویر را بکشید و رها کنید یا Paste (Ctrl+V) کنید
+						</span>
+					</div>
 					<input
 						type="file"
 						accept="image/*"
@@ -192,8 +274,6 @@ const ImageUploader = ({ onImageSelected, side }) => {
 				</div>
 			) : (
 				<div className="relative w-[300px]">
-					{" "}
-					{/* اضافه کردن عرض ثابت */}
 					<div className="aspect-w-16 aspect-h-9 rounded-lg overflow-hidden">
 						<img
 							src={previewUrl}
@@ -202,7 +282,10 @@ const ImageUploader = ({ onImageSelected, side }) => {
 						/>
 					</div>
 					<button
-						onClick={handleDelete}
+						onClick={(e) => {
+							e.stopPropagation();
+							handleDelete();
+						}}
 						className="absolute top-2 right-2 p-2 rounded-full bg-red-500 text-white shadow-lg hover:bg-red-600 transition-colors"
 					>
 						<MdDelete size={20} />
@@ -213,6 +296,7 @@ const ImageUploader = ({ onImageSelected, side }) => {
 	);
 };
 
+// --- EditCard Main Component ---
 function EditCard() {
 	const navigate = useNavigate();
 	const { cardId } = useParams();
@@ -223,7 +307,8 @@ function EditCard() {
 	const [currentEditing, setCurrentEditing] = useState("front");
 	const [editorContent, setEditorContent] = useState("");
 
-	const imageInputRef = useRef(null);
+	// Ref ها برای آپلود فایل (اختیاری - چون کامپوننت‌های فرزند هندل می‌کنند)
+	// اما اگر بخواهید از بیرون کنترل کنید، می‌توانید نگه دارید
 	const audioInputRef = useRef(null);
 
 	const [frontImage, setFrontImage] = useState(null);
@@ -251,17 +336,7 @@ function EditCard() {
 		fetchCardData();
 	}, [cardId]);
 
-	const handleImageUpload = (e, side) => {
-		const file = e.target.files[0];
-		if (file) {
-			if (side === "front") {
-				setFrontImage(file);
-			} else {
-				setBackImage(file);
-			}
-		}
-	};
-
+	// توابع هندل آپلود صوتی از طریق اینپوت فایل مخفی (اگر نیاز شد)
 	const handleAudioUpload = (e, side) => {
 		const file = e.target.files[0];
 		if (file) {
@@ -272,52 +347,6 @@ function EditCard() {
 			}
 		}
 	};
-
-	// const handleSave = async () => {
-	// 	try {
-	// 		setIsSaving(true);
-
-	// 		const formData = new FormData();
-	// 		formData.append("front_grammar", frontContent);
-	// 		formData.append("back_grammar", backContent);
-
-	// 		if (frontImage) {
-	// 			formData.append("front_photo", frontImage, frontImage.name);
-	// 		}
-	// 		if (backImage) {
-	// 			formData.append("back_photo", backImage, backImage.name);
-	// 		}
-	// 		if (frontAudioBlob) {
-	// 			formData.append(
-	// 				"front_voice",
-	// 				frontAudioBlob,
-	// 				"front_audio.wav"
-	// 			);
-	// 		}
-	// 		if (backAudioBlob) {
-	// 			formData.append("back_voice", backAudioBlob, "back_audio.wav");
-	// 		}
-
-	// 		const response = await patchData(
-	// 			`leitner/cards/${cardId}/`,
-	// 			formData
-	// 		);
-
-	// 		if (response) {
-	// 			localStorage.setItem(
-	// 				`editedCard_${cardId}`,
-	// 				JSON.stringify(response)
-	// 			);
-	// 			alert("کارت با موفقیت ویرایش شد");
-	// 			navigate(-1);
-	// 		}
-	// 	} catch (error) {
-	// 		console.error("Error updating card:", error);
-	// 		alert("خطا در ویرایش کارت");
-	// 	} finally {
-	// 		setIsSaving(false);
-	// 	}
-	// };
 
 	const handleSave = async () => {
 		try {
@@ -415,71 +444,39 @@ function EditCard() {
 		setModalVisible(false);
 	};
 
-	// Extended ReactQuill configuration with more toolbar options
+	// Extended ReactQuill configuration
 	const modules = {
 		toolbar: [
-			// Header and font size
 			[{ header: [1, 2, 3, 4, 5, 6, false] }],
 			[{ size: [] }],
-
-			// Text style
 			["bold", "italic", "underline", "strike"],
-
-			// Blockquotes and code blocks
 			["blockquote", "code-block"],
-
-			// Lists (ordered, bullet) and Indent
 			[{ list: "ordered" }, { list: "bullet" }],
 			[{ indent: "-1" }, { indent: "+1" }],
-
-			// Text direction (e.g. RTL)
 			[{ direction: "rtl" }],
-
-			// Align
 			[{ align: [] }],
-
-			// Colors
 			[{ color: [] }, { background: [] }],
-
-			// Links, images, videos
 			["link"],
-
-			// Remove formatting
 			["clean"],
 		],
 	};
 
 	const formats = [
-		// Headers
 		"header",
 		"size",
-
-		// Basic text styles
 		"bold",
 		"italic",
 		"underline",
 		"strike",
-
-		// Blockquotes & code blocks
 		"blockquote",
 		"code-block",
-
-		// Lists, indent
 		"list",
 		"bullet",
 		"indent",
-
-		// Text direction
 		"direction",
-
-		// Align
 		"align",
-
-		// Colors
 		"color",
 		"background",
-
-		// Media
 		"link",
 	];
 
@@ -490,11 +487,10 @@ function EditCard() {
 				<button
 					onClick={handleSave}
 					disabled={isSaving}
-					className={`${
-						isSaving
+					className={`${isSaving
 							? "bg-gray-500 cursor-not-allowed"
 							: "bg-[#90C78B] hover:bg-[#80B87C]"
-					} text-black py-2 px-4 rounded-lg shadow-md transition-colors flex items-center gap-2`}
+						} text-black py-2 px-4 rounded-lg shadow-md transition-colors flex items-center gap-2`}
 				>
 					{isSaving ? (
 						<>
@@ -529,6 +525,7 @@ function EditCard() {
 						onAudioRecorded={(blob) => setFrontAudioBlob(blob)}
 						side="front"
 					/>
+					{/* ImageUploader Updated with Drag & Drop & Paste */}
 					<ImageUploader
 						onImageSelected={(file) => setFrontImage(file)}
 						side="front"
@@ -553,6 +550,7 @@ function EditCard() {
 						onAudioRecorded={(blob) => setBackAudioBlob(blob)}
 						side="back"
 					/>
+					{/* ImageUploader Updated with Drag & Drop & Paste */}
 					<ImageUploader
 						onImageSelected={(file) => setBackImage(file)}
 						side="back"
@@ -560,14 +558,7 @@ function EditCard() {
 				</div>
 			</div>
 
-			{/* Hidden Inputs for File Upload */}
-			<input
-				type="file"
-				accept="image/*"
-				ref={imageInputRef}
-				className="hidden"
-				onChange={(e) => handleImageUpload(e, "front")}
-			/>
+			{/* Hidden Inputs for File Upload (Audio Only now, image handled by component) */}
 			<input
 				type="file"
 				accept="audio/*"
