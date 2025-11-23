@@ -159,6 +159,7 @@ const VideoTutorialModal = ({
 // اضافه کردن کامپوننت CircularProgressChart
 const CircularProgressChart = ({ totalWords, reviewableWords }) => {
 	const [animatedProgress, setAnimatedProgress] = useState(0);
+	// محاسبه درصد پیشرفت (کلمات قابل مرور نسبت به کل کلمات)
 	const progress = totalWords > 0 ? reviewableWords / totalWords : 0;
 
 	useEffect(() => {
@@ -192,9 +193,11 @@ const CircularProgressChart = ({ totalWords, reviewableWords }) => {
 
 			{/* متن وسط دایره */}
 			<div className="absolute inset-0 flex flex-col items-center justify-center">
+				{/* عدد بالا: تعداد کلمات قابل مرور */}
 				<span className="text-sm font-bold text-green-700">
 					{reviewableWords}
 				</span>
+				{/* عدد پایین: کل تعداد کلمات */}
 				<span className="text-xs text-gray-500">از {totalWords}</span>
 			</div>
 		</div>
@@ -538,6 +541,12 @@ function SpellingBox() {
 						const isClickable = uniqueStages.some(
 							(uniqueStage) => uniqueStage.stage === stage.stage
 						);
+
+						// محاسبه تعداد کارت‌های قابل مرور برای این استیج
+						const reviewableCount = responseData.filter(
+							(item) => item.stage === stage.stage
+						).length;
+
 						return (
 							<div
 								key={stage.stage}
@@ -595,9 +604,7 @@ function SpellingBox() {
 									{stage.counts > 0 && (
 										<CircularProgressChart
 											totalWords={stage.counts}
-											reviewableWords={
-												isClickable ? stage.counts : 0
-											}
+											reviewableWords={reviewableCount}
 										/>
 									)}
 								</div>
