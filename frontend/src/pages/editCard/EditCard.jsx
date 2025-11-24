@@ -91,8 +91,9 @@ const AudioRecorder = ({ onAudioRecorded, side }) => {
 			{!audioBlob ? (
 				<button
 					onClick={isRecording ? stopRecording : startRecording}
-					className={`p-2 rounded-full ${isRecording ? "bg-red-500" : "bg-blue-500"
-						} text-white`}
+					className={`p-2 rounded-full ${
+						isRecording ? "bg-red-500" : "bg-blue-500"
+					} text-white`}
 				>
 					{isRecording ? <MdStop size={24} /> : <MdMic size={24} />}
 				</button>
@@ -120,8 +121,8 @@ const AudioRecorder = ({ onAudioRecorded, side }) => {
 				{isRecording
 					? "در حال ضبط..."
 					: audioBlob
-						? "فایل صوتی"
-						: "ضبط صدا"}
+					? "فایل صوتی"
+					: "ضبط صدا"}
 			</span>
 		</div>
 	);
@@ -487,10 +488,11 @@ function EditCard() {
 				<button
 					onClick={handleSave}
 					disabled={isSaving}
-					className={`${isSaving
+					className={`${
+						isSaving
 							? "bg-gray-500 cursor-not-allowed"
 							: "bg-[#90C78B] hover:bg-[#80B87C]"
-						} text-black py-2 px-4 rounded-lg shadow-md transition-colors flex items-center gap-2`}
+					} text-black py-2 px-4 rounded-lg shadow-md transition-colors flex items-center gap-2`}
 				>
 					{isSaving ? (
 						<>
