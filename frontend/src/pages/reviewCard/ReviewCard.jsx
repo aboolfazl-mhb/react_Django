@@ -1279,18 +1279,14 @@ function ReviewCard() {
 										}`}
 									>
 										<div
-											// Fixed: Removed 'flex items-center justify-center' from the scroll container
-											// Added 'overscroll-contain' to prevent body scrolling behind the card
-											className={`w-full h-full overflow-y-auto overscroll-contain pr-2 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent ${
-												hasMedia
-													? "w-full md:w-[60%] h-[65%] md:h-full"
-													: "w-full h-full"
-											}`}
+											// اصلاح شده: اینجا دیگر نیازی به شرط hasMedia نیست
+											// چون پدرش سایز را کنترل می‌کند، این تگ باید کل فضای پدر را پر کند
+											className="w-full h-full overflow-y-auto overscroll-contain pr-2 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent"
 										>
-											{/* New Wrapper: Handles vertical centering safely */}
+											{/* Wrapper برای وسط‌چین عمودی */}
 											<div className="min-h-full w-full flex flex-col justify-center">
 												<div
-													className="text-slate-800 text-xl md:text-2xl lg:text-4xl font-Dana leading-loose text-center w-full text-start ql-content py-4" // Added py-4 for some breathing room
+													className="text-slate-800 text-xl md:text-2xl lg:text-4xl font-Dana leading-loose text-center w-full text-start ql-content py-4"
 													dir="auto"
 													dangerouslySetInnerHTML={{
 														__html:
