@@ -272,7 +272,7 @@ const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 	);
 };
 
-// --- TTS Component (FINAL & MOST ROBUST VERSION) ---
+// --- TTS Component (Optimized with Preloading & Loading State) ---
 const AmericanBritishTTS = ({
 	frontText,
 	backText,
@@ -280,21 +280,22 @@ const AmericanBritishTTS = ({
 	isReversed,
 	disabled,
 }) => {
-	const [loadingAccent, setLoadingAccent] = useState(null);
-	const [playingAccent, setPlayingAccent] = useState(null);
+	// وضعیت برای اینکه بفهمیم کدام لهجه در حال دانلود است
+	const [loadingAccent, setLoadingAccent] = useState(null); // 'en-US' | 'en-GB' | null
+	// وضعیت برای اینکه بفهمیم کدام لهجه در حال پخش است (برای انیمیشن)
+	const [playingAccent, setPlayingAccent] = useState(null); // 'en-US' | 'en-GB' | null
 
+	// استفاده از دو آبجکت جداگانه برای صدا تا بتوانیم همزمان هر دو را کش کنیم
 	const usAudioRef = useRef(new Audio());
 	const ukAudioRef = useRef(new Audio());
 
-	// استخراج متن با Regex برای جدا کردن فقط کلمات انگلیسی
+	// استخراج متن
 	const getEnglishText = useCallback(() => {
 		const extractText = (html) => {
 			if (!html) return "";
 			const tempDiv = document.createElement("div");
 			tempDiv.innerHTML = html;
-			return (tempDiv.textContent || tempDiv.innerText || "")
-				.replace(/&nbsp;/g, " ")
-				.replace(/\u200C/g, " ");
+			return tempDiv.textContent || tempDiv.innerText || "";
 		};
 
 		const currentSide = isFlipped
@@ -305,97 +306,92 @@ const AmericanBritishTTS = ({
 			? "back"
 			: "front";
 
-		let textToProcess = extractText(
-			currentSide === "front" ? frontText : backText
-		);
-		let englishParts = textToProcess.match(/[a-zA-Z0-9'’.,?!]+/g);
+		const currentText = currentSide === "front" ? frontText : backText;
+		const text = extractText(currentText);
+		const isEnglish = (text) => /[a-zA-Z]/.test(text);
 
-		if (!englishParts || englishParts.length === 0) {
-			const oppositeText = extractText(
-				currentSide === "front" ? backText : frontText
-			);
-			englishParts = oppositeText.match(/[a-zA-Z0-9'’.,?!]+/g);
-		}
+		if (isEnglish(text)) return text.trim();
 
-		if (englishParts && englishParts.length > 0) {
-			return englishParts.join(" ").trim();
-		}
+		const oppositeSide = currentSide === "front" ? "back" : "front";
+		const oppositeText = oppositeSide === "front" ? frontText : backText;
+		const oppositeExtracted = extractText(oppositeText);
 
+		if (isEnglish(oppositeExtracted)) return oppositeExtracted.trim();
 		return null;
 	}, [frontText, backText, isFlipped, isReversed]);
 
-	// --- Preloading SRC only (More Stable) ---
+	// --- Preloading Logic (جادوی افزایش سرعت) ---
 	useEffect(() => {
 		const text = getEnglishText();
-
-		// اگر متنی برای پخش نیست، سورس‌ها را خالی کن
-		if (!text) {
-			if (usAudioRef.current.src) usAudioRef.current.src = "";
-			if (ukAudioRef.current.src) ukAudioRef.current.src = "";
-			return;
-		}
+		if (!text) return;
 
 		const encodedText = encodeURIComponent(text);
-		const usUrl = `https://dict.youdao.com/dictvoice?audio=${encodedText}&type=2`;
-		const ukUrl = `https://dict.youdao.com/dictvoice?audio=${encodedText}&type=1`;
 
-		// فقط SRC را تنظیم کن و از load() پرهیز کن تا از خطای Abort جلوگیری شود
+		// تنظیم سورس برای صدای آمریکا (Type 2)
+		const usUrl = `https://dict.youdao.com/dictvoice?audio=${encodedText}&type=2`;
 		if (usAudioRef.current.src !== usUrl) {
 			usAudioRef.current.src = usUrl;
+			usAudioRef.current.load(); // دستور دانلود فایل بدون پخش
 		}
+
+		// تنظیم سورس برای صدای بریتانیا (Type 1)
+		const ukUrl = `https://dict.youdao.com/dictvoice?audio=${encodedText}&type=1`;
 		if (ukAudioRef.current.src !== ukUrl) {
 			ukAudioRef.current.src = ukUrl;
+			ukAudioRef.current.load(); // دستور دانلود فایل بدون پخش
 		}
-	}, [getEnglishText]);
+	}, [getEnglishText]); // هر وقت متن عوض شد (کارت بعدی)، دانلودها شروع میشه
 
 	const playTTS = useCallback(
-		async (accent) => {
-			// تابع را async می‌کنیم
+		(accent) => {
 			const text = getEnglishText();
 			if (!text) return;
 
+			// انتخاب پلیر مناسب
 			const activeAudio =
 				accent === "en-US" ? usAudioRef.current : ukAudioRef.current;
 			const otherAudio =
 				accent === "en-US" ? ukAudioRef.current : usAudioRef.current;
 
+			// توقف صدای دیگر اگر در حال پخش است
 			otherAudio.pause();
 			otherAudio.currentTime = 0;
 
-			if (playingAccent === accent && !activeAudio.paused) {
+			// اگر صدا قبلاً در حال پخش است، متوقفش کن (Toggle)
+			if (!activeAudio.paused && playingAccent === accent) {
 				activeAudio.pause();
 				setPlayingAccent(null);
+				setLoadingAccent(null);
 				return;
 			}
 
-			setLoadingAccent(accent); // نمایش لودینگ
+			// شروع پروسه پخش
+			setLoadingAccent(accent);
 
-			try {
-				// منتظر می‌مانیم تا پخش شروع شود
-				await activeAudio.play();
-				setPlayingAccent(accent); // حالا وضعیت را آپدیت می‌کنیم
-			} catch (error) {
-				console.error("TTS Playback Failed:", error);
-				// اگر خطا داد، ممکن است به خاطر مشکل شبکه باشد.
-				// می‌توانیم یک بار دیگر تلاش کنیم
-				try {
-					activeAudio.load(); // اینجا یکبار لود می‌کنیم
-					await activeAudio.play();
-					setPlayingAccent(accent);
-				} catch (retryError) {
-					console.error("TTS Retry Failed:", retryError);
-					alert(
-						"خطا در پخش صدا. لطفا اتصال اینترنت خود را بررسی کنید."
-					);
-					setPlayingAccent(null);
-				}
-			} finally {
-				setLoadingAccent(null); // در هر صورت لودینگ را برمی‌داریم
+			activeAudio.playbackRate = 1.0;
+
+			const playPromise = activeAudio.play();
+
+			if (playPromise !== undefined) {
+				playPromise
+					.then(() => {
+						// پخش با موفقیت شروع شد
+						setLoadingAccent(null);
+						setPlayingAccent(accent);
+					})
+					.catch((error) => {
+						console.error("TTS Playback Error:", error);
+						setLoadingAccent(null);
+						setPlayingAccent(null);
+					});
 			}
 
-			activeAudio.onended = () => setPlayingAccent(null);
-			activeAudio.onerror = (e) => {
-				console.error("HTML Audio Element Error:", e);
+			activeAudio.onended = () => {
+				setPlayingAccent(null);
+			};
+
+			activeAudio.onerror = () => {
+				setLoadingAccent(null);
 				setPlayingAccent(null);
 			};
 		},
@@ -404,32 +400,38 @@ const AmericanBritishTTS = ({
 
 	useEffect(() => {
 		const handleTTSKeydown = (e) => {
+			if (disabled) return;
 			if (
-				disabled ||
-				e.target.isContentEditable ||
-				/INPUT|TEXTAREA/.test(e.target.tagName)
+				e.target.tagName === "INPUT" ||
+				e.target.tagName === "TEXTAREA" ||
+				e.target.isContentEditable
 			)
 				return;
+
 			if (e.key.toLowerCase() === "s") playTTS("en-US");
 			else if (e.key.toLowerCase() === "k") playTTS("en-GB");
 		};
+
 		window.addEventListener("keydown", handleTTSKeydown);
 		return () => window.removeEventListener("keydown", handleTTSKeydown);
 	}, [disabled, playTTS]);
 
+	// پاکسازی هنگام خروج
 	useEffect(() => {
 		return () => {
-			if (usAudioRef.current) usAudioRef.current.pause();
-			if (ukAudioRef.current) ukAudioRef.current.pause();
+			usAudioRef.current.pause();
+			ukAudioRef.current.pause();
 		};
 	}, []);
 
+	// کامپوننت کوچک لودینگ
 	const LoadingSpinner = () => (
 		<div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin ml-1"></div>
 	);
 
 	return (
 		<div className="flex items-center gap-3 font-DanaDemiBold">
+			{/* US Button */}
 			<button
 				onClick={(e) => {
 					e.stopPropagation();
@@ -449,6 +451,8 @@ const AmericanBritishTTS = ({
 				)}
 				<span>US</span>
 			</button>
+
+			{/* UK Button */}
 			<button
 				onClick={(e) => {
 					e.stopPropagation();
@@ -603,26 +607,45 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 
 	const handleSave = async () => {
 		setIsSaving(true);
+		console.log("Saving changes...", {
+			frontImage,
+			backImage,
+			frontAudio,
+			backAudio,
+		}); // جهت دیباگ
+
 		try {
 			const formData = new FormData();
 			formData.append("front_grammar", frontContent);
 			formData.append("back_grammar", backContent);
 
+			// --- اصلاح بخش تصویر ---
 			if (frontImage === "DELETE") {
-			} else if (frontImage)
+				// ترفند مهم: ارسال یک فایل خالی با نام خالی
+				// این کار باعث می‌شود سرور متوجه شود که فایل باید حذف شود
+				formData.append("front_photo", new File([""], ""));
+			} else if (frontImage) {
 				formData.append("front_photo", frontImage, frontImage.name);
+			}
 
 			if (backImage === "DELETE") {
-			} else if (backImage)
+				formData.append("back_photo", new File([""], ""));
+			} else if (backImage) {
 				formData.append("back_photo", backImage, backImage.name);
+			}
 
+			// --- اصلاح بخش صدا ---
 			if (frontAudio === "DELETE") {
-			} else if (frontAudio)
+				formData.append("front_voice", new File([""], ""));
+			} else if (frontAudio) {
 				formData.append("front_voice", frontAudio, "front.wav");
+			}
 
 			if (backAudio === "DELETE") {
-			} else if (backAudio)
+				formData.append("back_voice", new File([""], ""));
+			} else if (backAudio) {
 				formData.append("back_voice", backAudio, "back.wav");
+			}
 
 			const response = await axios.patch(
 				`https://apiweb.flashcardleitner.com/api/leitner/cards/${card.card.id}/`,
@@ -638,6 +661,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 			);
 
 			if (response.status === 200 || response.status === 201) {
+				console.log("Update Success:", response.data);
 				onUpdate(response.data);
 				onClose();
 			}
@@ -1254,17 +1278,27 @@ function ReviewCard() {
 												: "w-full h-full"
 										}`}
 									>
-										<div className="w-full h-full overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent flex items-center justify-center">
-											{/* اضافه کردن کلاس ql-content برای اعمال استایل های هدینگ */}
-											<div
-												className="text-slate-800 text-xl md:text-2xl lg:text-4xl font-Dana leading-loose text-center w-full text-start ql-content"
-												dir="auto"
-												dangerouslySetInnerHTML={{
-													__html:
-														faceContent.text ||
-														'<span class="text-slate-300 text-sm font-Dana">بدون متن</span>',
-												}}
-											/>
+										<div
+											// Fixed: Removed 'flex items-center justify-center' from the scroll container
+											// Added 'overscroll-contain' to prevent body scrolling behind the card
+											className={`w-full h-full overflow-y-auto overscroll-contain pr-2 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent ${
+												hasMedia
+													? "w-full md:w-[60%] h-[65%] md:h-full"
+													: "w-full h-full"
+											}`}
+										>
+											{/* New Wrapper: Handles vertical centering safely */}
+											<div className="min-h-full w-full flex flex-col justify-center">
+												<div
+													className="text-slate-800 text-xl md:text-2xl lg:text-4xl font-Dana leading-loose text-center w-full text-start ql-content py-4" // Added py-4 for some breathing room
+													dir="auto"
+													dangerouslySetInnerHTML={{
+														__html:
+															faceContent.text ||
+															'<span class="text-slate-300 text-sm font-Dana">بدون متن</span>',
+													}}
+												/>
+											</div>
 										</div>
 									</div>
 								</div>
