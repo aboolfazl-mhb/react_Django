@@ -1272,21 +1272,22 @@ function ReviewCard() {
 									)}
 
 									<div
-										className={`flex flex-col p-6 md:p-10 ${
+										// 1. Container: فقط مسئول ابعاد است (relative) و پدینگ حذف شده
+										className={`relative ${
 											hasMedia
 												? "w-full md:w-[60%] h-[65%] md:h-full"
 												: "w-full h-full"
 										}`}
 									>
 										<div
-											// اصلاح شده: اینجا دیگر نیازی به شرط hasMedia نیست
-											// چون پدرش سایز را کنترل می‌کند، این تگ باید کل فضای پدر را پر کند
-											className="w-full h-full overflow-y-auto overscroll-contain pr-2 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent"
+											// 2. Scroll Area: با absolute دقیقا اندازه کانتینر می‌شود
+											// این کار باعث می‌شود اسکرول در موبایل تضمین شود
+											className="absolute inset-0 w-full h-full overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent"
 										>
-											{/* Wrapper برای وسط‌چین عمودی */}
-											<div className="min-h-full w-full flex flex-col justify-center">
+											{/* 3. Wrapper: پدینگ به اینجا منتقل شد */}
+											<div className="min-h-full w-full flex flex-col justify-center p-6 md:p-10">
 												<div
-													className="text-slate-800 text-xl md:text-2xl lg:text-4xl font-Dana leading-loose text-center w-full text-start ql-content py-4"
+													className="text-slate-800 text-xl md:text-2xl lg:text-4xl font-Dana leading-loose text-center w-full text-start ql-content"
 													dir="auto"
 													dangerouslySetInnerHTML={{
 														__html:
