@@ -272,7 +272,7 @@ const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 	);
 };
 
-// --- TTS Component (Optimized with Preloading & Loading State) ---
+// --- TTS Component (Using SpeechSynthesis API) ---
 const AmericanBritishTTS = ({
 	frontText,
 	backText,
@@ -280,16 +280,25 @@ const AmericanBritishTTS = ({
 	isReversed,
 	disabled,
 }) => {
-	// وضعیت برای اینکه بفهمیم کدام لهجه در حال دانلود است
-	const [loadingAccent, setLoadingAccent] = useState(null); // 'en-US' | 'en-GB' | null
-	// وضعیت برای اینکه بفهمیم کدام لهجه در حال پخش است (برای انیمیشن)
-	const [playingAccent, setPlayingAccent] = useState(null); // 'en-US' | 'en-GB' | null
+	const [loadingAccent, setLoadingAccent] = useState(null);
+	const [playingAccent, setPlayingAccent] = useState(null);
+	const [voices, setVoices] = useState([]);
 
-	// استفاده از دو آبجکت جداگانه برای صدا تا بتوانیم همزمان هر دو را کش کنیم
-	const usAudioRef = useRef(new Audio());
-	const ukAudioRef = useRef(new Audio());
+	// گرفتن لیست صداها
+	useEffect(() => {
+		const loadVoices = () => {
+			const loadedVoices = window.speechSynthesis.getVoices();
+			setVoices(loadedVoices);
+		};
 
-	// استخراج متن
+		// بعضی مرورگرها لیست صداها را async بارگذاری می‌کنند
+		if (typeof window !== "undefined" && window.speechSynthesis) {
+			window.speechSynthesis.onvoiceschanged = loadVoices;
+			loadVoices();
+		}
+	}, []);
+
+	// استخراج متن انگلیسی
 	const getEnglishText = useCallback(() => {
 		const extractText = (html) => {
 			if (!html) return "";
@@ -320,86 +329,52 @@ const AmericanBritishTTS = ({
 		return null;
 	}, [frontText, backText, isFlipped, isReversed]);
 
-	// --- Preloading Logic (جادوی افزایش سرعت) ---
-	useEffect(() => {
-		const text = getEnglishText();
-		if (!text) return;
-
-		const encodedText = encodeURIComponent(text);
-
-		// تنظیم سورس برای صدای آمریکا (Type 2)
-		const usUrl = `https://dict.youdao.com/dictvoice?audio=${encodedText}&type=2`;
-		if (usAudioRef.current.src !== usUrl) {
-			usAudioRef.current.src = usUrl;
-			usAudioRef.current.load(); // دستور دانلود فایل بدون پخش
-		}
-
-		// تنظیم سورس برای صدای بریتانیا (Type 1)
-		const ukUrl = `https://dict.youdao.com/dictvoice?audio=${encodedText}&type=1`;
-		if (ukAudioRef.current.src !== ukUrl) {
-			ukAudioRef.current.src = ukUrl;
-			ukAudioRef.current.load(); // دستور دانلود فایل بدون پخش
-		}
-	}, [getEnglishText]); // هر وقت متن عوض شد (کارت بعدی)، دانلودها شروع میشه
-
+	// تابع پخش TTS با استفاده از SpeechSynthesis
 	const playTTS = useCallback(
 		(accent) => {
 			const text = getEnglishText();
-			if (!text) return;
+			if (!text || !window.speechSynthesis) return;
 
-			// انتخاب پلیر مناسب
-			const activeAudio =
-				accent === "en-US" ? usAudioRef.current : ukAudioRef.current;
-			const otherAudio =
-				accent === "en-US" ? ukAudioRef.current : usAudioRef.current;
+			// لغو هر صدای دیگر در حال پخش
+			window.speechSynthesis.cancel();
 
-			// توقف صدای دیگر اگر در حال پخش است
-			otherAudio.pause();
-			otherAudio.currentTime = 0;
+			const selectedVoice = voices.find((v) => {
+				if (accent === "en-US") return v.lang === "en-US";
+				if (accent === "en-GB") return v.lang === "en-GB";
+				return false;
+			});
 
-			// اگر صدا قبلاً در حال پخش است، متوقفش کن (Toggle)
-			if (!activeAudio.paused && playingAccent === accent) {
-				activeAudio.pause();
-				setPlayingAccent(null);
-				setLoadingAccent(null);
+			if (!selectedVoice) {
+				console.warn(`Voice not found for accent: ${accent}`);
 				return;
 			}
 
-			// شروع پروسه پخش
+			const utterance = new SpeechSynthesisUtterance(text);
+			utterance.voice = selectedVoice;
+			utterance.rate = 1.0;
+
 			setLoadingAccent(accent);
+			setPlayingAccent(accent);
 
-			activeAudio.playbackRate = 1.0;
-
-			const playPromise = activeAudio.play();
-
-			if (playPromise !== undefined) {
-				playPromise
-					.then(() => {
-						// پخش با موفقیت شروع شد
-						setLoadingAccent(null);
-						setPlayingAccent(accent);
-					})
-					.catch((error) => {
-						console.error("TTS Playback Error:", error);
-						setLoadingAccent(null);
-						setPlayingAccent(null);
-					});
-			}
-
-			activeAudio.onended = () => {
+			utterance.onend = () => {
 				setPlayingAccent(null);
-			};
-
-			activeAudio.onerror = () => {
 				setLoadingAccent(null);
-				setPlayingAccent(null);
 			};
+
+			utterance.onerror = () => {
+				console.error("SpeechSynthesis Error");
+				setPlayingAccent(null);
+				setLoadingAccent(null);
+			};
+
+			window.speechSynthesis.speak(utterance);
 		},
-		[getEnglishText, playingAccent]
+		[getEnglishText, voices]
 	);
 
+	// پشتیبانی از کلیدهای S و K
 	useEffect(() => {
-		const handleTTSKeydown = (e) => {
+		const handleKeyDown = (e) => {
 			if (disabled) return;
 			if (
 				e.target.tagName === "INPUT" ||
@@ -412,23 +387,16 @@ const AmericanBritishTTS = ({
 			else if (e.key.toLowerCase() === "k") playTTS("en-GB");
 		};
 
-		window.addEventListener("keydown", handleTTSKeydown);
-		return () => window.removeEventListener("keydown", handleTTSKeydown);
+		window.addEventListener("keydown", handleKeyDown);
+		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [disabled, playTTS]);
-
-	// پاکسازی هنگام خروج
-	useEffect(() => {
-		return () => {
-			usAudioRef.current.pause();
-			ukAudioRef.current.pause();
-		};
-	}, []);
 
 	// کامپوننت کوچک لودینگ
 	const LoadingSpinner = () => (
 		<div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin ml-1"></div>
 	);
 
+	// رندر دکمه‌ها
 	return (
 		<div className="flex items-center gap-3 font-DanaDemiBold">
 			{/* US Button */}
