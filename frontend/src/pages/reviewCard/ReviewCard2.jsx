@@ -26,15 +26,25 @@ import { GiTrophyCup } from "react-icons/gi";
 import { IoVolumeMediumOutline } from "react-icons/io5";
 import { postData, getData, deleteData, patchData } from "../../services/api";
 
-// --- AudioRecorder Component ---
+// --- AudioRecorder Component (Updated with Cleanup) ---
 const AudioRecorder = ({ onAudioRecorded, side, initialAudio }) => {
 	const [isRecording, setIsRecording] = useState(false);
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [audioBlob, setAudioBlob] = useState(null);
 	const [existingAudio, setExistingAudio] = useState(initialAudio);
 	const mediaRecorder = useRef(null);
-	const audioPlayer = useRef(new Audio());
+	const audioPlayer = useRef(new Audio()); // Player instance
 	const chunksRef = useRef([]);
+
+	// Cleanup for AudioRecorder Player
+	useEffect(() => {
+		return () => {
+			if (audioPlayer.current) {
+				audioPlayer.current.pause();
+				audioPlayer.current.currentTime = 0;
+			}
+		};
+	}, []);
 
 	useEffect(() => {
 		setExistingAudio(initialAudio);
@@ -272,7 +282,7 @@ const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 	);
 };
 
-// --- TextToSpeech Component ---
+// --- TTS Component (Web Audio API - Seamless Sentence Flow) ---
 const AmericanBritishTTS = ({
 	frontText,
 	backText,
@@ -280,11 +290,18 @@ const AmericanBritishTTS = ({
 	isReversed,
 	disabled,
 }) => {
-	const [isAmericanSpeaking, setIsAmericanSpeaking] = useState(false);
-	const [isBritishSpeaking, setIsBritishSpeaking] = useState(false);
-	const audioRef = useRef(null);
-	const VOICERSS_API_KEY = "[REDACTED]";
+	const [loadingAccent, setLoadingAccent] = useState(null);
+	const [playingAccent, setPlayingAccent] = useState(null);
 
+	// این بار به جای Audio Element از AudioContext استفاده می‌کنیم
+	const audioContextRef = useRef(null);
+	const sourcesRef = useRef([]); // نگه داشتن رفرنس تمام کلمات در حال پخش برای توقف
+
+	// کش برای ذخیره بافرهای صوتی (AudioBuffer)
+	// ساختار: { "word_accent": AudioBuffer }
+	const audioBufferCache = useRef({});
+
+	// --- 1. استخراج متن انگلیسی ---
 	const getEnglishText = useCallback(() => {
 		const extractText = (html) => {
 			if (!html) return "";
@@ -292,6 +309,7 @@ const AmericanBritishTTS = ({
 			tempDiv.innerHTML = html;
 			return tempDiv.textContent || tempDiv.innerText || "";
 		};
+
 		const currentSide = isFlipped
 			? isReversed
 				? "front"
@@ -299,117 +317,290 @@ const AmericanBritishTTS = ({
 			: isReversed
 			? "back"
 			: "front";
+
 		const currentText = currentSide === "front" ? frontText : backText;
 		const text = extractText(currentText);
-		const isEnglish = (text) => /^[a-zA-Z\s.,!?'-]+$/.test(text.trim());
-		if (isEnglish(text)) return text;
+		const isEnglish = (text) => /[a-zA-Z]/.test(text);
+
+		if (isEnglish(text)) return text.trim();
+
 		const oppositeSide = currentSide === "front" ? "back" : "front";
 		const oppositeText = oppositeSide === "front" ? frontText : backText;
 		const oppositeExtracted = extractText(oppositeText);
-		if (isEnglish(oppositeExtracted)) return oppositeExtracted;
+
+		if (isEnglish(oppositeExtracted)) return oppositeExtracted.trim();
 		return null;
 	}, [frontText, backText, isFlipped, isReversed]);
 
-	const cleanupAudio = () => {
-		window.speechSynthesis.cancel();
-		if (audioRef.current) {
-			audioRef.current.pause();
-			audioRef.current.src = "";
-			audioRef.current.removeAttribute("src");
-			audioRef.current.load();
-		}
-		setIsAmericanSpeaking(false);
-		setIsBritishSpeaking(false);
-	};
+	// --- 2. تابع تقسیم‌بندی متن ---
+	const createChunks = useCallback((text) => {
+		const cleanText = text.replace(/\s+/g, " ").trim();
+		const words = cleanText.split(" ");
 
-	const speak = useCallback(
-		async (accent, setIsSpeaking) => {
-			const englishText = getEnglishText();
-			if (!englishText) return;
-			cleanupAudio();
-			if ("speechSynthesis" in window) {
-				window.speechSynthesis.cancel();
-				const utterance = new SpeechSynthesisUtterance(englishText);
-				utterance.lang = accent;
-				utterance.rate = 0.9;
-				utterance.onstart = () => setIsSpeaking(true);
-				utterance.onend = () => setIsSpeaking(false);
-				utterance.onerror = () => setIsSpeaking(false);
-				window.speechSynthesis.speak(utterance);
-			}
-		},
-		[getEnglishText]
-	);
+		// اگر عبارت خیلی کوتاه است، یکجا
+		if (words.length <= 3) return [cleanText];
 
-	useEffect(() => {
-		return () => cleanupAudio();
+		// اگر جمله است، کلمات را تمیز کن
+		return words
+			.map((word) => word.replace(/[.,/#!$%^&*;:{}=\-_`~()?"«»]/g, ""))
+			.filter((w) => w.length > 0);
 	}, []);
 
+	// --- 3. دانلود و دیکد کردن صدا (Helper Function) ---
+	const fetchAndDecodeAudio = async (text, type, context) => {
+		const cacheKey = `${text}_${type}`;
+
+		// اگر در کش بود، برگردان
+		if (audioBufferCache.current[cacheKey]) {
+			return audioBufferCache.current[cacheKey];
+		}
+
+		// اگر نبود، دانلود کن
+		const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(
+			text
+		)}&type=${type}`;
+		try {
+			const response = await fetch(url);
+			const arrayBuffer = await response.arrayBuffer();
+			// تبدیل فایل mp3 به دیتای خام صوتی که مرورگر می‌فهمد
+			const audioBuffer = await context.decodeAudioData(arrayBuffer);
+
+			// ذخیره در کش
+			audioBufferCache.current[cacheKey] = audioBuffer;
+			return audioBuffer;
+		} catch (error) {
+			console.error("Audio decode error:", error);
+			return null;
+		}
+	};
+
+	// --- 4. Pre-loader (دانلود و دیکد در پس‌زمینه) ---
 	useEffect(() => {
-		const handleTTSKeydown = (e) => {
+		const text = getEnglishText();
+		if (!text) return;
+
+		// ساخت یک کانتکست موقت فقط برای دیکد کردن در پس‌زمینه
+		const OfflineCtx = window.AudioContext || window.webkitAudioContext;
+		const tempCtx = new OfflineCtx();
+
+		const chunks = createChunks(text);
+
+		// پاکسازی کش قبلی
+		audioBufferCache.current = {};
+
+		// شروع دانلود برای هر دو لهجه
+		["en-US", "en-GB"].forEach(async (accent) => {
+			const type = accent === "en-US" ? "2" : "1";
+			// دانلود موازی همه کلمات
+			await Promise.all(
+				chunks.map((chunk) => fetchAndDecodeAudio(chunk, type, tempCtx))
+			);
+		});
+
+		// بستن کانتکست موقت
+		if (tempCtx.state !== "closed") tempCtx.close();
+	}, [getEnglishText, createChunks]);
+
+	// --- 5. تابع اصلی پخش (The Engine) ---
+	const playTTS = useCallback(
+		async (accent) => {
+			const text = getEnglishText();
+			if (!text) {
+				alert("متن انگلیسی پیدا نشد.");
+				return;
+			}
+
+			// الف) توقف پخش قبلی
+			if (audioContextRef.current) {
+				await audioContextRef.current.close();
+			}
+			// توقف تمام سورس‌های فعال
+			sourcesRef.current.forEach((source) => {
+				try {
+					source.stop();
+				} catch (e) {}
+			});
+			sourcesRef.current = [];
+
+			setLoadingAccent(accent);
+			setPlayingAccent(accent);
+
+			// ب) ایجاد کانتکست جدید صوتی
+			const AudioCtx = window.AudioContext || window.webkitAudioContext;
+			const context = new AudioCtx();
+			audioContextRef.current = context;
+
+			const chunks = createChunks(text);
+			const type = accent === "en-US" ? "2" : "1";
+			const isSequence = chunks.length > 1;
+
+			// ج) آماده‌سازی همه بافرها (از کش یا دانلود)
+			const buffers = [];
+			for (const chunk of chunks) {
+				// اگر کانتکست بسته شده (کاربر کنسل کرده)، ادامه نده
+				if (context.state === "closed") return;
+
+				const buffer = await fetchAndDecodeAudio(chunk, type, context);
+				if (buffer) buffers.push(buffer);
+			}
+
+			setLoadingAccent(null); // دانلود تمام شد، شروع پخش
+
+			// د) زمان‌بندی و پخش (Scheduling)
+			let nextStartTime = context.currentTime + 0.1; // شروع با کمی تاخیر برای اطمینان
+
+			// تنظیم سرعت: اگر جمله است تندتر (1.2)، اگر کلمه است معمولی (1.0)
+			const speed = isSequence ? 1.2 : 1.0;
+
+			// تنظیم میزان همپوشانی (Overlap)
+			const overlap = isSequence ? 0.12 : 0;
+
+			buffers.forEach((buffer, index) => {
+				const source = context.createBufferSource();
+				source.buffer = buffer;
+				source.playbackRate.value = speed;
+				source.connect(context.destination);
+
+				// زمان‌بندی دقیق شروع
+				source.start(nextStartTime);
+
+				// ذخیره رفرنس برای توقف اضطراری
+				sourcesRef.current.push(source);
+
+				// محاسبه زمان شروع کلمه بعدی
+				const duration = buffer.duration / speed;
+				nextStartTime += duration - overlap;
+
+				// وقتی آخرین کلمه تمام شد، وضعیت دکمه را ریست کن
+				if (index === buffers.length - 1) {
+					source.onended = () => {
+						if (audioContextRef.current === context) {
+							setPlayingAccent(null);
+						}
+					};
+				}
+			});
+		},
+		[getEnglishText, createChunks]
+	);
+
+	// Cleanup
+	useEffect(() => {
+		return () => {
+			if (audioContextRef.current) {
+				audioContextRef.current.close();
+			}
+			sourcesRef.current.forEach((source) => {
+				try {
+					source.stop();
+				} catch (e) {}
+			});
+			audioBufferCache.current = {};
+		};
+	}, []);
+
+	// Shortcuts
+	useEffect(() => {
+		const handleKeyDown = (e) => {
 			if (disabled) return;
 			if (
 				e.target.tagName === "INPUT" ||
 				e.target.tagName === "TEXTAREA" ||
-				e.target.contentEditable === "true"
+				e.target.isContentEditable
 			)
 				return;
-			if (e.key.toLowerCase() === "s")
-				speak("en-US", setIsAmericanSpeaking);
-			else if (e.key.toLowerCase() === "k")
-				speak("en-GB", setIsBritishSpeaking);
+
+			if (e.key.toLowerCase() === "s") playTTS("en-US");
+			else if (e.key.toLowerCase() === "k") playTTS("en-GB");
 		};
-		window.addEventListener("keydown", handleTTSKeydown);
-		return () => window.removeEventListener("keydown", handleTTSKeydown);
-	}, [disabled, speak]);
+
+		window.addEventListener("keydown", handleKeyDown);
+		return () => window.removeEventListener("keydown", handleKeyDown);
+	}, [disabled, playTTS]);
+
+	const LoadingSpinner = () => (
+		<div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin ml-1"></div>
+	);
 
 	return (
 		<div className="flex items-center gap-3 font-DanaDemiBold">
 			<button
 				onClick={(e) => {
 					e.stopPropagation();
-					speak("en-US", setIsAmericanSpeaking);
+					playTTS("en-US");
 				}}
+				disabled={
+					loadingAccent === "en-US" ||
+					(playingAccent && playingAccent !== "en-US")
+				}
 				className={`flex items-center gap-2 px-4 md:px-5 py-2 rounded-xl border text-sm transition-all shadow-sm active:scale-95 ${
-					isAmericanSpeaking
-						? "bg-blue-100 text-blue-700 border-blue-300 animate-pulse"
+					playingAccent === "en-US"
+						? "bg-blue-100 text-blue-700 border-blue-300 ring-2 ring-blue-200"
 						: "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
 				}`}
 			>
-				🇺🇸 US
+				{loadingAccent === "en-US" ? (
+					<LoadingSpinner />
+				) : (
+					<span>🇺🇸</span>
+				)}
+				<span>US</span>
 			</button>
+
 			<button
 				onClick={(e) => {
 					e.stopPropagation();
-					speak("en-GB", setIsBritishSpeaking);
+					playTTS("en-GB");
 				}}
+				disabled={
+					loadingAccent === "en-GB" ||
+					(playingAccent && playingAccent !== "en-GB")
+				}
 				className={`flex items-center gap-2 px-4 md:px-5 py-2 rounded-xl border text-sm transition-all shadow-sm active:scale-95 ${
-					isBritishSpeaking
-						? "bg-emerald-100 text-emerald-700 border-emerald-300 animate-pulse"
+					playingAccent === "en-GB"
+						? "bg-emerald-100 text-emerald-700 border-emerald-300 ring-2 ring-emerald-200"
 						: "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
 				}`}
 			>
-				🇬🇧 UK
+				{loadingAccent === "en-GB" ? (
+					<LoadingSpinner />
+				) : (
+					<span>🇬🇧</span>
+				)}
+				<span>UK</span>
 			</button>
 		</div>
 	);
 };
 
-// --- AudioPlayer Component ---
+// --- AudioPlayer Component (Updated with Cleanup) ---
 const AudioPlayer = ({ audioUrl }) => {
 	const [isPlaying, setIsPlaying] = useState(false);
 	const audioRef = useRef(null);
+
 	useEffect(() => {
+		// Stop any previous audio when URL changes or component re-renders with new props
 		if (audioRef.current) {
 			audioRef.current.pause();
 			audioRef.current.src = "";
 		}
+
 		if (audioUrl) {
 			audioRef.current = new Audio(audioUrl);
 			audioRef.current.onended = () => setIsPlaying(false);
 		}
 		setIsPlaying(false);
+
+		// CLEANUP FUNCTION: Runs when component unmounts or audioUrl changes
+		return () => {
+			if (audioRef.current) {
+				audioRef.current.pause();
+				audioRef.current.src = ""; // Stop buffering
+				audioRef.current = null;
+			}
+		};
 	}, [audioUrl]);
+
 	const togglePlay = (e) => {
 		e.stopPropagation();
 		if (!audioRef.current) return;
@@ -423,6 +614,7 @@ const AudioPlayer = ({ audioUrl }) => {
 				.catch(() => setIsPlaying(false));
 		}
 	};
+
 	if (!audioUrl) return null;
 	return (
 		<button
@@ -502,7 +694,7 @@ const StorageLoadingModal = ({ isOpen, currentCard, totalCards }) => {
 	);
 };
 
-// --- EditModal Component (Corrected) ---
+// --- EditModal Component ---
 const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 	const [frontContent, setFrontContent] = useState("");
 	const [backContent, setBackContent] = useState("");
@@ -517,7 +709,6 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 		if (card && isOpen) {
 			setFrontContent(card.card.front_grammar || "");
 			setBackContent(card.card.back_grammar || "");
-			// Reset files on open
 			setFrontImage(null);
 			setBackImage(null);
 			setFrontAudio(null);
@@ -527,30 +718,43 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 
 	const handleSave = async () => {
 		setIsSaving(true);
+		console.log("Saving changes...", {
+			frontImage,
+			backImage,
+			frontAudio,
+			backAudio,
+		});
+
 		try {
 			const formData = new FormData();
 			formData.append("front_grammar", frontContent);
 			formData.append("back_grammar", backContent);
 
+			// --- اصلاح بخش تصویر ---
 			if (frontImage === "DELETE") {
-				// Handle Delete Logic if backend supports it specifically or send empty
-			} else if (frontImage)
+				formData.append("front_photo", new File([""], ""));
+			} else if (frontImage) {
 				formData.append("front_photo", frontImage, frontImage.name);
+			}
 
 			if (backImage === "DELETE") {
-				// Handle Delete Logic
-			} else if (backImage)
+				formData.append("back_photo", new File([""], ""));
+			} else if (backImage) {
 				formData.append("back_photo", backImage, backImage.name);
+			}
 
+			// --- اصلاح بخش صدا ---
 			if (frontAudio === "DELETE") {
-				// Logic
-			} else if (frontAudio)
+				formData.append("front_voice", new File([""], ""));
+			} else if (frontAudio) {
 				formData.append("front_voice", frontAudio, "front.wav");
+			}
 
 			if (backAudio === "DELETE") {
-				// Logic
-			} else if (backAudio)
+				formData.append("back_voice", new File([""], ""));
+			} else if (backAudio) {
 				formData.append("back_voice", backAudio, "back.wav");
+			}
 
 			const response = await axios.patch(
 				`https://apiweb.flashcardleitner.com/api/leitner/cards/${card.card.id}/`,
@@ -566,6 +770,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 			);
 
 			if (response.status === 200 || response.status === 201) {
+				console.log("Update Success:", response.data);
 				onUpdate(response.data);
 				onClose();
 			}
@@ -582,17 +787,13 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 	const modules = {
 		toolbar: [
 			[{ header: [1, 2, 3, false] }],
-			["bold", "italic", "underline"],
+			["bold", "italic", "underline", "strike"],
+			[{ color: [] }, { background: [] }],
 			[{ list: "ordered" }, { list: "bullet" }],
 			[{ direction: "rtl" }],
 			[{ align: [] }],
 			["clean"],
 		],
-	};
-
-	// Helper to handle display logic
-	const getDisplayClass = (tabName) => {
-		return activeTab === tabName ? "block" : "hidden";
 	};
 
 	return (
@@ -635,7 +836,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 
 				<div className="flex-1 overflow-y-auto p-6">
 					{/* --- FRONT TAB CONTENT --- */}
-					<div className={getDisplayClass("front")}>
+					<div className={activeTab === "front" ? "block" : "hidden"}>
 						<div className="space-y-2 mb-6">
 							<label className="text-sm text-gray-500 font-DanaMedium">
 								متن روی کارت:
@@ -654,6 +855,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 									تصویر روی کارت:
 								</label>
 								<ImageUploader
+									key="front-img"
 									onImageSelected={setFrontImage}
 									side="front"
 									initialImage={card.card.front_photo}
@@ -664,6 +866,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 									صدای روی کارت:
 								</label>
 								<AudioRecorder
+									key="front-audio"
 									onAudioRecorded={setFrontAudio}
 									side="front"
 									initialAudio={card.card.front_voice}
@@ -673,7 +876,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 					</div>
 
 					{/* --- BACK TAB CONTENT --- */}
-					<div className={getDisplayClass("back")}>
+					<div className={activeTab === "back" ? "block" : "hidden"}>
 						<div className="space-y-2 mb-6">
 							<label className="text-sm text-gray-500 font-DanaMedium">
 								متن پشت کارت:
@@ -692,6 +895,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 									تصویر پشت کارت:
 								</label>
 								<ImageUploader
+									key="back-img"
 									onImageSelected={setBackImage}
 									side="back"
 									initialImage={card.card.back_photo}
@@ -702,6 +906,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 									صدای پشت کارت:
 								</label>
 								<AudioRecorder
+									key="back-audio"
 									onAudioRecorded={setBackAudio}
 									side="back"
 									initialAudio={card.card.back_voice}
@@ -848,7 +1053,6 @@ function ReviewCard() {
 		if (!stageData || !stageData.cards) return;
 
 		const newCards = [...stageData.cards];
-		// پیدا کردن کارت فعلی و آپدیت کردن دیتای آن (card object inside review object)
 		if (newCards[currentCardIndex]) {
 			newCards[currentCardIndex].card = updatedCardData;
 			setStageData({ ...stageData, cards: newCards });
@@ -1139,18 +1343,18 @@ function ReviewCard() {
 									}}
 								>
 									{hasMedia && (
-										<div className="w-full md:w-[30%] h-[35%] md:h-full bg-slate-50 border-b md:border-b-0 md:border-l border-slate-200 flex flex-col items-center justify-center p-4 relative group">
+										<div className="w-full md:w-[40%] h-[35%] md:h-full bg-slate-50 border-b md:border-b-0 md:border-l border-slate-200 flex flex-col items-center justify-center p-4 relative group">
 											{faceContent.image ? (
-												<div className="w-full h-full flex flex-col items-center justify-center gap-3">
+												<div className="w-full h-full flex flex-col items-center justify-center gap-3 overflow-hidden">
 													<img
 														src={convertToHttps(
 															faceContent.image
 														)}
 														alt="Visual"
-														className="w-full h-full object-contain max-h-[85%] drop-shadow-sm"
+														className="w-full h-full object-contain drop-shadow-sm transition-transform duration-500 hover:scale-110"
 													/>
 													{faceContent.audio && (
-														<div className="bg-white p-1 rounded-full shadow-sm border border-slate-200 absolute bottom-4 right-4 md:static md:mt-2">
+														<div className="bg-white p-1 rounded-full shadow-sm border border-slate-200 absolute bottom-4 right-4 md:static md:mt-2 z-10">
 															<AudioPlayer
 																audioUrl={convertToHttps(
 																	faceContent.audio
@@ -1176,23 +1380,24 @@ function ReviewCard() {
 									)}
 
 									<div
-										className={`flex flex-col p-6 md:p-10 ${
+										className={`relative ${
 											hasMedia
-												? "w-full md:w-[70%] h-[65%] md:h-full"
+												? "w-full md:w-[60%] h-[65%] md:h-full"
 												: "w-full h-full"
 										}`}
 									>
-										<div className="w-full h-full overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent flex items-center justify-center">
-											{/* dir="auto" fixes the punctuation issue (dot at end) */}
-											<div
-												className="text-slate-800 text-xl md:text-2xl lg:text-4xl font-Dana leading-loose text-center w-full text-start"
-												dir="auto"
-												dangerouslySetInnerHTML={{
-													__html:
-														faceContent.text ||
-														'<span class="text-slate-300 text-sm font-Dana">بدون متن</span>',
-												}}
-											/>
+										<div className="absolute inset-0 w-full h-full overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent">
+											<div className="min-h-full w-full flex flex-col justify-center p-6 md:p-10">
+												<div
+													className="text-slate-800 text-xl md:text-2xl lg:text-4xl font-Dana leading-loose text-center w-full text-start ql-content"
+													dir="auto"
+													dangerouslySetInnerHTML={{
+														__html:
+															faceContent.text ||
+															'<span class="text-slate-300 text-sm font-Dana">بدون متن</span>',
+													}}
+												/>
+											</div>
 										</div>
 									</div>
 								</div>
@@ -1323,20 +1528,36 @@ function ReviewCard() {
 							انتخاب مرحله
 						</div>
 						<div className="flex-1 overflow-y-auto p-2 space-y-2">
-							{stages.map((s) => (
-								<button
-									key={s.stage}
-									onClick={() => handleGoToStage(s.stage)}
-									className="w-full p-3 flex justify-between items-center bg-slate-50 hover:bg-primary-color/10 rounded-xl border border-transparent hover:border-primary-color/30 transition-all group"
-								>
-									<span className="w-8 h-8 bg-primary-color text-white rounded-full flex items-center justify-center text-sm font-DanaMedium group-hover:scale-110 transition-transform">
-										{s.stage}
-									</span>
-									<span className="text-slate-700 font-DanaMedium">
-										{getDisplayStageName(s.stage)}
-									</span>
-								</button>
-							))}
+							{stages.map((s) => {
+								const intervalDays = s.interval.split(" ")[0];
+
+								return (
+									<button
+										key={s.stage}
+										onClick={() => handleGoToStage(s.stage)}
+										dir="rtl"
+										className="w-full p-3 flex justify-between items-center bg-slate-50 hover:bg-primary-color/10 rounded-xl border border-transparent hover:border-primary-color/30 transition-all group"
+									>
+										<div className="flex items-center gap-4">
+											<span className="w-8 h-8 bg-primary-color text-white rounded-full flex items-center justify-center text-sm font-DanaMedium group-hover:scale-110 transition-transform">
+												{s.stage}
+											</span>
+											<span className="text-slate-700 font-DanaMedium">
+												{getDisplayStageName(s.stage)}
+											</span>
+										</div>
+
+										{s.stage > 2 && (
+											<span className="text-sm text-slate-500 font-Dana">
+												{intervalDays === "00:00:00"
+													? "0"
+													: intervalDays}{" "}
+												روز
+											</span>
+										)}
+									</button>
+								);
+							})}
 						</div>
 						<button
 							onClick={() => setIsModalOpen(false)}
@@ -1455,6 +1676,41 @@ function ReviewCard() {
 				.animate-slideUp {
 					animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 				}
+
+				/* Quill Content Styles (Restoring Headings & Highlights) */
+				.ql-content h1 {
+					font-size: 2em;
+					font-weight: bold;
+					margin-bottom: 0.5em;
+				}
+				.ql-content h2 {
+					font-size: 1.5em;
+					font-weight: bold;
+					margin-bottom: 0.5em;
+				}
+				.ql-content h3 {
+					font-size: 1.17em;
+					font-weight: bold;
+					margin-bottom: 0.5em;
+				}
+				.ql-content ul {
+					list-style-type: disc;
+					padding-right: 1.5em;
+				}
+				.ql-content ol {
+					list-style-type: decimal;
+					padding-right: 1.5em;
+				}
+				.ql-content strong {
+					font-weight: bold;
+				}
+				.ql-content em {
+					font-style: italic;
+				}
+				.ql-content u {
+					text-decoration: underline;
+				}
+
 				/* Custom Scrollbar */
 				::-webkit-scrollbar {
 					width: 5px;

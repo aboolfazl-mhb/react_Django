@@ -26,15 +26,25 @@ import { GiTrophyCup } from "react-icons/gi";
 import { IoVolumeMediumOutline } from "react-icons/io5";
 import { postData, getData, deleteData, patchData } from "../../services/api";
 
-// --- AudioRecorder Component ---
+// --- AudioRecorder Component (Updated with Cleanup) ---
 const AudioRecorder = ({ onAudioRecorded, side, initialAudio }) => {
 	const [isRecording, setIsRecording] = useState(false);
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [audioBlob, setAudioBlob] = useState(null);
 	const [existingAudio, setExistingAudio] = useState(initialAudio);
 	const mediaRecorder = useRef(null);
-	const audioPlayer = useRef(new Audio());
+	const audioPlayer = useRef(new Audio()); // Player instance
 	const chunksRef = useRef([]);
+
+	// Cleanup for AudioRecorder Player
+	useEffect(() => {
+		return () => {
+			if (audioPlayer.current) {
+				audioPlayer.current.pause();
+				audioPlayer.current.currentTime = 0;
+			}
+		};
+	}, []);
 
 	useEffect(() => {
 		setExistingAudio(initialAudio);
@@ -272,7 +282,7 @@ const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 	);
 };
 
-// --- TTS Component (Using SpeechSynthesis API) ---
+// --- TTS Component (With Pre-loading & Caching) ---
 const AmericanBritishTTS = ({
 	frontText,
 	backText,
@@ -282,21 +292,12 @@ const AmericanBritishTTS = ({
 }) => {
 	const [loadingAccent, setLoadingAccent] = useState(null);
 	const [playingAccent, setPlayingAccent] = useState(null);
-	const [voices, setVoices] = useState([]);
+	const audioRef = useRef(null);
+	const isCancelledRef = useRef(false);
 
-	// گرفتن لیست صداها
-	useEffect(() => {
-		const loadVoices = () => {
-			const loadedVoices = window.speechSynthesis.getVoices();
-			setVoices(loadedVoices);
-		};
-
-		// بعضی مرورگرها لیست صداها را async بارگذاری می‌کنند
-		if (typeof window !== "undefined" && window.speechSynthesis) {
-			window.speechSynthesis.onvoiceschanged = loadVoices;
-			loadVoices();
-		}
-	}, []);
+	// کش برای ذخیره فایل‌های صوتی دانلود شده
+	// ساختار: { "word_accent": AudioObject }
+	const audioCache = useRef({});
 
 	// استخراج متن انگلیسی
 	const getEnglishText = useCallback(() => {
@@ -329,50 +330,154 @@ const AmericanBritishTTS = ({
 		return null;
 	}, [frontText, backText, isFlipped, isReversed]);
 
-	// تابع پخش TTS با استفاده از SpeechSynthesis
-	const playTTS = useCallback(
-		(accent) => {
-			const text = getEnglishText();
-			if (!text || !window.speechSynthesis) return;
+	// تابع تقسیم‌بندی متن
+	const createChunks = useCallback((text) => {
+		const cleanText = text.replace(/\s+/g, " ").trim();
+		const words = cleanText.split(" ");
+		if (words.length <= 3) return [cleanText];
+		return words
+			.map((word) => word.replace(/[.,/#!$%^&*;:{}=\-_`~()?"«»]/g, ""))
+			.filter((w) => w.length > 0);
+	}, []);
 
-			// لغو هر صدای دیگر در حال پخش
-			window.speechSynthesis.cancel();
+	// --- Pre-loader (دانلود خودکار در پس‌زمینه) ---
+	useEffect(() => {
+		const text = getEnglishText();
+		if (!text) return;
 
-			const selectedVoice = voices.find((v) => {
-				if (accent === "en-US") return v.lang === "en-US";
-				if (accent === "en-GB") return v.lang === "en-GB";
-				return false;
+		const chunks = createChunks(text);
+
+		// پاک کردن کش قبلی برای جلوگیری از پر شدن حافظه
+		audioCache.current = {};
+
+		// دانلود هر دو لهجه (US و UK)
+		["en-US", "en-GB"].forEach((accent) => {
+			const type = accent === "en-US" ? "2" : "1";
+
+			chunks.forEach((chunk) => {
+				const cacheKey = `${chunk}_${type}`;
+				// اگر قبلاً دانلود نشده، دانلود کن
+				if (!audioCache.current[cacheKey]) {
+					const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(
+						chunk
+					)}&type=${type}`;
+					const audio = new Audio();
+					audio.referrerPolicy = "no-referrer";
+					audio.src = url;
+					audio.preload = "auto";
+					// ذخیره در کش
+					audioCache.current[cacheKey] = audio;
+				}
 			});
+		});
 
-			if (!selectedVoice) {
-				console.warn(`Voice not found for accent: ${accent}`);
+		console.log("TTS Audio pre-loaded for:", text);
+	}, [getEnglishText, createChunks]);
+
+	const playTTS = useCallback(
+		async (accent) => {
+			const text = getEnglishText();
+			if (!text) {
+				alert("متن انگلیسی پیدا نشد.");
 				return;
 			}
 
-			const utterance = new SpeechSynthesisUtterance(text);
-			utterance.voice = selectedVoice;
-			utterance.rate = 1.0;
+			if (audioRef.current) {
+				audioRef.current.pause();
+				audioRef.current = null;
+			}
+			isCancelledRef.current = true;
 
+			await new Promise((r) => setTimeout(r, 50));
+
+			isCancelledRef.current = false;
 			setLoadingAccent(accent);
 			setPlayingAccent(accent);
 
-			utterance.onend = () => {
-				setPlayingAccent(null);
-				setLoadingAccent(null);
+			const chunks = createChunks(text);
+			const isSequence = chunks.length > 1;
+
+			const playNextChunk = (index) => {
+				if (isCancelledRef.current) {
+					setLoadingAccent(null);
+					setPlayingAccent(null);
+					return;
+				}
+
+				if (index >= chunks.length) {
+					setLoadingAccent(null);
+					setPlayingAccent(null);
+					return;
+				}
+
+				const chunkText = chunks[index];
+				const type = accent === "en-US" ? "2" : "1";
+				const cacheKey = `${chunkText}_${type}`;
+
+				let audio;
+
+				// 1. اول سعی می‌کنیم از کش بخوانیم
+				if (audioCache.current[cacheKey]) {
+					audio = audioCache.current[cacheKey];
+					audio.currentTime = 0; // ریست کردن زمان پخش
+				} else {
+					// 2. اگر در کش نبود (عجیب است ولی ممکن است)، همان لحظه بساز
+					const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(
+						chunkText
+					)}&type=${type}&_t=${Date.now()}`;
+					audio = document.createElement("audio");
+					audio.referrerPolicy = "no-referrer";
+					audio.src = url;
+				}
+
+				// تنظیم سرعت پخش
+				audio.playbackRate = isSequence ? 1.4 : 1.0; // کمی ملایم‌تر از 1.6
+
+				audioRef.current = audio;
+
+				// هندلرها باید هر بار ست شوند چون آبجکت audio ممکن است بازیافتی باشد
+				audio.onended = () => {
+					playNextChunk(index + 1);
+				};
+
+				audio.onerror = (e) => {
+					console.warn(`Skipped word: "${chunkText}"`);
+					playNextChunk(index + 1);
+				};
+
+				const playPromise = audio.play();
+				if (playPromise !== undefined) {
+					playPromise.catch((err) => {
+						console.error("Blocked:", err);
+						// اگر ارور داد یعنی احتمالاً کش ناقص بوده یا مرورگر اجازه نداده
+						// برو بعدی
+						playNextChunk(index + 1);
+					});
+				}
+
+				if (index === 0) {
+					setLoadingAccent(null);
+				}
 			};
 
-			utterance.onerror = () => {
-				console.error("SpeechSynthesis Error");
-				setPlayingAccent(null);
-				setLoadingAccent(null);
-			};
-
-			window.speechSynthesis.speak(utterance);
+			playNextChunk(0);
 		},
-		[getEnglishText, voices]
+		[getEnglishText, createChunks]
 	);
 
-	// پشتیبانی از کلیدهای S و K
+	// Cleanup
+	useEffect(() => {
+		return () => {
+			isCancelledRef.current = true;
+			if (audioRef.current) {
+				audioRef.current.pause();
+			}
+			// پاکسازی کش هنگام خروج از کامپوننت برای آزادسازی حافظه
+			audioCache.current = {};
+		};
+	}, []);
+
+	// Shortcuts
 	useEffect(() => {
 		const handleKeyDown = (e) => {
 			if (disabled) return;
@@ -391,21 +496,21 @@ const AmericanBritishTTS = ({
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [disabled, playTTS]);
 
-	// کامپوننت کوچک لودینگ
 	const LoadingSpinner = () => (
 		<div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin ml-1"></div>
 	);
 
-	// رندر دکمه‌ها
 	return (
 		<div className="flex items-center gap-3 font-DanaDemiBold">
-			{/* US Button */}
 			<button
 				onClick={(e) => {
 					e.stopPropagation();
 					playTTS("en-US");
 				}}
-				disabled={loadingAccent === "en-US"}
+				disabled={
+					loadingAccent === "en-US" ||
+					(playingAccent && playingAccent !== "en-US")
+				}
 				className={`flex items-center gap-2 px-4 md:px-5 py-2 rounded-xl border text-sm transition-all shadow-sm active:scale-95 ${
 					playingAccent === "en-US"
 						? "bg-blue-100 text-blue-700 border-blue-300 ring-2 ring-blue-200"
@@ -420,13 +525,15 @@ const AmericanBritishTTS = ({
 				<span>US</span>
 			</button>
 
-			{/* UK Button */}
 			<button
 				onClick={(e) => {
 					e.stopPropagation();
 					playTTS("en-GB");
 				}}
-				disabled={loadingAccent === "en-GB"}
+				disabled={
+					loadingAccent === "en-GB" ||
+					(playingAccent && playingAccent !== "en-GB")
+				}
 				className={`flex items-center gap-2 px-4 md:px-5 py-2 rounded-xl border text-sm transition-all shadow-sm active:scale-95 ${
 					playingAccent === "en-GB"
 						? "bg-emerald-100 text-emerald-700 border-emerald-300 ring-2 ring-emerald-200"
@@ -444,21 +551,34 @@ const AmericanBritishTTS = ({
 	);
 };
 
-// --- AudioPlayer Component ---
+// --- AudioPlayer Component (Updated with Cleanup) ---
 const AudioPlayer = ({ audioUrl }) => {
 	const [isPlaying, setIsPlaying] = useState(false);
 	const audioRef = useRef(null);
+
 	useEffect(() => {
+		// Stop any previous audio when URL changes or component re-renders with new props
 		if (audioRef.current) {
 			audioRef.current.pause();
 			audioRef.current.src = "";
 		}
+
 		if (audioUrl) {
 			audioRef.current = new Audio(audioUrl);
 			audioRef.current.onended = () => setIsPlaying(false);
 		}
 		setIsPlaying(false);
+
+		// CLEANUP FUNCTION: Runs when component unmounts or audioUrl changes
+		return () => {
+			if (audioRef.current) {
+				audioRef.current.pause();
+				audioRef.current.src = ""; // Stop buffering
+				audioRef.current = null;
+			}
+		};
 	}, [audioUrl]);
+
 	const togglePlay = (e) => {
 		e.stopPropagation();
 		if (!audioRef.current) return;
@@ -472,6 +592,7 @@ const AudioPlayer = ({ audioUrl }) => {
 				.catch(() => setIsPlaying(false));
 		}
 	};
+
 	if (!audioUrl) return null;
 	return (
 		<button
@@ -580,7 +701,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 			backImage,
 			frontAudio,
 			backAudio,
-		}); // جهت دیباگ
+		});
 
 		try {
 			const formData = new FormData();
@@ -589,8 +710,6 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 
 			// --- اصلاح بخش تصویر ---
 			if (frontImage === "DELETE") {
-				// ترفند مهم: ارسال یک فایل خالی با نام خالی
-				// این کار باعث می‌شود سرور متوجه شود که فایل باید حذف شود
 				formData.append("front_photo", new File([""], ""));
 			} else if (frontImage) {
 				formData.append("front_photo", frontImage, frontImage.name);
@@ -643,12 +762,11 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 
 	if (!isOpen) return null;
 
-	// ADDED: background, color, and more options
 	const modules = {
 		toolbar: [
 			[{ header: [1, 2, 3, false] }],
 			["bold", "italic", "underline", "strike"],
-			[{ color: [] }, { background: [] }], // Added Highlight & Color
+			[{ color: [] }, { background: [] }],
 			[{ list: "ordered" }, { list: "bullet" }],
 			[{ direction: "rtl" }],
 			[{ align: [] }],
@@ -715,7 +833,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 									تصویر روی کارت:
 								</label>
 								<ImageUploader
-									key="front-img" // Force Reset
+									key="front-img"
 									onImageSelected={setFrontImage}
 									side="front"
 									initialImage={card.card.front_photo}
@@ -726,7 +844,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 									صدای روی کارت:
 								</label>
 								<AudioRecorder
-									key="front-audio" // Force Reset
+									key="front-audio"
 									onAudioRecorded={setFrontAudio}
 									side="front"
 									initialAudio={card.card.front_voice}
@@ -755,7 +873,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 									تصویر پشت کارت:
 								</label>
 								<ImageUploader
-									key="back-img" // Force Reset
+									key="back-img"
 									onImageSelected={setBackImage}
 									side="back"
 									initialImage={card.card.back_photo}
@@ -766,7 +884,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 									صدای پشت کارت:
 								</label>
 								<AudioRecorder
-									key="back-audio" // Force Reset
+									key="back-audio"
 									onAudioRecorded={setBackAudio}
 									side="back"
 									initialAudio={card.card.back_voice}
@@ -1240,19 +1358,13 @@ function ReviewCard() {
 									)}
 
 									<div
-										// 1. Container: فقط مسئول ابعاد است (relative) و پدینگ حذف شده
 										className={`relative ${
 											hasMedia
 												? "w-full md:w-[60%] h-[65%] md:h-full"
 												: "w-full h-full"
 										}`}
 									>
-										<div
-											// 2. Scroll Area: با absolute دقیقا اندازه کانتینر می‌شود
-											// این کار باعث می‌شود اسکرول در موبایل تضمین شود
-											className="absolute inset-0 w-full h-full overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent"
-										>
-											{/* 3. Wrapper: پدینگ به اینجا منتقل شد */}
+										<div className="absolute inset-0 w-full h-full overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent">
 											<div className="min-h-full w-full flex flex-col justify-center p-6 md:p-10">
 												<div
 													className="text-slate-800 text-xl md:text-2xl lg:text-4xl font-Dana leading-loose text-center w-full text-start ql-content"
