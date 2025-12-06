@@ -282,7 +282,7 @@ const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 	);
 };
 
-// --- TTS Component (Web Audio API - Seamless Sentence Flow) ---
+// --- TTS Component (With Pre-loading & Caching) ---
 const AmericanBritishTTS = ({
 	frontText,
 	backText,
@@ -292,16 +292,14 @@ const AmericanBritishTTS = ({
 }) => {
 	const [loadingAccent, setLoadingAccent] = useState(null);
 	const [playingAccent, setPlayingAccent] = useState(null);
+	const audioRef = useRef(null);
+	const isCancelledRef = useRef(false);
 
-	// این بار به جای Audio Element از AudioContext استفاده می‌کنیم
-	const audioContextRef = useRef(null);
-	const sourcesRef = useRef([]); // نگه داشتن رفرنس تمام کلمات در حال پخش برای توقف
+	// کش برای ذخیره فایل‌های صوتی دانلود شده
+	// ساختار: { "word_accent": AudioObject }
+	const audioCache = useRef({});
 
-	// کش برای ذخیره بافرهای صوتی (AudioBuffer)
-	// ساختار: { "word_accent": AudioBuffer }
-	const audioBufferCache = useRef({});
-
-	// --- 1. استخراج متن انگلیسی ---
+	// استخراج متن انگلیسی
 	const getEnglishText = useCallback(() => {
 		const extractText = (html) => {
 			if (!html) return "";
@@ -332,76 +330,50 @@ const AmericanBritishTTS = ({
 		return null;
 	}, [frontText, backText, isFlipped, isReversed]);
 
-	// --- 2. تابع تقسیم‌بندی متن ---
+	// تابع تقسیم‌بندی متن
 	const createChunks = useCallback((text) => {
 		const cleanText = text.replace(/\s+/g, " ").trim();
 		const words = cleanText.split(" ");
-
-		// اگر عبارت خیلی کوتاه است، یکجا
 		if (words.length <= 3) return [cleanText];
-
-		// اگر جمله است، کلمات را تمیز کن
 		return words
 			.map((word) => word.replace(/[.,/#!$%^&*;:{}=\-_`~()?"«»]/g, ""))
 			.filter((w) => w.length > 0);
 	}, []);
 
-	// --- 3. دانلود و دیکد کردن صدا (Helper Function) ---
-	const fetchAndDecodeAudio = async (text, type, context) => {
-		const cacheKey = `${text}_${type}`;
-
-		// اگر در کش بود، برگردان
-		if (audioBufferCache.current[cacheKey]) {
-			return audioBufferCache.current[cacheKey];
-		}
-
-		// اگر نبود، دانلود کن
-		const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(
-			text
-		)}&type=${type}`;
-		try {
-			const response = await fetch(url);
-			const arrayBuffer = await response.arrayBuffer();
-			// تبدیل فایل mp3 به دیتای خام صوتی که مرورگر می‌فهمد
-			const audioBuffer = await context.decodeAudioData(arrayBuffer);
-
-			// ذخیره در کش
-			audioBufferCache.current[cacheKey] = audioBuffer;
-			return audioBuffer;
-		} catch (error) {
-			console.error("Audio decode error:", error);
-			return null;
-		}
-	};
-
-	// --- 4. Pre-loader (دانلود و دیکد در پس‌زمینه) ---
+	// --- Pre-loader (دانلود خودکار در پس‌زمینه) ---
 	useEffect(() => {
 		const text = getEnglishText();
 		if (!text) return;
 
-		// ساخت یک کانتکست موقت فقط برای دیکد کردن در پس‌زمینه
-		const OfflineCtx = window.AudioContext || window.webkitAudioContext;
-		const tempCtx = new OfflineCtx();
-
 		const chunks = createChunks(text);
 
-		// پاکسازی کش قبلی
-		audioBufferCache.current = {};
+		// پاک کردن کش قبلی برای جلوگیری از پر شدن حافظه
+		audioCache.current = {};
 
-		// شروع دانلود برای هر دو لهجه
-		["en-US", "en-GB"].forEach(async (accent) => {
+		// دانلود هر دو لهجه (US و UK)
+		["en-US", "en-GB"].forEach((accent) => {
 			const type = accent === "en-US" ? "2" : "1";
-			// دانلود موازی همه کلمات
-			await Promise.all(
-				chunks.map((chunk) => fetchAndDecodeAudio(chunk, type, tempCtx))
-			);
+
+			chunks.forEach((chunk) => {
+				const cacheKey = `${chunk}_${type}`;
+				// اگر قبلاً دانلود نشده، دانلود کن
+				if (!audioCache.current[cacheKey]) {
+					const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(
+						chunk
+					)}&type=${type}`;
+					const audio = new Audio();
+					audio.referrerPolicy = "no-referrer";
+					audio.src = url;
+					audio.preload = "auto";
+					// ذخیره در کش
+					audioCache.current[cacheKey] = audio;
+				}
+			});
 		});
 
-		// بستن کانتکست موقت
-		if (tempCtx.state !== "closed") tempCtx.close();
+		console.log("TTS Audio pre-loaded for:", text);
 	}, [getEnglishText, createChunks]);
 
-	// --- 5. تابع اصلی پخش (The Engine) ---
 	const playTTS = useCallback(
 		async (accent) => {
 			const text = getEnglishText();
@@ -410,76 +382,85 @@ const AmericanBritishTTS = ({
 				return;
 			}
 
-			// الف) توقف پخش قبلی
-			if (audioContextRef.current) {
-				await audioContextRef.current.close();
+			if (audioRef.current) {
+				audioRef.current.pause();
+				audioRef.current = null;
 			}
-			// توقف تمام سورس‌های فعال
-			sourcesRef.current.forEach((source) => {
-				try {
-					source.stop();
-				} catch (e) {}
-			});
-			sourcesRef.current = [];
+			isCancelledRef.current = true;
 
+			await new Promise((r) => setTimeout(r, 50));
+
+			isCancelledRef.current = false;
 			setLoadingAccent(accent);
 			setPlayingAccent(accent);
 
-			// ب) ایجاد کانتکست جدید صوتی
-			const AudioCtx = window.AudioContext || window.webkitAudioContext;
-			const context = new AudioCtx();
-			audioContextRef.current = context;
-
 			const chunks = createChunks(text);
-			const type = accent === "en-US" ? "2" : "1";
 			const isSequence = chunks.length > 1;
 
-			// ج) آماده‌سازی همه بافرها (از کش یا دانلود)
-			const buffers = [];
-			for (const chunk of chunks) {
-				// اگر کانتکست بسته شده (کاربر کنسل کرده)، ادامه نده
-				if (context.state === "closed") return;
-
-				const buffer = await fetchAndDecodeAudio(chunk, type, context);
-				if (buffer) buffers.push(buffer);
-			}
-
-			setLoadingAccent(null); // دانلود تمام شد، شروع پخش
-
-			// د) زمان‌بندی و پخش (Scheduling)
-			let nextStartTime = context.currentTime + 0.1; // شروع با کمی تاخیر برای اطمینان
-
-			// تنظیم سرعت: اگر جمله است تندتر (1.2)، اگر کلمه است معمولی (1.0)
-			const speed = isSequence ? 1.2 : 1.0;
-
-			// تنظیم میزان همپوشانی (Overlap)
-			const overlap = isSequence ? 0.12 : 0;
-
-			buffers.forEach((buffer, index) => {
-				const source = context.createBufferSource();
-				source.buffer = buffer;
-				source.playbackRate.value = speed;
-				source.connect(context.destination);
-
-				// زمان‌بندی دقیق شروع
-				source.start(nextStartTime);
-
-				// ذخیره رفرنس برای توقف اضطراری
-				sourcesRef.current.push(source);
-
-				// محاسبه زمان شروع کلمه بعدی
-				const duration = buffer.duration / speed;
-				nextStartTime += duration - overlap;
-
-				// وقتی آخرین کلمه تمام شد، وضعیت دکمه را ریست کن
-				if (index === buffers.length - 1) {
-					source.onended = () => {
-						if (audioContextRef.current === context) {
-							setPlayingAccent(null);
-						}
-					};
+			const playNextChunk = (index) => {
+				if (isCancelledRef.current) {
+					setLoadingAccent(null);
+					setPlayingAccent(null);
+					return;
 				}
-			});
+
+				if (index >= chunks.length) {
+					setLoadingAccent(null);
+					setPlayingAccent(null);
+					return;
+				}
+
+				const chunkText = chunks[index];
+				const type = accent === "en-US" ? "2" : "1";
+				const cacheKey = `${chunkText}_${type}`;
+
+				let audio;
+
+				// 1. اول سعی می‌کنیم از کش بخوانیم
+				if (audioCache.current[cacheKey]) {
+					audio = audioCache.current[cacheKey];
+					audio.currentTime = 0; // ریست کردن زمان پخش
+				} else {
+					// 2. اگر در کش نبود (عجیب است ولی ممکن است)، همان لحظه بساز
+					const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(
+						chunkText
+					)}&type=${type}&_t=${Date.now()}`;
+					audio = document.createElement("audio");
+					audio.referrerPolicy = "no-referrer";
+					audio.src = url;
+				}
+
+				// تنظیم سرعت پخش
+				audio.playbackRate = isSequence ? 1.4 : 1.0; // کمی ملایم‌تر از 1.6
+
+				audioRef.current = audio;
+
+				// هندلرها باید هر بار ست شوند چون آبجکت audio ممکن است بازیافتی باشد
+				audio.onended = () => {
+					playNextChunk(index + 1);
+				};
+
+				audio.onerror = (e) => {
+					console.warn(`Skipped word: "${chunkText}"`);
+					playNextChunk(index + 1);
+				};
+
+				const playPromise = audio.play();
+				if (playPromise !== undefined) {
+					playPromise.catch((err) => {
+						console.error("Blocked:", err);
+						// اگر ارور داد یعنی احتمالاً کش ناقص بوده یا مرورگر اجازه نداده
+						// برو بعدی
+						playNextChunk(index + 1);
+					});
+				}
+
+				if (index === 0) {
+					setLoadingAccent(null);
+				}
+			};
+
+			playNextChunk(0);
 		},
 		[getEnglishText, createChunks]
 	);
@@ -487,15 +468,12 @@ const AmericanBritishTTS = ({
 	// Cleanup
 	useEffect(() => {
 		return () => {
-			if (audioContextRef.current) {
-				audioContextRef.current.close();
+			isCancelledRef.current = true;
+			if (audioRef.current) {
+				audioRef.current.pause();
 			}
-			sourcesRef.current.forEach((source) => {
-				try {
-					source.stop();
-				} catch (e) {}
-			});
-			audioBufferCache.current = {};
+			// پاکسازی کش هنگام خروج از کامپوننت برای آزادسازی حافظه
+			audioCache.current = {};
 		};
 	}, []);
 

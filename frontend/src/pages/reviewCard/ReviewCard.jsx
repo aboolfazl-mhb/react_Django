@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, {
+	useState,
+	useEffect,
+	useRef,
+	useCallback,
+	useMemo,
+} from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import ReactQuill from "react-quill";
@@ -13,30 +19,456 @@ import {
 	BiEdit,
 	BiChevronRight,
 	BiCheckDouble,
+	BiPlay,
+	BiPause,
+	BiRewind,
+	BiFastForward,
+	BiZoomIn,
+	BiZoomOut,
+	BiErrorCircle,
+	BiChevronDown,
+	BiFolder,
+	BiLayer,
 } from "react-icons/bi";
 import {
-	MdPlayArrow,
-	MdPause,
 	MdOutlineAddAPhoto,
 	MdMic,
 	MdStop,
 	MdDelete,
+	MdClose,
+	MdSpeed,
+	MdPause,
+	MdPlayArrow,
+	MdReplay10, // جایگزین BiRewind
+	MdForward10, // جایگزین BiFastForward
 } from "react-icons/md";
 import { GiTrophyCup } from "react-icons/gi";
 import { IoVolumeMediumOutline } from "react-icons/io5";
-import { postData, getData, deleteData, patchData } from "../../services/api";
+import { postData, getData, deleteData } from "../../services/api"; // patchData اگر استفاده نمی‌شود حذف کنید
 
-// --- AudioRecorder Component (Updated with Cleanup) ---
+// ==========================================
+// 1. Enhanced Audio Player (Updated Speed & Icons)
+// ==========================================
+const EnhancedAudioPlayer = ({ audioUrl }) => {
+	const [isExpanded, setIsExpanded] = useState(false);
+	const [isPlaying, setIsPlaying] = useState(false);
+	const [currentTime, setCurrentTime] = useState(0);
+	const [duration, setDuration] = useState(0);
+	const [playbackRate, setPlaybackRate] = useState(1.0);
+	const [showSpeedMenu, setShowSpeedMenu] = useState(false);
+	const audioRef = useRef(null);
+
+	// لیست سرعت‌های جدید طبق درخواست شما
+	const speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0];
+
+	const waveform = useMemo(
+		() => Array.from({ length: 40 }, () => Math.random() * 0.7 + 0.3),
+		[]
+	);
+
+	// بستن منوی سرعت با کلیک در هر جای صفحه
+	useEffect(() => {
+		const handleClickOutside = () => {
+			if (showSpeedMenu) setShowSpeedMenu(false);
+		};
+
+		if (showSpeedMenu) {
+			document.addEventListener("click", handleClickOutside);
+		}
+
+		return () => {
+			document.removeEventListener("click", handleClickOutside);
+		};
+	}, [showSpeedMenu]);
+
+	useEffect(() => {
+		setIsExpanded(false);
+		setIsPlaying(false);
+		setCurrentTime(0);
+		setDuration(0);
+		if (audioRef.current) {
+			audioRef.current.pause();
+			audioRef.current.src = audioUrl || "";
+			audioRef.current.load();
+		}
+	}, [audioUrl]);
+
+	useEffect(() => {
+		return () => {
+			if (audioRef.current) audioRef.current.pause();
+		};
+	}, []);
+
+	useEffect(() => {
+		if (audioRef.current) {
+			audioRef.current.playbackRate = playbackRate;
+		}
+	}, [playbackRate]);
+
+	const formatTime = (time) => {
+		if (isNaN(time)) return "00:00";
+		const min = Math.floor(time / 60);
+		const sec = Math.floor(time % 60);
+		return `${min.toString().padStart(2, "0")}:${sec
+			.toString()
+			.padStart(2, "0")}`;
+	};
+
+	const togglePlay = (e) => {
+		e.stopPropagation(); // جلوگیری از بسته شدن کارت هنگام کلیک روی دکمه پلی
+		if (!audioRef.current) return;
+
+		if (isPlaying) {
+			audioRef.current.pause();
+			setIsPlaying(false);
+		} else {
+			audioRef.current
+				.play()
+				.catch((err) => console.error("Play error:", err));
+			setIsPlaying(true);
+		}
+	};
+
+	const handleContainerClick = (e) => {
+		e.stopPropagation();
+		if (!isExpanded) {
+			setIsExpanded(true);
+			setTimeout(() => togglePlay(e), 100);
+		}
+	};
+
+	const skipTime = (seconds) => {
+		if (audioRef.current) {
+			audioRef.current.currentTime += seconds;
+		}
+	};
+
+	const handleWaveClick = (e, index) => {
+		e.stopPropagation();
+		if (duration > 0 && audioRef.current) {
+			const newTime = (index / waveform.length) * duration;
+			audioRef.current.currentTime = newTime;
+		}
+	};
+
+	if (!audioUrl) return null;
+
+	return (
+		<div
+			onClick={handleContainerClick}
+			className={`
+                relative transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+                ${
+					isExpanded
+						? "w-full max-w-[350px] bg-indigo-600 rounded-2xl p-4 shadow-xl z-30"
+						: "w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center shadow-sm cursor-pointer hover:bg-indigo-100 hover:scale-105 border border-indigo-200"
+				}
+            `}
+		>
+			<audio
+				ref={audioRef}
+				onTimeUpdate={(e) => setCurrentTime(e.target.currentTime)}
+				onLoadedMetadata={(e) => setDuration(e.target.duration)}
+				onEnded={() => setIsPlaying(false)}
+				className="hidden"
+			/>
+
+			{!isExpanded ? (
+				<IoVolumeMediumOutline size={24} />
+			) : (
+				<div
+					className="flex flex-col gap-4 animate-fadeIn"
+					onClick={(e) => e.stopPropagation()}
+				>
+					{/* e.stopPropagation در اینجا مهم است تا کلیک داخل پلیر باعث بسته شدن منوی سرعت نشود */}
+
+					{/* Top Row */}
+					<div className="flex items-center gap-3">
+						<button
+							onClick={togglePlay}
+							className="w-10 h-10 flex-shrink-0 bg-white/20 rounded-full flex items-center justify-center text-white hover:bg-white/30 transition-colors"
+						>
+							{isPlaying ? (
+								<BiPause size={24} />
+							) : (
+								<BiPlay size={24} />
+							)}
+						</button>
+
+						<div className="flex-1 h-8 flex items-center gap-[2px] cursor-pointer">
+							{waveform.map((barHeight, i) => {
+								const progress =
+									duration > 0 ? currentTime / duration : 0;
+								const isPlayed = i / waveform.length < progress;
+								return (
+									<div
+										key={i}
+										onClick={(e) => handleWaveClick(e, i)}
+										className={`flex-1 rounded-full transition-all duration-200 ${
+											isPlayed
+												? "bg-white"
+												: "bg-white/30 hover:bg-white/50"
+										}`}
+										style={{
+											height: `${barHeight * 100}%`,
+										}}
+									/>
+								);
+							})}
+						</div>
+					</div>
+
+					{/* Bottom Row */}
+					<div className="flex items-center justify-between text-white">
+						<span className="text-xs font-mono w-10">
+							{formatTime(currentTime)}
+						</span>
+
+						{/* Speed Control */}
+						<div className="relative">
+							<button
+								onClick={(e) => {
+									e.stopPropagation(); // جلوگیری از بسته شدن با کلیک روی دکمه
+									setShowSpeedMenu(!showSpeedMenu);
+								}}
+								className="flex items-center gap-1 bg-black/20 px-2 py-1 rounded-lg text-xs hover:bg-black/30 transition-colors"
+							>
+								<MdSpeed size={14} />
+								<span>{playbackRate}x</span>
+							</button>
+
+							{showSpeedMenu && (
+								<div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-slate-800 text-white rounded-lg shadow-xl border border-slate-600 overflow-hidden flex flex-col z-50 h-40 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-500">
+									{speedOptions.map((rate) => (
+										<button
+											key={rate}
+											onClick={(e) => {
+												e.stopPropagation();
+												setPlaybackRate(rate);
+												setShowSpeedMenu(false);
+											}}
+											className={`px-3 py-2 text-xs hover:bg-white/10 w-full text-center ${
+												playbackRate === rate
+													? "text-indigo-400 font-bold bg-white/5"
+													: ""
+											}`}
+										>
+											{rate}x
+										</button>
+									))}
+								</div>
+							)}
+						</div>
+
+						{/* Skip Buttons (Updated Icons) */}
+						<div className="flex gap-2">
+							<button
+								onClick={(e) => {
+									e.stopPropagation();
+									skipTime(-10);
+								}}
+								className="p-1 hover:bg-white/10 rounded-full"
+								title="-10s"
+							>
+								<MdReplay10 size={24} />
+							</button>
+							<button
+								onClick={(e) => {
+									e.stopPropagation();
+									skipTime(10);
+								}}
+								className="p-1 hover:bg-white/10 rounded-full"
+								title="+10s"
+							>
+								<MdForward10 size={24} />
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+		</div>
+	);
+};
+
+// ==========================================
+// 2. Enhanced Image Viewer (With Zoom & Pan)
+// ==========================================
+const EnhancedImageViewer = ({ imageUrl, altText, flipImage }) => {
+	const [isLoading, setIsLoading] = useState(true);
+	const [hasError, setHasError] = useState(false);
+	const [showPreview, setShowPreview] = useState(false);
+
+	// Zoom State
+	const [scale, setScale] = useState(1);
+	const [position, setPosition] = useState({ x: 0, y: 0 });
+	const [isDragging, setIsDragging] = useState(false);
+	const dragStart = useRef({ x: 0, y: 0 });
+
+	useEffect(() => {
+		setIsLoading(true);
+		setHasError(false);
+	}, [imageUrl]);
+
+	// Pan Logic
+	const handleMouseDown = (e) => {
+		if (scale > 1) {
+			setIsDragging(true);
+			dragStart.current = {
+				x: e.clientX - position.x,
+				y: e.clientY - position.y,
+			};
+		}
+	};
+
+	const handleMouseMove = (e) => {
+		if (isDragging) {
+			e.preventDefault();
+			setPosition({
+				x: e.clientX - dragStart.current.x,
+				y: e.clientY - dragStart.current.y,
+			});
+		}
+	};
+
+	const handleMouseUp = () => {
+		setIsDragging(false);
+	};
+
+	// Zoom Logic
+	const zoomIn = () => setScale((prev) => Math.min(prev + 0.5, 4));
+	const zoomOut = () => {
+		setScale((prev) => {
+			const newScale = Math.max(prev - 0.5, 1);
+			if (newScale === 1) setPosition({ x: 0, y: 0 }); // Reset pos if zoomed out
+			return newScale;
+		});
+	};
+
+	if (!imageUrl) return null;
+
+	return (
+		<>
+			{/* Thumbnail */}
+			<div
+				className="relative w-full h-full flex items-center justify-center cursor-zoom-in group rounded-xl overflow-hidden bg-slate-50 border border-slate-100"
+				onClick={(e) => {
+					e.stopPropagation();
+					setShowPreview(true);
+				}}
+			>
+				{isLoading && (
+					<div className="absolute inset-0 flex items-center justify-center">
+						<div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+					</div>
+				)}
+
+				{hasError ? (
+					<div className="flex flex-col items-center text-slate-400 gap-2">
+						<BiErrorCircle size={32} />
+						<span className="text-xs">خطا در بارگذاری</span>
+					</div>
+				) : (
+					<img
+						src={imageUrl}
+						alt={altText}
+						onLoad={() => setIsLoading(false)}
+						onError={() => {
+							setIsLoading(false);
+							setHasError(true);
+						}}
+						className={`max-w-full max-h-full object-contain transition-transform duration-300 ${
+							flipImage ? "-scale-x-100" : ""
+						} ${isLoading ? "opacity-0" : "opacity-100"}`}
+					/>
+				)}
+
+				<div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors duration-300" />
+			</div>
+
+			{/* Full Screen Modal */}
+			{showPreview && (
+				<div
+					className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm flex items-center justify-center overflow-hidden"
+					onClick={() => setShowPreview(false)} // Close on background click
+					onMouseMove={handleMouseMove}
+					onMouseUp={handleMouseUp}
+					onMouseLeave={handleMouseUp}
+				>
+					{/* Toolbar */}
+					<div
+						className="absolute top-0 left-0 right-0 p-4 flex justify-between items-center z-50 bg-gradient-to-b from-black/60 to-transparent"
+						onClick={(e) => e.stopPropagation()}
+					>
+						<button
+							onClick={() => setShowPreview(false)}
+							className="p-2 bg-white/10 rounded-full text-white hover:bg-white/20 transition-colors"
+						>
+							<MdClose size={24} />
+						</button>
+						<div className="flex gap-3">
+							<button
+								onClick={zoomOut}
+								className="p-2 bg-white/10 rounded-full text-white hover:bg-white/20"
+							>
+								<BiZoomOut size={24} />
+							</button>
+							<button
+								onClick={zoomIn}
+								className="p-2 bg-white/10 rounded-full text-white hover:bg-white/20"
+							>
+								<BiZoomIn size={24} />
+							</button>
+						</div>
+					</div>
+
+					{/* Image Container */}
+					<div
+						className="w-full h-full flex items-center justify-center p-4"
+						onClick={(e) => e.stopPropagation()} // Prevent close when clicking image area (unless handled elsewhere)
+					>
+						<img
+							src={imageUrl}
+							alt="Full View"
+							onMouseDown={handleMouseDown}
+							draggable={false}
+							style={{
+								transform: `scale(${scale}) translate(${
+									position.x / scale
+								}px, ${position.y / scale}px) ${
+									flipImage ? "scaleX(-1)" : ""
+								}`,
+								cursor:
+									scale > 1
+										? isDragging
+											? "grabbing"
+											: "grab"
+										: "default",
+								transition: isDragging
+									? "none"
+									: "transform 0.2s ease-out",
+							}}
+							className="max-w-full max-h-full object-contain select-none"
+						/>
+					</div>
+				</div>
+			)}
+		</>
+	);
+};
+
+// ==========================================
+// 3. Audio Recorder (For Edit Modal)
+// ==========================================
 const AudioRecorder = ({ onAudioRecorded, side, initialAudio }) => {
+	// ... (همان کد قبلی با قابلیت Cleanup)
 	const [isRecording, setIsRecording] = useState(false);
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [audioBlob, setAudioBlob] = useState(null);
 	const [existingAudio, setExistingAudio] = useState(initialAudio);
 	const mediaRecorder = useRef(null);
-	const audioPlayer = useRef(new Audio()); // Player instance
+	const audioPlayer = useRef(new Audio());
 	const chunksRef = useRef([]);
 
-	// Cleanup for AudioRecorder Player
 	useEffect(() => {
 		return () => {
 			if (audioPlayer.current) {
@@ -153,7 +585,7 @@ const AudioRecorder = ({ onAudioRecorded, side, initialAudio }) => {
 	);
 };
 
-// --- ImageUploader Component ---
+// --- ImageUploader Component (For Edit Modal) ---
 const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 	const [selectedImage, setSelectedImage] = useState(null);
 	const [previewUrl, setPreviewUrl] = useState(initialImage);
@@ -282,7 +714,9 @@ const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 	);
 };
 
-// --- TTS Component (With Pre-loading & Caching) ---
+// ==========================================
+// 4. TTS Component (Web Audio API - Optimized)
+// ==========================================
 const AmericanBritishTTS = ({
 	frontText,
 	backText,
@@ -292,12 +726,10 @@ const AmericanBritishTTS = ({
 }) => {
 	const [loadingAccent, setLoadingAccent] = useState(null);
 	const [playingAccent, setPlayingAccent] = useState(null);
-	const audioRef = useRef(null);
-	const isCancelledRef = useRef(false);
 
-	// کش برای ذخیره فایل‌های صوتی دانلود شده
-	// ساختار: { "word_accent": AudioObject }
-	const audioCache = useRef({});
+	const audioContextRef = useRef(null);
+	const sourcesRef = useRef([]);
+	const audioBufferCache = useRef({});
 
 	// استخراج متن انگلیسی
 	const getEnglishText = useCallback(() => {
@@ -330,7 +762,7 @@ const AmericanBritishTTS = ({
 		return null;
 	}, [frontText, backText, isFlipped, isReversed]);
 
-	// تابع تقسیم‌بندی متن
+	// تقسیم متن
 	const createChunks = useCallback((text) => {
 		const cleanText = text.replace(/\s+/g, " ").trim();
 		const words = cleanText.split(" ");
@@ -340,40 +772,47 @@ const AmericanBritishTTS = ({
 			.filter((w) => w.length > 0);
 	}, []);
 
-	// --- Pre-loader (دانلود خودکار در پس‌زمینه) ---
+	// دانلود و کش کردن
+	const fetchAndDecodeAudio = async (text, type, context) => {
+		const cacheKey = `${text}_${type}`;
+		if (audioBufferCache.current[cacheKey]) {
+			return audioBufferCache.current[cacheKey];
+		}
+		const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(
+			text
+		)}&type=${type}`;
+		try {
+			const response = await fetch(url);
+			const arrayBuffer = await response.arrayBuffer();
+			const audioBuffer = await context.decodeAudioData(arrayBuffer);
+			audioBufferCache.current[cacheKey] = audioBuffer;
+			return audioBuffer;
+		} catch (error) {
+			console.error("Audio decode error:", error);
+			return null;
+		}
+	};
+
+	// Pre-load logic
 	useEffect(() => {
 		const text = getEnglishText();
 		if (!text) return;
 
+		const OfflineCtx = window.AudioContext || window.webkitAudioContext;
+		const tempCtx = new OfflineCtx();
 		const chunks = createChunks(text);
+		audioBufferCache.current = {};
 
-		// پاک کردن کش قبلی برای جلوگیری از پر شدن حافظه
-		audioCache.current = {};
-
-		// دانلود هر دو لهجه (US و UK)
-		["en-US", "en-GB"].forEach((accent) => {
+		["en-US", "en-GB"].forEach(async (accent) => {
 			const type = accent === "en-US" ? "2" : "1";
-
-			chunks.forEach((chunk) => {
-				const cacheKey = `${chunk}_${type}`;
-				// اگر قبلاً دانلود نشده، دانلود کن
-				if (!audioCache.current[cacheKey]) {
-					const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(
-						chunk
-					)}&type=${type}`;
-					const audio = new Audio();
-					audio.referrerPolicy = "no-referrer";
-					audio.src = url;
-					audio.preload = "auto";
-					// ذخیره در کش
-					audioCache.current[cacheKey] = audio;
-				}
-			});
+			await Promise.all(
+				chunks.map((chunk) => fetchAndDecodeAudio(chunk, type, tempCtx))
+			);
 		});
-
-		console.log("TTS Audio pre-loaded for:", text);
+		if (tempCtx.state !== "closed") tempCtx.close();
 	}, [getEnglishText, createChunks]);
 
+	// Play Logic
 	const playTTS = useCallback(
 		async (accent) => {
 			const text = getEnglishText();
@@ -382,102 +821,77 @@ const AmericanBritishTTS = ({
 				return;
 			}
 
-			if (audioRef.current) {
-				audioRef.current.pause();
-				audioRef.current = null;
+			if (audioContextRef.current) {
+				await audioContextRef.current.close();
 			}
-			isCancelledRef.current = true;
+			sourcesRef.current.forEach((source) => {
+				try {
+					source.stop();
+				} catch (e) {}
+			});
+			sourcesRef.current = [];
 
-			await new Promise((r) => setTimeout(r, 50));
-
-			isCancelledRef.current = false;
 			setLoadingAccent(accent);
 			setPlayingAccent(accent);
 
+			const AudioCtx = window.AudioContext || window.webkitAudioContext;
+			const context = new AudioCtx();
+			audioContextRef.current = context;
+
 			const chunks = createChunks(text);
+			const type = accent === "en-US" ? "2" : "1";
 			const isSequence = chunks.length > 1;
 
-			const playNextChunk = (index) => {
-				if (isCancelledRef.current) {
-					setLoadingAccent(null);
-					setPlayingAccent(null);
-					return;
+			const buffers = [];
+			for (const chunk of chunks) {
+				if (context.state === "closed") return;
+				const buffer = await fetchAndDecodeAudio(chunk, type, context);
+				if (buffer) buffers.push(buffer);
+			}
+
+			setLoadingAccent(null);
+
+			let nextStartTime = context.currentTime + 0.1;
+			const speed = isSequence ? 1.2 : 1.0;
+			const overlap = isSequence ? 0.12 : 0;
+
+			buffers.forEach((buffer, index) => {
+				const source = context.createBufferSource();
+				source.buffer = buffer;
+				source.playbackRate.value = speed;
+				source.connect(context.destination);
+				source.start(nextStartTime);
+				sourcesRef.current.push(source);
+
+				const duration = buffer.duration / speed;
+				nextStartTime += duration - overlap;
+
+				if (index === buffers.length - 1) {
+					source.onended = () => {
+						if (audioContextRef.current === context) {
+							setPlayingAccent(null);
+						}
+					};
 				}
-
-				if (index >= chunks.length) {
-					setLoadingAccent(null);
-					setPlayingAccent(null);
-					return;
-				}
-
-				const chunkText = chunks[index];
-				const type = accent === "en-US" ? "2" : "1";
-				const cacheKey = `${chunkText}_${type}`;
-
-				let audio;
-
-				// 1. اول سعی می‌کنیم از کش بخوانیم
-				if (audioCache.current[cacheKey]) {
-					audio = audioCache.current[cacheKey];
-					audio.currentTime = 0; // ریست کردن زمان پخش
-				} else {
-					// 2. اگر در کش نبود (عجیب است ولی ممکن است)، همان لحظه بساز
-					const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(
-						chunkText
-					)}&type=${type}&_t=${Date.now()}`;
-					audio = document.createElement("audio");
-					audio.referrerPolicy = "no-referrer";
-					audio.src = url;
-				}
-
-				// تنظیم سرعت پخش
-				audio.playbackRate = isSequence ? 1.4 : 1.0; // کمی ملایم‌تر از 1.6
-
-				audioRef.current = audio;
-
-				// هندلرها باید هر بار ست شوند چون آبجکت audio ممکن است بازیافتی باشد
-				audio.onended = () => {
-					playNextChunk(index + 1);
-				};
-
-				audio.onerror = (e) => {
-					console.warn(`Skipped word: "${chunkText}"`);
-					playNextChunk(index + 1);
-				};
-
-				const playPromise = audio.play();
-				if (playPromise !== undefined) {
-					playPromise.catch((err) => {
-						console.error("Blocked:", err);
-						// اگر ارور داد یعنی احتمالاً کش ناقص بوده یا مرورگر اجازه نداده
-						// برو بعدی
-						playNextChunk(index + 1);
-					});
-				}
-
-				if (index === 0) {
-					setLoadingAccent(null);
-				}
-			};
-
-			playNextChunk(0);
+			});
 		},
 		[getEnglishText, createChunks]
 	);
 
-	// Cleanup
 	useEffect(() => {
 		return () => {
-			isCancelledRef.current = true;
-			if (audioRef.current) {
-				audioRef.current.pause();
+			if (audioContextRef.current) {
+				audioContextRef.current.close();
 			}
-			// پاکسازی کش هنگام خروج از کامپوننت برای آزادسازی حافظه
-			audioCache.current = {};
+			sourcesRef.current.forEach((source) => {
+				try {
+					source.stop();
+				} catch (e) {}
+			});
+			audioBufferCache.current = {};
 		};
 	}, []);
 
-	// Shortcuts
 	useEffect(() => {
 		const handleKeyDown = (e) => {
 			if (disabled) return;
@@ -487,11 +901,9 @@ const AmericanBritishTTS = ({
 				e.target.isContentEditable
 			)
 				return;
-
 			if (e.key.toLowerCase() === "s") playTTS("en-US");
 			else if (e.key.toLowerCase() === "k") playTTS("en-GB");
 		};
-
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [disabled, playTTS]);
@@ -551,64 +963,7 @@ const AmericanBritishTTS = ({
 	);
 };
 
-// --- AudioPlayer Component (Updated with Cleanup) ---
-const AudioPlayer = ({ audioUrl }) => {
-	const [isPlaying, setIsPlaying] = useState(false);
-	const audioRef = useRef(null);
-
-	useEffect(() => {
-		// Stop any previous audio when URL changes or component re-renders with new props
-		if (audioRef.current) {
-			audioRef.current.pause();
-			audioRef.current.src = "";
-		}
-
-		if (audioUrl) {
-			audioRef.current = new Audio(audioUrl);
-			audioRef.current.onended = () => setIsPlaying(false);
-		}
-		setIsPlaying(false);
-
-		// CLEANUP FUNCTION: Runs when component unmounts or audioUrl changes
-		return () => {
-			if (audioRef.current) {
-				audioRef.current.pause();
-				audioRef.current.src = ""; // Stop buffering
-				audioRef.current = null;
-			}
-		};
-	}, [audioUrl]);
-
-	const togglePlay = (e) => {
-		e.stopPropagation();
-		if (!audioRef.current) return;
-		if (isPlaying) {
-			audioRef.current.pause();
-			setIsPlaying(false);
-		} else {
-			audioRef.current
-				.play()
-				.then(() => setIsPlaying(true))
-				.catch(() => setIsPlaying(false));
-		}
-	};
-
-	if (!audioUrl) return null;
-	return (
-		<button
-			onClick={togglePlay}
-			className="flex items-center justify-center w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:scale-105 transition-all border border-indigo-200 shadow-sm"
-		>
-			{isPlaying ? (
-				<MdPause size={24} />
-			) : (
-				<IoVolumeMediumOutline size={24} />
-			)}
-		</button>
-	);
-};
-
-// --- ProgressBar Component ---
+// --- ProgressBar ---
 const ProgressBar = ({ current, total }) => {
 	const progress = total > 0 ? (current / total) * 100 : 0;
 	return (
@@ -708,7 +1063,6 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 			formData.append("front_grammar", frontContent);
 			formData.append("back_grammar", backContent);
 
-			// --- اصلاح بخش تصویر ---
 			if (frontImage === "DELETE") {
 				formData.append("front_photo", new File([""], ""));
 			} else if (frontImage) {
@@ -721,7 +1075,6 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 				formData.append("back_photo", backImage, backImage.name);
 			}
 
-			// --- اصلاح بخش صدا ---
 			if (frontAudio === "DELETE") {
 				formData.append("front_voice", new File([""], ""));
 			} else if (frontAudio) {
@@ -813,7 +1166,6 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 				</div>
 
 				<div className="flex-1 overflow-y-auto p-6">
-					{/* --- FRONT TAB CONTENT --- */}
 					<div className={activeTab === "front" ? "block" : "hidden"}>
 						<div className="space-y-2 mb-6">
 							<label className="text-sm text-gray-500 font-DanaMedium">
@@ -853,42 +1205,47 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 						</div>
 					</div>
 
-					{/* --- BACK TAB CONTENT --- */}
-					<div className={activeTab === "back" ? "block" : "hidden"}>
-						<div className="space-y-2 mb-6">
-							<label className="text-sm text-gray-500 font-DanaMedium">
-								متن پشت کارت:
-							</label>
-							<ReactQuill
-								theme="snow"
-								value={backContent}
-								onChange={setBackContent}
-								modules={modules}
-								className="h-40 mb-12"
-							/>
-						</div>
-						<div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t">
-							<div className="space-y-2">
+					<div className="activeTab === 'back' ? 'block' : 'hidden'">
+						<div
+							className={
+								activeTab === "back" ? "block" : "hidden"
+							}
+						>
+							<div className="space-y-2 mb-6">
 								<label className="text-sm text-gray-500 font-DanaMedium">
-									تصویر پشت کارت:
+									متن پشت کارت:
 								</label>
-								<ImageUploader
-									key="back-img"
-									onImageSelected={setBackImage}
-									side="back"
-									initialImage={card.card.back_photo}
+								<ReactQuill
+									theme="snow"
+									value={backContent}
+									onChange={setBackContent}
+									modules={modules}
+									className="h-40 mb-12"
 								/>
 							</div>
-							<div className="space-y-2">
-								<label className="text-sm text-gray-500 font-DanaMedium">
-									صدای پشت کارت:
-								</label>
-								<AudioRecorder
-									key="back-audio"
-									onAudioRecorded={setBackAudio}
-									side="back"
-									initialAudio={card.card.back_voice}
-								/>
+							<div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t">
+								<div className="space-y-2">
+									<label className="text-sm text-gray-500 font-DanaMedium">
+										تصویر پشت کارت:
+									</label>
+									<ImageUploader
+										key="back-img"
+										onImageSelected={setBackImage}
+										side="back"
+										initialImage={card.card.back_photo}
+									/>
+								</div>
+								<div className="space-y-2">
+									<label className="text-sm text-gray-500 font-DanaMedium">
+										صدای پشت کارت:
+									</label>
+									<AudioRecorder
+										key="back-audio"
+										onAudioRecorded={setBackAudio}
+										side="back"
+										initialAudio={card.card.back_voice}
+									/>
+								</div>
 							</div>
 						</div>
 					</div>
@@ -919,7 +1276,188 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 	);
 };
 
-// --- MAIN COMPONENT ---
+// --- تابع تبدیل URL به فایل (برای ارسال به API) ---
+const urlToFile = async (url, filename, mimeType) => {
+	if (!url) return null;
+	try {
+		const res = await fetch(url);
+		const buf = await res.arrayBuffer();
+		return new File([buf], filename, { type: mimeType });
+	} catch (err) {
+		console.error("Error converting URL to file:", err);
+		return null;
+	}
+};
+
+// --- Logic to Convert Flat Decks to Tree (Updated: No Uncategorized Folder) ---
+const buildDeckTree = (decks) => {
+	const rootNodes = [];
+	const nodeMap = {};
+
+	decks.forEach((deck) => {
+		let name = deck.name;
+		let isWriting = false;
+		let cleanName = name;
+
+		// 1. Check Writing Mode (#W#)
+		if (name.startsWith("#W#")) {
+			isWriting = true;
+			cleanName = name.replace(/#W#/g, "").replace(/^\/+|\/+$/g, "");
+		}
+
+		const prefix = isWriting ? "W_" : "R_";
+
+		// 2. Parse Path
+		if (cleanName.includes("/")) {
+			// این دک داخل پوشه است
+			const parts = cleanName.split("/");
+			let currentPath = "";
+
+			parts.forEach((part, index) => {
+				currentPath = currentPath
+					? `${currentPath}/${part}`
+					: `${prefix}${part}`;
+
+				// ایجاد یا دریافت نود
+				if (!nodeMap[currentPath]) {
+					const node = {
+						id: currentPath,
+						name: part,
+						fullPath: currentPath,
+						isWritingMode: isWriting,
+						children: [],
+						decks: [],
+						isFolder: true, // نشانگر پوشه بودن
+					};
+					nodeMap[currentPath] = node;
+
+					if (index === 0) {
+						rootNodes.push(node);
+					} else {
+						const parentPath = currentPath.substring(
+							0,
+							currentPath.lastIndexOf("/")
+						);
+						if (nodeMap[parentPath]) {
+							nodeMap[parentPath].children.push(node);
+						}
+					}
+				}
+
+				// اگر آخرین قسمت است، خود دک را به لیست دک‌های این پوشه اضافه کن
+				if (index === parts.length - 1) {
+					nodeMap[currentPath].decks.push({
+						...deck,
+						displayName: part,
+					});
+				}
+			});
+		} else {
+			// 3. Root Level Deck (بدون پوشه)
+			// تغییر: به جای ساخت پوشه Uncategorized، مستقیماً اضافه می‌شود
+			rootNodes.push({
+				id: deck.id, // شناسه واقعی دک
+				name: cleanName,
+				isWritingMode: isWriting,
+				isFolder: false, // نشانگر دک بودن (نه پوشه)
+				displayName: cleanName,
+				// این‌ها برای سازگاری ساختار هستند
+				children: [],
+				decks: [],
+			});
+		}
+	});
+
+	return rootNodes;
+};
+
+// --- Recursive Tree Item Component (Updated) ---
+const DeckTreeItem = ({ node, onSelectDeck, level = 0 }) => {
+	const [isOpen, setIsOpen] = useState(false);
+
+	// اگر نود خودش یک دک واقعی است (پوشه نیست)
+	if (!node.isFolder) {
+		return (
+			<button
+				onClick={() => onSelectDeck(node.id)}
+				className={`flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-100 hover:border-violet-500 hover:bg-violet-50 transition-all group w-full text-right mb-1`}
+				style={{ marginRight: `${level * 16}px` }} // Indentation
+			>
+				<BiLayer
+					className={`text-xl ${
+						node.isWritingMode ? "text-amber-500" : "text-blue-500"
+					}`}
+				/>
+				<span className="font-Dana text-slate-700 text-sm">
+					{node.displayName || node.name}
+				</span>
+			</button>
+		);
+	}
+
+	// اگر پوشه است
+	const hasChildren = node.children.length > 0 || node.decks.length > 0;
+
+	return (
+		<div className="w-full">
+			{/* Folder Row */}
+			<div
+				onClick={() => hasChildren && setIsOpen(!isOpen)}
+				className={`flex items-center gap-2 p-3 rounded-xl transition-all cursor-pointer select-none hover:bg-slate-50`}
+				style={{ paddingRight: `${level * 16 + 8}px` }}
+			>
+				<div className="text-slate-400">
+					{isOpen ? (
+						<BiChevronDown size={20} />
+					) : (
+						<BiChevronLeft size={20} />
+					)}
+				</div>
+
+				<BiFolder
+					className={`text-xl ${
+						node.isWritingMode ? "text-amber-500" : "text-blue-500"
+					}`}
+				/>
+
+				<span className="font-DanaMedium text-slate-700 text-sm flex-1 text-right">
+					{node.name}
+				</span>
+			</div>
+
+			{/* Sub-items */}
+			{isOpen && (
+				<div className="flex flex-col gap-1 mt-1 border-r-2 border-slate-100 mr-4 pr-1">
+					{/* Render Sub-Folders */}
+					{node.children.map((childNode) => (
+						<DeckTreeItem
+							key={childNode.id}
+							node={childNode}
+							onSelectDeck={onSelectDeck}
+							level={0} // Level reset because we utilize border indentation
+						/>
+					))}
+
+					{/* Render Decks inside this folder */}
+					{node.decks.map((deck) => (
+						<button
+							key={deck.id}
+							onClick={() => onSelectDeck(deck.id)}
+							className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-100 hover:border-violet-500 hover:bg-violet-50 transition-all group w-full text-right mb-1 mr-2"
+						>
+							<span className="w-1.5 h-1.5 rounded-full bg-slate-300 group-hover:bg-violet-500 transition-colors"></span>
+							<BiLayer className="text-slate-400 group-hover:text-violet-500" />
+							<span className="font-Dana text-slate-600 group-hover:text-violet-700 text-sm">
+								{deck.displayName}
+							</span>
+						</button>
+					))}
+				</div>
+			)}
+		</div>
+	);
+};
+
 function ReviewCard() {
 	const navigate = useNavigate();
 	const { encodedStageData } = useParams();
@@ -928,8 +1466,8 @@ function ReviewCard() {
 	const [stageData, setStageData] = useState(null);
 	const [currentCardIndex, setCurrentCardIndex] = useState(0);
 	const [isFlipped, setIsFlipped] = useState(false);
-	const [isModalOpen, setIsModalOpen] = useState(false); // Go To Modal
-	const [isEditModalOpen, setIsEditModalOpen] = useState(false); // New Edit Modal State
+	const [isModalOpen, setIsModalOpen] = useState(false);
+	const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 	const [isAdmin, setIsAdmin] = useState(false);
 	const [showMasteryConfirm, setShowMasteryConfirm] = useState(false);
 	const [isReversed, setIsReversed] = useState(false);
@@ -972,11 +1510,35 @@ function ReviewCard() {
 		if (stageData) fetchStages();
 	}, [stageData]);
 
+	// محاسبه بالاترین مرحله
+	const maxStage = useMemo(() => {
+		if (stages && stages.length > 0) {
+			return Math.max(...stages.map((s) => s.stage));
+		}
+		return 0;
+	}, [stages]);
+
+	// بررسی اینکه آیا در مرحله آخر هستیم
+	const isLastStage =
+		stageData && maxStage > 0 && stageData.stageNumber === maxStage;
+
 	const currentCard = stageData?.cards[currentCardIndex];
 	const isCurrentCardProcessed =
 		currentCard && processedCardIds.has(currentCard.id);
 
-	// --- Keyboard Shortcuts ---
+	const detectLanguage = useCallback((htmlContent) => {
+		if (!htmlContent) return "fa";
+		const tempDiv = document.createElement("div");
+		tempDiv.innerHTML = htmlContent;
+		const text = tempDiv.textContent || tempDiv.innerText || "";
+
+		const cleanText = text.trim();
+		if (cleanText.length > 0 && /^[a-zA-Z]/.test(cleanText)) {
+			return "en";
+		}
+		return "fa";
+	}, []);
+
 	useEffect(() => {
 		const handleKeyDown = (e) => {
 			if (modalsOpen) return;
@@ -1026,10 +1588,8 @@ function ReviewCard() {
 		}
 	};
 
-	// --- Handle Local Update (Instant Update Logic) ---
 	const handleCardUpdate = (updatedCardData) => {
 		if (!stageData || !stageData.cards) return;
-
 		const newCards = [...stageData.cards];
 		if (newCards[currentCardIndex]) {
 			newCards[currentCardIndex].card = updatedCardData;
@@ -1082,6 +1642,13 @@ function ReviewCard() {
 
 	const submitReview = async (action) => {
 		if (isCurrentCardProcessed) return;
+
+		// --- اصلاح منطق برای استیج آخر ---
+		if (action === "approve" && isLastStage) {
+			markCardAsProcessed(currentCard.id);
+			handleNextCard();
+			return;
+		}
 
 		try {
 			setIsLoading(true);
@@ -1144,6 +1711,14 @@ function ReviewCard() {
 	};
 
 	const handleMasteryConfirm = async () => {
+		// --- اصلاح منطق جام برای استیج آخر ---
+		if (isLastStage) {
+			setShowMasteryConfirm(false);
+			markCardAsProcessed(currentCard.id);
+			handleNextCard();
+			return;
+		}
+
 		const highest = Math.max(...stages.map((s) => s.stage));
 		await postData(`leitner/lightner-boxes/${stageData.stageId}/reviews/`, {
 			lightner_box_card_id: currentCard.id,
@@ -1177,16 +1752,84 @@ function ReviewCard() {
 
 	const handleTransferCard = async () => {
 		if (!selectedDeck) return;
+		setIsLoading(true);
+
 		try {
-			alert("کارت با موفقیت منتقل شد");
-			markCardAsProcessed(currentCard.id);
-			setShowDeckModal(false);
-			setSelectedDeck(null);
-			handleNextCard();
+			const formData = new FormData();
+			formData.append("deck", selectedDeck);
+			formData.append(
+				"front_grammar",
+				currentCard.card.front_grammar || "."
+			);
+			formData.append(
+				"back_grammar",
+				currentCard.card.back_grammar || "."
+			);
+
+			if (currentCard.card.front_photo) {
+				const file = await urlToFile(
+					currentCard.card.front_photo,
+					"front.jpg",
+					"image/jpeg"
+				);
+				if (file) formData.append("front_photo", file);
+			}
+			if (currentCard.card.back_photo) {
+				const file = await urlToFile(
+					currentCard.card.back_photo,
+					"back.jpg",
+					"image/jpeg"
+				);
+				if (file) formData.append("back_photo", file);
+			}
+			if (currentCard.card.front_voice) {
+				const file = await urlToFile(
+					currentCard.card.front_voice,
+					"front.wav",
+					"audio/wav"
+				);
+				if (file) formData.append("front_voice", file);
+			}
+			if (currentCard.card.back_voice) {
+				const file = await urlToFile(
+					currentCard.card.back_voice,
+					"back.wav",
+					"audio/wav"
+				);
+				if (file) formData.append("back_voice", file);
+			}
+
+			const response = await axios.post(
+				`https://apiweb.flashcardleitner.com/api/leitner/decks/${selectedDeck}/cards/`,
+				formData,
+				{
+					headers: {
+						Authorization: `Bearer ${localStorage.getItem(
+							"authToken"
+						)}`,
+						"Content-Type": "multipart/form-data",
+					},
+				}
+			);
+
+			if (response.status === 200 || response.status === 201) {
+				alert("کارت با موفقیت کپی شد");
+				markCardAsProcessed(currentCard.id);
+				setShowDeckModal(false);
+				setSelectedDeck(null);
+				handleNextCard();
+			} else {
+				throw new Error("Failed to transfer");
+			}
 		} catch (e) {
-			alert("Error");
+			console.error("Transfer Error:", e);
+			alert("خطا در انتقال کارت. لطفا مجددا تلاش کنید.");
+		} finally {
+			setIsLoading(false);
 		}
 	};
+
+	const deckTree = useMemo(() => buildDeckTree(decks), [decks]);
 
 	const convertToHttps = (url) =>
 		url ? url.replace("http://", "https://") : url;
@@ -1202,10 +1845,8 @@ function ReviewCard() {
 
 	return (
 		<div className="h-screen bg-slate-50 flex flex-col overflow-hidden font-Dana text-slate-800">
-			{/* --- HEADER --- */}
 			<header className="flex-none bg-white border-b border-slate-200 px-4 py-3 z-10 shadow-sm">
 				<div className="flex flex-col md:flex-row md:relative items-center justify-between gap-3 md:gap-0 mb-2 md:h-12">
-					{/* Action Buttons */}
 					<div className="flex items-center gap-2 z-20 order-1 md:order-1 justify-center w-full md:w-auto">
 						<button
 							onClick={handlePreviousCard}
@@ -1219,8 +1860,6 @@ function ReviewCard() {
 						>
 							<BiChevronRight size={20} />
 						</button>
-
-						{/* Edit Button Opens Modal */}
 						<button
 							onClick={() => setIsEditModalOpen(true)}
 							className="p-2 bg-white text-emerald-600 border border-emerald-200 rounded-lg hover:bg-emerald-50 transition-colors shadow-sm"
@@ -1228,7 +1867,6 @@ function ReviewCard() {
 						>
 							<BiEdit size={18} />
 						</button>
-
 						<button
 							onClick={() => setShowDeckModal(true)}
 							className="p-2 bg-white text-violet-600 border border-violet-200 rounded-lg hover:bg-violet-50 transition-colors shadow-sm"
@@ -1254,7 +1892,6 @@ function ReviewCard() {
 						)}
 					</div>
 
-					{/* TTS Buttons */}
 					<div className="order-2 md:order-2 w-full md:w-auto flex justify-center md:absolute md:left-1/2 md:top-1/2 md:transform md:-translate-x-1/2 md:-translate-y-1/2 z-10">
 						<AmericanBritishTTS
 							frontText={currentCard.card.front_grammar}
@@ -1277,6 +1914,7 @@ function ReviewCard() {
 				/>
 			</header>
 
+			{/* ... بقیه قسمت‌های رندر و مودال‌ها بدون تغییر ... */}
 			{/* --- MAIN CARD AREA --- */}
 			<main className="flex-1 w-full p-4 flex flex-col items-center justify-center overflow-hidden relative">
 				<div className="w-full max-w-[95%] xl:max-w-[1400px] h-full card-perspective relative">
@@ -1308,6 +1946,10 @@ function ReviewCard() {
 								faceContent.image || faceContent.audio
 							);
 
+							// تشخیص زبان برای تنظیم فونت
+							const lang = detectLanguage(faceContent.text);
+							const isEnglish = lang === "en";
+
 							return (
 								<div
 									key={faceIndex}
@@ -1321,19 +1963,24 @@ function ReviewCard() {
 									}}
 								>
 									{hasMedia && (
-										<div className="w-full md:w-[40%] h-[35%] md:h-full bg-slate-50 border-b md:border-b-0 md:border-l border-slate-200 flex flex-col items-center justify-center p-4 relative group">
+										<div
+											className="w-full md:w-[40%] h-[50%] md:h-full bg-slate-50 border-b md:border-b-0 md:border-l border-slate-200 flex flex-col items-center justify-center p-4 relative group"
+											onClick={(e) => e.stopPropagation()}
+										>
 											{faceContent.image ? (
-												<div className="w-full h-full flex flex-col items-center justify-center gap-3 overflow-hidden">
-													<img
-														src={convertToHttps(
-															faceContent.image
-														)}
-														alt="Visual"
-														className="w-full h-full object-contain drop-shadow-sm transition-transform duration-500 hover:scale-110"
-													/>
+												<div className="w-full h-full flex flex-col items-center justify-center gap-3 overflow-hidden p-2">
+													<div className="flex-1 w-full min-h-0 relative">
+														<EnhancedImageViewer
+															imageUrl={convertToHttps(
+																faceContent.image
+															)}
+															altText="Visual Aid"
+															flipImage={false}
+														/>
+													</div>
 													{faceContent.audio && (
-														<div className="bg-white p-1 rounded-full shadow-sm border border-slate-200 absolute bottom-4 right-4 md:static md:mt-2 z-10">
-															<AudioPlayer
+														<div className="flex-shrink-0 w-full flex justify-center pb-2">
+															<EnhancedAudioPlayer
 																audioUrl={convertToHttps(
 																	faceContent.audio
 																)}
@@ -1342,14 +1989,18 @@ function ReviewCard() {
 													)}
 												</div>
 											) : (
-												<div className="w-full h-full flex flex-col items-center justify-center text-slate-300 gap-3">
-													{faceContent.audio && (
-														<div className="mt-2">
-															<AudioPlayer
+												<div className="w-full h-full flex flex-col items-center justify-center gap-3">
+													{faceContent.audio ? (
+														<div className="scale-110">
+															<EnhancedAudioPlayer
 																audioUrl={convertToHttps(
 																	faceContent.audio
 																)}
 															/>
+														</div>
+													) : (
+														<div className="text-slate-300 text-sm">
+															بدون رسانه
 														</div>
 													)}
 												</div>
@@ -1357,18 +2008,28 @@ function ReviewCard() {
 										</div>
 									)}
 
+									{/* --- Text Section --- */}
 									<div
 										className={`relative ${
 											hasMedia
-												? "w-full md:w-[60%] h-[65%] md:h-full"
+												? "w-full md:w-[60%] h-[50%] md:h-full"
 												: "w-full h-full"
 										}`}
 									>
 										<div className="absolute inset-0 w-full h-full overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent">
 											<div className="min-h-full w-full flex flex-col justify-center p-6 md:p-10">
 												<div
-													className="text-slate-800 text-xl md:text-2xl lg:text-4xl font-Dana leading-loose text-center w-full text-start ql-content"
-													dir="auto"
+													// استفاده از MorabbaLight برای انگلیسی
+													className={`text-slate-800 text-xl md:text-2xl lg:text-4xl leading-loose w-full ql-content ${
+														isEnglish
+															? "font-MorabbaLight text-left"
+															: "font-Dana text-right"
+													}`}
+													dir={
+														isEnglish
+															? "ltr"
+															: "rtl"
+													}
 													dangerouslySetInnerHTML={{
 														__html:
 															faceContent.text ||
@@ -1492,7 +2153,7 @@ function ReviewCard() {
 				)}
 			</footer>
 
-			{/* --- MODALS --- */}
+			{/* --- MODALS (No Change) --- */}
 			<StorageLoadingModal
 				isOpen={showStorageModal}
 				currentCard={storageProgress.current}
@@ -1508,7 +2169,6 @@ function ReviewCard() {
 						<div className="flex-1 overflow-y-auto p-2 space-y-2">
 							{stages.map((s) => {
 								const intervalDays = s.interval.split(" ")[0];
-
 								return (
 									<button
 										key={s.stage}
@@ -1524,7 +2184,6 @@ function ReviewCard() {
 												{getDisplayStageName(s.stage)}
 											</span>
 										</div>
-
 										{s.stage > 2 && (
 											<span className="text-sm text-slate-500 font-Dana">
 												{intervalDays === "00:00:00"
@@ -1573,56 +2232,88 @@ function ReviewCard() {
 
 			{showDeckModal && (
 				<div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 font-Dana">
-					<div className="bg-white rounded-2xl w-full max-w-md shadow-2xl flex flex-col max-h-[80vh]">
-						<div className="p-4 border-b border-slate-100 font-DanaDemiBold text-center text-slate-700">
-							انتخاب فصل مقصد
-						</div>
-						<div className="flex-1 overflow-y-auto p-2 space-y-2">
-							{decks.map((d, i) => (
-								<button
-									key={d.id}
-									onClick={() => setSelectedDeck(d.id)}
-									className={`w-full p-3 flex items-center gap-3 rounded-xl border transition-all ${
-										selectedDeck === d.id
-											? "bg-violet-50 border-violet-500"
-											: "bg-white border-slate-100 hover:bg-slate-50"
-									}`}
-								>
-									<span
-										className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-DanaMedium ${
-											selectedDeck === d.id
-												? "bg-violet-500 text-white"
-												: "bg-slate-200 text-slate-600"
-										}`}
-									>
-										{i + 1}
-									</span>
-									<span className="text-slate-700 font-DanaMedium">
-										{d.name}
-									</span>
-								</button>
-							))}
-						</div>
-						<div className="p-4 border-t border-slate-100 flex gap-3 font-DanaMedium">
+					<div className="bg-white rounded-2xl w-full max-w-md shadow-2xl flex flex-col max-h-[85vh] animate-slideUp">
+						{/* Header */}
+						<div className="p-4 border-b border-slate-100 flex justify-between items-center bg-gray-50 rounded-t-2xl">
+							<span className="font-DanaDemiBold text-slate-700">
+								انتخاب فصل مقصد
+							</span>
 							<button
 								onClick={() => setShowDeckModal(false)}
-								className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl hover:bg-slate-200 transition-colors"
+								className="p-1 hover:bg-gray-200 rounded-full text-slate-500 transition-colors"
+							>
+								<MdClose size={20} />
+							</button>
+						</div>
+
+						{/* Tree View Content */}
+						<div
+							className="flex-1 overflow-y-auto p-2 scrollbar-thin scrollbar-thumb-slate-200"
+							dir="rtl"
+						>
+							{isLoading ? (
+								<div className="flex flex-col items-center justify-center py-10 gap-3 text-slate-400">
+									<div className="w-6 h-6 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin"></div>
+									<span className="text-xs">
+										در حال بارگذاری...
+									</span>
+								</div>
+							) : decks.length === 0 ? (
+								<div className="flex flex-col items-center justify-center py-10 text-slate-400 gap-2">
+									<BiLayer size={40} className="opacity-50" />
+									<span className="text-sm">
+										هیچ دسته‌ای یافت نشد
+									</span>
+								</div>
+							) : (
+								<div className="flex flex-col gap-1">
+									{deckTree.map((node) => (
+										<DeckTreeItem
+											key={node.id}
+											node={node}
+											onSelectDeck={(deckId) => {
+												setSelectedDeck(deckId);
+												// بلافاصله عملیات انتقال را انجام می‌دهد (مشابه اپ)
+												// یا می‌توانید این را در دکمه جداگانه نگه دارید،
+												// اما در کد زیر با انتخاب دکمه انتقال فعال می‌شود.
+											}}
+											selectedDeckId={selectedDeck}
+										/>
+									))}
+								</div>
+							)}
+						</div>
+
+						{/* Footer Actions */}
+						<div className="p-4 border-t border-slate-100 bg-gray-50 rounded-b-2xl flex gap-3 font-DanaMedium">
+							<button
+								onClick={() => {
+									setShowDeckModal(false);
+									setSelectedDeck(null);
+								}}
+								className="flex-1 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition-colors"
 							>
 								لغو
 							</button>
 							<button
 								onClick={handleTransferCard}
 								disabled={!selectedDeck}
-								className="flex-1 py-3 bg-violet-600 text-white rounded-xl hover:bg-violet-700 shadow-md disabled:opacity-50 disabled:shadow-none transition-all"
+								className="flex-1 py-2.5 bg-violet-600 text-white rounded-xl hover:bg-violet-700 shadow-md disabled:opacity-50 disabled:shadow-none transition-all flex items-center justify-center gap-2"
 							>
-								انتقال
+								{isLoading ? (
+									<div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+								) : (
+									<>
+										<BiTransfer />
+										<span>انتقال</span>
+									</>
+								)}
 							</button>
 						</div>
 					</div>
 				</div>
 			)}
 
-			{/* --- NEW EDIT MODAL --- */}
 			<EditModal
 				isOpen={isEditModalOpen}
 				onClose={() => setIsEditModalOpen(false)}
@@ -1651,11 +2342,22 @@ function ReviewCard() {
 						opacity: 1;
 					}
 				}
+				@keyframes fadeIn {
+					from {
+						opacity: 0;
+					}
+					to {
+						opacity: 1;
+					}
+				}
 				.animate-slideUp {
 					animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 				}
+				.animate-fadeIn {
+					animation: fadeIn 0.3s ease-out;
+				}
 
-				/* Quill Content Styles (Restoring Headings & Highlights) */
+				/* Quill Content Styles */
 				.ql-content h1 {
 					font-size: 2em;
 					font-weight: bold;
@@ -1689,7 +2391,6 @@ function ReviewCard() {
 					text-decoration: underline;
 				}
 
-				/* Custom Scrollbar */
 				::-webkit-scrollbar {
 					width: 5px;
 				}
