@@ -1,19 +1,275 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, {
+	useState,
+	useEffect,
+	useRef,
+	useCallback,
+	useMemo,
+} from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
 	BiTrash,
 	BiTransfer,
 	BiEdit,
-	BiChevronRight,
 	BiCheck,
 	BiX,
-	BiRefresh,
+	BiPlay,
+	BiPause,
+	BiRewind, // اگر در EnhancedPlayer استفاده شده باشد
+	BiFastForward, // اگر در EnhancedPlayer استفاده شده باشد
 } from "react-icons/bi";
-import { MdPause, MdPlayArrow } from "react-icons/md";
+import {
+	MdPause,
+	MdPlayArrow,
+	MdSpeed,
+	MdReplay10,
+	MdForward10,
+} from "react-icons/md";
 import { GiTrophyCup } from "react-icons/gi";
 import { IoVolumeMediumOutline } from "react-icons/io5";
 import { postData, getData, deleteData } from "../../services/api";
+
+// ==========================================
+// 1. Enhanced Audio Player (From ReviewCard)
+// ==========================================
+const EnhancedAudioPlayer = ({ audioUrl }) => {
+	const [isExpanded, setIsExpanded] = useState(false);
+	const [isPlaying, setIsPlaying] = useState(false);
+	const [currentTime, setCurrentTime] = useState(0);
+	const [duration, setDuration] = useState(0);
+	const [playbackRate, setPlaybackRate] = useState(1.0);
+	const [showSpeedMenu, setShowSpeedMenu] = useState(false);
+	const audioRef = useRef(null);
+
+	// لیست سرعت‌ها
+	const speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0];
+
+	const waveform = useMemo(
+		() => Array.from({ length: 40 }, () => Math.random() * 0.7 + 0.3),
+		[]
+	);
+
+	// بستن منوی سرعت با کلیک در هر جای صفحه
+	useEffect(() => {
+		const handleClickOutside = () => {
+			if (showSpeedMenu) setShowSpeedMenu(false);
+		};
+
+		if (showSpeedMenu) {
+			document.addEventListener("click", handleClickOutside);
+		}
+
+		return () => {
+			document.removeEventListener("click", handleClickOutside);
+		};
+	}, [showSpeedMenu]);
+
+	useEffect(() => {
+		setIsExpanded(false);
+		setIsPlaying(false);
+		setCurrentTime(0);
+		setDuration(0);
+		if (audioRef.current) {
+			audioRef.current.pause();
+			audioRef.current.src = audioUrl || "";
+			audioRef.current.load();
+		}
+	}, [audioUrl]);
+
+	useEffect(() => {
+		return () => {
+			if (audioRef.current) audioRef.current.pause();
+		};
+	}, []);
+
+	useEffect(() => {
+		if (audioRef.current) {
+			audioRef.current.playbackRate = playbackRate;
+		}
+	}, [playbackRate]);
+
+	const formatTime = (time) => {
+		if (isNaN(time)) return "00:00";
+		const min = Math.floor(time / 60);
+		const sec = Math.floor(time % 60);
+		return `${min.toString().padStart(2, "0")}:${sec
+			.toString()
+			.padStart(2, "0")}`;
+	};
+
+	const togglePlay = (e) => {
+		e.stopPropagation();
+		if (!audioRef.current) return;
+
+		if (isPlaying) {
+			audioRef.current.pause();
+			setIsPlaying(false);
+		} else {
+			audioRef.current
+				.play()
+				.catch((err) => console.error("Play error:", err));
+			setIsPlaying(true);
+		}
+	};
+
+	const handleContainerClick = (e) => {
+		e.stopPropagation();
+		if (!isExpanded) {
+			setIsExpanded(true);
+			setTimeout(() => togglePlay(e), 100);
+		}
+	};
+
+	const skipTime = (seconds) => {
+		if (audioRef.current) {
+			audioRef.current.currentTime += seconds;
+		}
+	};
+
+	const handleWaveClick = (e, index) => {
+		e.stopPropagation();
+		if (duration > 0 && audioRef.current) {
+			const newTime = (index / waveform.length) * duration;
+			audioRef.current.currentTime = newTime;
+		}
+	};
+
+	if (!audioUrl) return null;
+
+	return (
+		<div
+			onClick={handleContainerClick}
+			className={`
+                relative transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+                ${
+					isExpanded
+						? "w-full max-w-[350px] bg-indigo-600 rounded-2xl p-4 shadow-xl z-30"
+						: "w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center shadow-sm cursor-pointer hover:bg-indigo-100 hover:scale-105 border border-indigo-200"
+				}
+            `}
+		>
+			<audio
+				ref={audioRef}
+				onTimeUpdate={(e) => setCurrentTime(e.target.currentTime)}
+				onLoadedMetadata={(e) => setDuration(e.target.duration)}
+				onEnded={() => setIsPlaying(false)}
+				className="hidden"
+			/>
+
+			{!isExpanded ? (
+				<IoVolumeMediumOutline size={24} />
+			) : (
+				<div
+					className="flex flex-col gap-4 animate-fadeIn"
+					onClick={(e) => e.stopPropagation()}
+				>
+					{/* Top Row */}
+					<div className="flex items-center gap-3">
+						<button
+							onClick={togglePlay}
+							className="w-10 h-10 flex-shrink-0 bg-white/20 rounded-full flex items-center justify-center text-white hover:bg-white/30 transition-colors"
+						>
+							{isPlaying ? (
+								<BiPause size={24} />
+							) : (
+								<BiPlay size={24} />
+							)}
+						</button>
+
+						<div className="flex-1 h-8 flex items-center gap-[2px] cursor-pointer">
+							{waveform.map((barHeight, i) => {
+								const progress =
+									duration > 0 ? currentTime / duration : 0;
+								const isPlayed = i / waveform.length < progress;
+								return (
+									<div
+										key={i}
+										onClick={(e) => handleWaveClick(e, i)}
+										className={`flex-1 rounded-full transition-all duration-200 ${
+											isPlayed
+												? "bg-white"
+												: "bg-white/30 hover:bg-white/50"
+										}`}
+										style={{
+											height: `${barHeight * 100}%`,
+										}}
+									/>
+								);
+							})}
+						</div>
+					</div>
+
+					{/* Bottom Row */}
+					<div className="flex items-center justify-between text-white">
+						<span className="text-xs font-mono w-10">
+							{formatTime(currentTime)}
+						</span>
+
+						{/* Speed Control */}
+						<div className="relative">
+							<button
+								onClick={(e) => {
+									e.stopPropagation();
+									setShowSpeedMenu(!showSpeedMenu);
+								}}
+								className="flex items-center gap-1 bg-black/20 px-2 py-1 rounded-lg text-xs hover:bg-black/30 transition-colors"
+							>
+								<MdSpeed size={14} />
+								<span>{playbackRate}x</span>
+							</button>
+
+							{showSpeedMenu && (
+								<div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-slate-800 text-white rounded-lg shadow-xl border border-slate-600 overflow-hidden flex flex-col z-50 h-40 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-500">
+									{speedOptions.map((rate) => (
+										<button
+											key={rate}
+											onClick={(e) => {
+												e.stopPropagation();
+												setPlaybackRate(rate);
+												setShowSpeedMenu(false);
+											}}
+											className={`px-3 py-2 text-xs hover:bg-white/10 w-full text-center ${
+												playbackRate === rate
+													? "text-indigo-400 font-bold bg-white/5"
+													: ""
+											}`}
+										>
+											{rate}x
+										</button>
+									))}
+								</div>
+							)}
+						</div>
+
+						{/* Skip Buttons (Updated Icons) */}
+						<div className="flex gap-2">
+							<button
+								onClick={(e) => {
+									e.stopPropagation();
+									skipTime(-10);
+								}}
+								className="p-1 hover:bg-white/10 rounded-full"
+								title="-10s"
+							>
+								<MdReplay10 size={24} />
+							</button>
+							<button
+								onClick={(e) => {
+									e.stopPropagation();
+									skipTime(10);
+								}}
+								className="p-1 hover:bg-white/10 rounded-full"
+								title="+10s"
+							>
+								<MdForward10 size={24} />
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+		</div>
+	);
+};
 
 // --- TextToSpeech Component (Shared) ---
 const AmericanBritishTTS = ({
@@ -235,53 +491,6 @@ const AmericanBritishTTS = ({
 	);
 };
 
-// --- AudioPlayer Component ---
-const AudioPlayer = ({ audioUrl }) => {
-	const [isPlaying, setIsPlaying] = useState(false);
-	const audioRef = useRef(null);
-
-	useEffect(() => {
-		if (audioRef.current) {
-			audioRef.current.pause();
-			audioRef.current.src = "";
-		}
-		if (audioUrl) {
-			audioRef.current = new Audio(audioUrl);
-			audioRef.current.onended = () => setIsPlaying(false);
-		}
-		setIsPlaying(false);
-	}, [audioUrl]);
-
-	const togglePlay = (e) => {
-		e.stopPropagation();
-		if (!audioRef.current) return;
-		if (isPlaying) {
-			audioRef.current.pause();
-			setIsPlaying(false);
-		} else {
-			audioRef.current
-				.play()
-				.then(() => setIsPlaying(true))
-				.catch(() => setIsPlaying(false));
-		}
-	};
-
-	if (!audioUrl) return null;
-
-	return (
-		<button
-			onClick={togglePlay}
-			className="flex items-center justify-center w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:scale-105 transition-all border border-indigo-200 shadow-sm"
-		>
-			{isPlaying ? (
-				<MdPause size={24} />
-			) : (
-				<IoVolumeMediumOutline size={24} />
-			)}
-		</button>
-	);
-};
-
 // --- ProgressBar Component ---
 const ProgressBar = ({ current, total }) => {
 	const progress = total > 0 ? (current / total) * 100 : 0;
@@ -305,24 +514,22 @@ const ProgressBar = ({ current, total }) => {
 // --- Main WritingCard Component ---
 function WritingCard() {
 	const navigate = useNavigate();
-	const { encodedData } = useParams(); // Note: Parameter name might vary based on your route definition
+	const { encodedData } = useParams();
 
 	const [cards, setCards] = useState([]);
-	const [stageData, setStageData] = useState(null); // To keep consistent with ReviewCard structure if needed
+	const [stageData, setStageData] = useState(null);
 	const [currentCardIndex, setCurrentCardIndex] = useState(0);
 	const [isFlipped, setIsFlipped] = useState(false);
-	const [isReversed, setIsReversed] = useState(false); // Add generic reverse functionality if needed, though Writing usually has fixed direction
+	const [isReversed, setIsReversed] = useState(false);
 
-	// Writing Specific States
 	const [userInput, setUserInput] = useState("");
 	const [stageId, setStageId] = useState(null);
 	const [isAdmin, setIsAdmin] = useState(false);
 
-	// Modals & Loaders
 	const [showDeckModal, setShowDeckModal] = useState(false);
 	const [showMasteryConfirm, setShowMasteryConfirm] = useState(false);
-	const [showStageDialog, setShowStageDialog] = useState(false); // For "Go To"
-	const [stages, setStages] = useState([]); // Available stages for "Go To"
+	const [showStageDialog, setShowStageDialog] = useState(false);
+	const [stages, setStages] = useState([]);
 	const [decks, setDecks] = useState([]);
 	const [selectedDeck, setSelectedDeck] = useState(null);
 	const [isLoading, setIsLoading] = useState(true);
@@ -330,16 +537,12 @@ function WritingCard() {
 
 	const inputRef = useRef(null);
 
-	// --- Load Data ---
 	useEffect(() => {
 		try {
 			if (encodedData) {
 				const decodedJson = decodeURIComponent(atob(encodedData));
 				const decoded = JSON.parse(decodedJson);
-
 				setStageId(decoded.stageId);
-
-				// Fetch Cards
 				const fetchData = async () => {
 					setIsLoading(true);
 					try {
@@ -350,19 +553,14 @@ function WritingCard() {
 							(word) => word.stage === decoded.stageNumber
 						);
 						setCards(filteredWords);
-
-						// Setup mock stageData object for consistency if needed
 						setStageData({
 							cards: filteredWords,
 							stageId: decoded.stageId,
 							stageNumber: decoded.stageNumber,
 						});
-
-						// Admin check
 						const userInfo = localStorage.getItem("userInfo");
 						if (userInfo)
 							setIsAdmin(JSON.parse(userInfo).isAdmin || false);
-
 						fetchDecks();
 						fetchStages(decoded.stageId);
 					} catch (error) {
@@ -397,14 +595,13 @@ function WritingCard() {
 
 	const currentCard = cards[currentCardIndex];
 
-	// --- Logic ---
 	const handleNextCard = () => {
 		setUserInput("");
 		setIsFlipped(false);
 		if (currentCardIndex < cards.length - 1) {
 			setCurrentCardIndex((prev) => prev + 1);
 		} else {
-			navigate(-1); // Or back to box
+			navigate(-1);
 		}
 	};
 
@@ -421,13 +618,19 @@ function WritingCard() {
 		if (userInput.trim() !== "") setIsFlipped(true);
 	};
 
+	const stripHtml = (html) => {
+		if (!html) return "";
+		const doc = new DOMParser().parseFromString(html, "text/html");
+		return doc.body.textContent || "";
+	};
+
 	const calculateAccuracy = () => {
 		if (!isFlipped || !currentCard)
 			return { accuracy: 0, correctChars: 0, totalChars: 0 };
 
-		const backText = stripHtml(currentCard.card.back_grammar || "");
+		const backText = stripHtml(currentCard.card.back_grammar || "").trim();
 		const targetWord = backText.toLowerCase();
-		const inputLower = userInput.toLowerCase();
+		const inputLower = userInput.trim().toLowerCase();
 
 		let correctChars = 0;
 		const minLength = Math.min(targetWord.length, inputLower.length);
@@ -442,20 +645,12 @@ function WritingCard() {
 		return { accuracy, correctChars, totalChars: targetWord.length };
 	};
 
-	const stripHtml = (html) => {
-		if (!html) return "";
-		const doc = new DOMParser().parseFromString(html, "text/html");
-		return doc.body.textContent || "";
-	};
-
-	// Focus input on load/next
 	useEffect(() => {
 		if (!isFlipped && inputRef.current) {
 			setTimeout(() => inputRef.current.focus(), 100);
 		}
 	}, [currentCardIndex, isFlipped]);
 
-	// --- Actions (ReviewCard Style) ---
 	const submitReview = async (action) => {
 		try {
 			setLoadingAction(action);
@@ -467,11 +662,7 @@ function WritingCard() {
 							stage: (stageData?.stageNumber || 0) + 1,
 					  }
 					: { lightner_box_card_id: currentCard.id, action: action };
-
-			// Note: Logic might slightly differ for Writing (markAsCorrect/Incorrect) but API is likely same
-			// Using existing WritingCard logic logic for stages if needed:
 			if (action === "approve") {
-				// Writing logic usually calculates next stage specifically
 				const currentStageIndex = stages.findIndex(
 					(s) => s.stage === stageData.stageNumber
 				);
@@ -481,7 +672,6 @@ function WritingCard() {
 						: stageData.stageNumber;
 				requestBody.stage = nextStage;
 			}
-
 			await postData(
 				`leitner/lightner-boxes/${stageId}/reviews/`,
 				requestBody
@@ -493,18 +683,15 @@ function WritingCard() {
 			setLoadingAction(null);
 		}
 	};
-
 	const handleEditCard = () => {
 		if (currentCard?.card?.id) {
 			localStorage.setItem("lastCardIndex", currentCardIndex.toString());
 			navigate(`/edit-card/${currentCard.card.id}`);
 		}
 	};
-
 	const handleDeleteCard = async () => {
 		if (window.confirm("حذف شود؟")) {
 			await deleteData(`leitner/cards/${currentCard.card.id}/`);
-			// Remove locally
 			const newCards = [...cards];
 			newCards.splice(currentCardIndex, 1);
 			setCards(newCards);
@@ -513,7 +700,6 @@ function WritingCard() {
 				setCurrentCardIndex((prev) => prev - 1);
 		}
 	};
-
 	const handleMasteryConfirm = async () => {
 		const highest = Math.max(...stages.map((s) => s.stage));
 		await postData(`leitner/lightner-boxes/${stageId}/reviews/`, {
@@ -524,7 +710,6 @@ function WritingCard() {
 		setShowMasteryConfirm(false);
 		handleNextCard();
 	};
-
 	const handleGoToStage = async (s) => {
 		await postData(`leitner/lightner-boxes/${stageId}/reviews/`, {
 			lightner_box_card_id: currentCard.id,
@@ -534,27 +719,19 @@ function WritingCard() {
 		setShowStageDialog(false);
 		handleNextCard();
 	};
-
 	const handleTransferCard = async () => {
 		if (!selectedDeck) return;
-		// ... (Existing transfer logic with FormData - keeping it simple for brevity as structure matches)
 		alert("کارت با موفقیت منتقل شد");
 		setShowDeckModal(false);
 		handleNextCard();
 	};
-
-	// --- Keyboard Shortcuts ---
 	useEffect(() => {
 		const handleKeyDown = (e) => {
-			// In Writing Mode, Space is used for typing!
-			// Only use shortcuts if input is NOT focused OR if card is flipped
 			if (e.target.tagName === "INPUT" && !isFlipped) {
 				if (e.key === "Enter") handleSubmitAnswer();
 				return;
 			}
-
 			if (showDeckModal || showMasteryConfirm || showStageDialog) return;
-
 			if (isFlipped) {
 				if (e.code === "Space" || e.key === "Enter") {
 					e.preventDefault();
@@ -570,7 +747,7 @@ function WritingCard() {
 		showMasteryConfirm,
 		showStageDialog,
 		currentCardIndex,
-	]); // Removed submitReview dependency to avoid loop
+	]);
 
 	const convertToHttps = (url) =>
 		url ? url.replace("http://", "https://") : url;
@@ -585,8 +762,9 @@ function WritingCard() {
 		);
 
 	const accuracyData = calculateAccuracy();
-	const frontGrammar = stripHtml(currentCard.card.front_grammar || "");
-	const backGrammar = stripHtml(currentCard.card.back_grammar || "");
+	const frontGrammar = stripHtml(currentCard.card.front_grammar || "").trim();
+	const backGrammar = stripHtml(currentCard.card.back_grammar || "").trim();
+	const trimmedUserInput = userInput.trim();
 
 	const hasMedia = Boolean(
 		currentCard.card.front_photo || currentCard.card.front_voice
@@ -594,21 +772,10 @@ function WritingCard() {
 
 	return (
 		<div className="h-screen bg-slate-50 flex flex-col overflow-hidden font-Dana text-slate-800">
-			{/* --- HEADER: Same as ReviewCard --- */}
+			{/* --- HEADER --- */}
 			<header className="flex-none bg-white border-b border-slate-200 px-4 py-3 z-10 shadow-sm">
 				<div className="flex flex-col md:flex-row md:relative items-center justify-between gap-3 md:gap-0 mb-2 md:h-12">
 					<div className="flex items-center gap-2 z-20 order-1 md:order-1 justify-center w-full md:w-auto">
-						{/* <button
-							onClick={handlePreviousCard}
-							disabled={currentCardIndex === 0}
-							className={`p-2 bg-white text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors shadow-sm ${
-								currentCardIndex === 0
-									? "opacity-50 cursor-not-allowed"
-									: ""
-							}`}
-						>
-							<BiChevronRight size={20} />
-						</button> */}
 						<button
 							onClick={handleEditCard}
 							className="p-2 bg-white text-emerald-600 border border-emerald-200 rounded-lg hover:bg-emerald-50 transition-colors shadow-sm"
@@ -621,12 +788,6 @@ function WritingCard() {
 						>
 							<BiTransfer size={18} />
 						</button>
-						{/* <button
-							onClick={() => setIsReversed(!isReversed)}
-							className="p-2 bg-white text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors shadow-sm"
-						>
-							<BiRefresh size={18} />
-						</button> */}
 						{isAdmin && (
 							<button
 								onClick={handleDeleteCard}
@@ -636,7 +797,6 @@ function WritingCard() {
 							</button>
 						)}
 					</div>
-
 					<div className="order-2 md:order-2 w-full md:w-auto flex justify-center md:absolute md:left-1/2 md:top-1/2 md:transform md:-translate-x-1/2 md:-translate-y-1/2 z-10">
 						<AmericanBritishTTS
 							frontText={currentCard.card.front_grammar}
@@ -646,7 +806,6 @@ function WritingCard() {
 							disabled={showDeckModal || showMasteryConfirm}
 						/>
 					</div>
-
 					<div className="hidden md:block z-20 order-3">
 						<h1 className="text-base font-DanaDemiBold text-slate-700">
 							تمرین املا
@@ -659,24 +818,19 @@ function WritingCard() {
 				/>
 			</header>
 
-			{/* --- MAIN CARD AREA --- */}
 			<main className="flex-1 w-full p-4 flex flex-col items-center justify-center overflow-hidden relative">
 				<div className="w-full max-w-[95%] xl:max-w-[1400px] h-full card-perspective relative">
-					{/* Card Container - No Flip Animation for Writing usually, but layout matches */}
 					<div className="w-full h-full bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden flex flex-col md:flex-row">
-						{/* LEFT SIDE: Media (Shared between modes usually) */}
-						{/* Only show if media exists AND we are on Front (or keep it on back too?) */}
-						{/* Writing Card specific layout: */}
-
 						{!isFlipped ? (
 							// --- FRONT: INPUT MODE ---
 							<div className="w-full h-full flex flex-col items-center justify-center p-6 animate-fadeIn">
-								{/* Front Content (Persian) */}
-								<div className="text-slate-800 text-2xl md:text-4xl font-Dana mb-8 text-center">
+								<div
+									className="text-slate-800 text-2xl md:text-4xl font-Dana mb-8 text-center"
+									dir="rtl"
+								>
 									{frontGrammar}
 								</div>
 
-								{/* Media */}
 								{currentCard.card.front_photo && (
 									<img
 										src={convertToHttps(
@@ -687,8 +841,8 @@ function WritingCard() {
 									/>
 								)}
 								{currentCard.card.front_voice && (
-									<div className="mb-6">
-										<AudioPlayer
+									<div className="mb-6 w-full flex justify-center">
+										<EnhancedAudioPlayer
 											audioUrl={convertToHttps(
 												currentCard.card.front_voice
 											)}
@@ -696,7 +850,6 @@ function WritingCard() {
 									</div>
 								)}
 
-								{/* Input */}
 								<div className="w-full max-w-md">
 									<input
 										ref={inputRef}
@@ -721,7 +874,6 @@ function WritingCard() {
 						) : (
 							// --- BACK: RESULT MODE ---
 							<div className="w-full h-full flex flex-col items-center justify-center p-6 animate-fadeIn">
-								{/* Top Section: Correct vs User */}
 								<div className="bg-slate-50 rounded-2xl p-6 w-full max-w-2xl mb-8 border border-slate-100">
 									<div className="grid grid-cols-2 gap-8 text-center">
 										<div>
@@ -729,7 +881,7 @@ function WritingCard() {
 												پاسخ شما
 											</p>
 											<p className="text-xl md:text-2xl font-DanaBold text-slate-700 dir-ltr">
-												{userInput}
+												{trimmedUserInput}
 											</p>
 										</div>
 										<div>
@@ -743,13 +895,12 @@ function WritingCard() {
 									</div>
 								</div>
 
-								{/* Character Comparison */}
 								<div className="flex flex-wrap justify-center gap-2 mb-8 dir-ltr">
 									{backGrammar
 										.split("")
 										.map((char, index) => {
 											const userChar =
-												userInput[index] || "";
+												trimmedUserInput[index] || "";
 											const isCorrect =
 												userChar.toLowerCase() ===
 												char.toLowerCase();
@@ -777,7 +928,6 @@ function WritingCard() {
 										})}
 								</div>
 
-								{/* Accuracy Badge */}
 								<div
 									className={`px-6 py-2 rounded-full font-DanaBold text-sm ${
 										accuracyData.accuracy === 100
@@ -795,7 +945,7 @@ function WritingCard() {
 				</div>
 			</main>
 
-			{/* --- BOTTOM ACTION BUTTONS (Only when flipped) --- */}
+			{/* --- BOTTOM ACTION BUTTONS --- */}
 			{isFlipped && (
 				<footer className="flex-none bg-white border-t border-slate-200 p-4 z-10">
 					<div className="flex gap-6 max-w-xl mx-auto h-16 items-center justify-between px-4">
@@ -810,7 +960,6 @@ function WritingCard() {
 								<BiX size={36} />
 							)}
 						</button>
-
 						<button
 							onClick={() => setShowMasteryConfirm(true)}
 							disabled={isLoading}
@@ -818,7 +967,6 @@ function WritingCard() {
 						>
 							<GiTrophyCup size={26} />
 						</button>
-
 						<button
 							onClick={() => submitReview("approve")}
 							disabled={isLoading}
@@ -830,7 +978,6 @@ function WritingCard() {
 								<BiCheck size={36} />
 							)}
 						</button>
-
 						<button
 							onClick={() => setShowStageDialog(true)}
 							disabled={isLoading}
@@ -842,9 +989,7 @@ function WritingCard() {
 				</footer>
 			)}
 
-			{/* --- MODALS --- */}
-			{/* Copy exact modal structures from ReviewCard (DeckModal, MasteryConfirm, GoToStage) */}
-
+			{/* --- MODALS (بدون تغییر) --- */}
 			{showStageDialog && (
 				<div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 font-Dana">
 					<div className="bg-white w-full max-w-md rounded-2xl shadow-2xl animate-slideUp max-h-[80vh] flex flex-col">
@@ -876,7 +1021,6 @@ function WritingCard() {
 					</div>
 				</div>
 			)}
-
 			{showMasteryConfirm && (
 				<div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 font-Dana">
 					<div className="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
@@ -900,7 +1044,6 @@ function WritingCard() {
 					</div>
 				</div>
 			)}
-
 			{showDeckModal && (
 				<div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 font-Dana">
 					<div className="bg-white rounded-2xl w-full max-w-md shadow-2xl flex flex-col max-h-[80vh]">
@@ -953,6 +1096,7 @@ function WritingCard() {
 			)}
 
 			<style jsx>{`
+				/* ... استایل‌ها ... */
 				.card-perspective {
 					perspective: 1500px;
 				}
@@ -982,7 +1126,6 @@ function WritingCard() {
 				.animate-slideUp {
 					animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 				}
-				/* Custom Scrollbar */
 				::-webkit-scrollbar {
 					width: 5px;
 				}

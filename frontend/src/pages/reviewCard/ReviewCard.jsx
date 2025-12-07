@@ -9,6 +9,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
+import { createPortal } from "react-dom";
 import {
 	BiTrash,
 	BiCheck,
@@ -21,8 +22,6 @@ import {
 	BiCheckDouble,
 	BiPlay,
 	BiPause,
-	BiRewind,
-	BiFastForward,
 	BiZoomIn,
 	BiZoomOut,
 	BiErrorCircle,
@@ -37,52 +36,112 @@ import {
 	MdDelete,
 	MdClose,
 	MdSpeed,
+	MdReplay10,
+	MdForward10,
 	MdPause,
 	MdPlayArrow,
-	MdReplay10, // جایگزین BiRewind
-	MdForward10, // جایگزین BiFastForward
 } from "react-icons/md";
 import { GiTrophyCup } from "react-icons/gi";
 import { IoVolumeMediumOutline } from "react-icons/io5";
-import { postData, getData, deleteData } from "../../services/api"; // patchData اگر استفاده نمی‌شود حذف کنید
+import { postData, getData, deleteData } from "../../services/api";
 
 // ==========================================
-// 1. Enhanced Audio Player (Updated Speed & Icons)
+// SVG Flags Components (از کد جدید)
 // ==========================================
-const EnhancedAudioPlayer = ({ audioUrl }) => {
-	const [isExpanded, setIsExpanded] = useState(false);
+const USFlag = () => (
+	<svg
+		xmlns="http://www.w3.org/2000/svg"
+		viewBox="0 0 50 30"
+		width="24"
+		height="16"
+	>
+		<rect width="50" height="30" fill="#B22234" />
+		<rect y="3" width="50" height="4" fill="#3C3B6E" />
+		<rect y="9" width="50" height="4" fill="#3C3B6E" />
+		<rect y="15" width="50" height="4" fill="#3C3B6E" />
+		<rect y="21" width="50" height="4" fill="#3C3B6E" />
+		<rect y="27" width="50" height="3" fill="#3C3B6E" />
+		<rect width="50" height="30" fill="none" />
+		<g fill="#FFF">
+			<rect y="3" width="50" height="2" />
+			<rect y="9" width="50" height="2" />
+			<rect y="15" width="50" height="2" />
+			<rect y="21" width="50" height="2" />
+			<rect y="27" width="50" height="2" />
+		</g>
+		<rect width="20" height="16" fill="#3C3B6E" />
+	</svg>
+);
+
+const UKFlag = () => (
+	<svg
+		xmlns="http://www.w3.org/2000/svg"
+		viewBox="0 0 60 30"
+		width="24"
+		height="16"
+	>
+		<clipPath id="t">
+			<path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z" />
+		</clipPath>
+		<path d="M0,0 v30 h60 v-30 z" fill="#00247d" />
+		<path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" strokeWidth="6" />
+		<path
+			d="M0,0 L60,30 M60,0 L0,30"
+			clipPath="url(#t)"
+			stroke="#cf142b"
+			strokeWidth="4"
+		/>
+		<path d="M30,0 v30 M0,15 h60" stroke="#fff" strokeWidth="10" />
+		<path d="M30,0 v30 M0,15 h60" stroke="#cf142b" strokeWidth="6" />
+	</svg>
+);
+
+// --- ProgressBar --- (از کد جدید)
+const ProgressBar = ({ current, total }) => {
+	const progress = total > 0 ? (current / total) * 100 : 0;
+	return (
+		<div className="w-full mt-2">
+			<div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+				<div
+					className="h-full bg-blue-600 transition-all duration-500"
+					style={{ width: `${progress}%` }}
+				></div>
+			</div>
+			<div className="text-center mt-1">
+				<span className="text-[10px] text-slate-400 font-DanaMedium">
+					{current} / {total}
+				</span>
+			</div>
+		</div>
+	);
+};
+
+// ==========================================
+// 1. Global Audio Player (از کد جدید)
+// ==========================================
+const GlobalAudioPlayer = ({ audioUrl, onClose }) => {
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [currentTime, setCurrentTime] = useState(0);
 	const [duration, setDuration] = useState(0);
 	const [playbackRate, setPlaybackRate] = useState(1.0);
 	const [showSpeedMenu, setShowSpeedMenu] = useState(false);
 	const audioRef = useRef(null);
-
-	// لیست سرعت‌های جدید طبق درخواست شما
 	const speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0];
-
 	const waveform = useMemo(
-		() => Array.from({ length: 40 }, () => Math.random() * 0.7 + 0.3),
+		() => Array.from({ length: 50 }, () => Math.random() * 0.5 + 0.3),
 		[]
 	);
 
-	// بستن منوی سرعت با کلیک در هر جای صفحه
 	useEffect(() => {
 		const handleClickOutside = () => {
 			if (showSpeedMenu) setShowSpeedMenu(false);
 		};
-
-		if (showSpeedMenu) {
+		if (showSpeedMenu)
 			document.addEventListener("click", handleClickOutside);
-		}
-
-		return () => {
-			document.removeEventListener("click", handleClickOutside);
-		};
+		return () => document.removeEventListener("click", handleClickOutside);
 	}, [showSpeedMenu]);
 
 	useEffect(() => {
-		setIsExpanded(false);
 		setIsPlaying(false);
 		setCurrentTime(0);
 		setDuration(0);
@@ -90,19 +149,23 @@ const EnhancedAudioPlayer = ({ audioUrl }) => {
 			audioRef.current.pause();
 			audioRef.current.src = audioUrl || "";
 			audioRef.current.load();
+			audioRef.current
+				.play()
+				.then(() => setIsPlaying(true))
+				.catch(() => {});
 		}
 	}, [audioUrl]);
 
 	useEffect(() => {
 		return () => {
-			if (audioRef.current) audioRef.current.pause();
+			if (audioRef.current) {
+				audioRef.current.pause();
+			}
 		};
 	}, []);
 
 	useEffect(() => {
-		if (audioRef.current) {
-			audioRef.current.playbackRate = playbackRate;
-		}
+		if (audioRef.current) audioRef.current.playbackRate = playbackRate;
 	}, [playbackRate]);
 
 	const formatTime = (time) => {
@@ -113,58 +176,22 @@ const EnhancedAudioPlayer = ({ audioUrl }) => {
 			.toString()
 			.padStart(2, "0")}`;
 	};
-
-	const togglePlay = (e) => {
-		e.stopPropagation(); // جلوگیری از بسته شدن کارت هنگام کلیک روی دکمه پلی
+	const togglePlay = () => {
 		if (!audioRef.current) return;
-
 		if (isPlaying) {
 			audioRef.current.pause();
 			setIsPlaying(false);
 		} else {
-			audioRef.current
-				.play()
-				.catch((err) => console.error("Play error:", err));
+			audioRef.current.play();
 			setIsPlaying(true);
 		}
 	};
-
-	const handleContainerClick = (e) => {
-		e.stopPropagation();
-		if (!isExpanded) {
-			setIsExpanded(true);
-			setTimeout(() => togglePlay(e), 100);
-		}
-	};
-
 	const skipTime = (seconds) => {
-		if (audioRef.current) {
-			audioRef.current.currentTime += seconds;
-		}
+		if (audioRef.current) audioRef.current.currentTime += seconds;
 	};
-
-	const handleWaveClick = (e, index) => {
-		e.stopPropagation();
-		if (duration > 0 && audioRef.current) {
-			const newTime = (index / waveform.length) * duration;
-			audioRef.current.currentTime = newTime;
-		}
-	};
-
-	if (!audioUrl) return null;
 
 	return (
-		<div
-			onClick={handleContainerClick}
-			className={`
-                relative transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]
-                ${
-					isExpanded
-						? "w-full max-w-[350px] bg-indigo-600 rounded-2xl p-4 shadow-xl z-30"
-						: "w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center shadow-sm cursor-pointer hover:bg-indigo-100 hover:scale-105 border border-indigo-200"
-				}
-            `}
-		>
+		<div className="w-full bg-indigo-50 border-b border-indigo-200 p-2 md:px-4 flex items-center justify-between gap-3 animate-slideDown shadow-sm relative z-30 rounded-b-xl">
 			<audio
 				ref={audioRef}
 				onTimeUpdate={(e) => setCurrentTime(e.target.currentTime)}
@@ -172,133 +199,108 @@ const EnhancedAudioPlayer = ({ audioUrl }) => {
 				onEnded={() => setIsPlaying(false)}
 				className="hidden"
 			/>
-
-			{!isExpanded ? (
-				<IoVolumeMediumOutline size={24} />
-			) : (
+			<button
+				onClick={togglePlay}
+				className="w-10 h-10 flex-shrink-0 bg-indigo-600 text-white rounded-full flex items-center justify-center hover:bg-indigo-700 shadow-sm transition-transform active:scale-95"
+			>
+				{isPlaying ? <BiPause size={24} /> : <BiPlay size={24} />}
+			</button>
+			<div className="flex-1 flex flex-col justify-center gap-1 min-w-0">
 				<div
-					className="flex flex-col gap-4 animate-fadeIn"
-					onClick={(e) => e.stopPropagation()}
+					className="flex items-center gap-[2px] h-6 cursor-pointer opacity-70 hover:opacity-100 transition-opacity"
+					onClick={(e) => {
+						const rect = e.currentTarget.getBoundingClientRect();
+						const x = e.clientX - rect.left;
+						if (duration > 0 && audioRef.current)
+							audioRef.current.currentTime =
+								(x / rect.width) * duration;
+					}}
 				>
-					{/* e.stopPropagation در اینجا مهم است تا کلیک داخل پلیر باعث بسته شدن منوی سرعت نشود */}
-
-					{/* Top Row */}
-					<div className="flex items-center gap-3">
-						<button
-							onClick={togglePlay}
-							className="w-10 h-10 flex-shrink-0 bg-white/20 rounded-full flex items-center justify-center text-white hover:bg-white/30 transition-colors"
-						>
-							{isPlaying ? (
-								<BiPause size={24} />
-							) : (
-								<BiPlay size={24} />
-							)}
-						</button>
-
-						<div className="flex-1 h-8 flex items-center gap-[2px] cursor-pointer">
-							{waveform.map((barHeight, i) => {
-								const progress =
-									duration > 0 ? currentTime / duration : 0;
-								const isPlayed = i / waveform.length < progress;
-								return (
-									<div
-										key={i}
-										onClick={(e) => handleWaveClick(e, i)}
-										className={`flex-1 rounded-full transition-all duration-200 ${
-											isPlayed
-												? "bg-white"
-												: "bg-white/30 hover:bg-white/50"
-										}`}
-										style={{
-											height: `${barHeight * 100}%`,
-										}}
-									/>
-								);
-							})}
-						</div>
-					</div>
-
-					{/* Bottom Row */}
-					<div className="flex items-center justify-between text-white">
-						<span className="text-xs font-mono w-10">
-							{formatTime(currentTime)}
-						</span>
-
-						{/* Speed Control */}
-						<div className="relative">
-							<button
-								onClick={(e) => {
-									e.stopPropagation(); // جلوگیری از بسته شدن با کلیک روی دکمه
-									setShowSpeedMenu(!showSpeedMenu);
-								}}
-								className="flex items-center gap-1 bg-black/20 px-2 py-1 rounded-lg text-xs hover:bg-black/30 transition-colors"
-							>
-								<MdSpeed size={14} />
-								<span>{playbackRate}x</span>
-							</button>
-
-							{showSpeedMenu && (
-								<div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-slate-800 text-white rounded-lg shadow-xl border border-slate-600 overflow-hidden flex flex-col z-50 h-40 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-500">
-									{speedOptions.map((rate) => (
-										<button
-											key={rate}
-											onClick={(e) => {
-												e.stopPropagation();
-												setPlaybackRate(rate);
-												setShowSpeedMenu(false);
-											}}
-											className={`px-3 py-2 text-xs hover:bg-white/10 w-full text-center ${
-												playbackRate === rate
-													? "text-indigo-400 font-bold bg-white/5"
-													: ""
-											}`}
-										>
-											{rate}x
-										</button>
-									))}
-								</div>
-							)}
-						</div>
-
-						{/* Skip Buttons (Updated Icons) */}
-						<div className="flex gap-2">
-							<button
-								onClick={(e) => {
-									e.stopPropagation();
-									skipTime(-10);
-								}}
-								className="p-1 hover:bg-white/10 rounded-full"
-								title="-10s"
-							>
-								<MdReplay10 size={24} />
-							</button>
-							<button
-								onClick={(e) => {
-									e.stopPropagation();
-									skipTime(10);
-								}}
-								className="p-1 hover:bg-white/10 rounded-full"
-								title="+10s"
-							>
-								<MdForward10 size={24} />
-							</button>
-						</div>
-					</div>
+					{waveform.map((h, i) => {
+						const progress =
+							duration > 0 ? currentTime / duration : 0;
+						return (
+							<div
+								key={i}
+								className={`flex-1 rounded-full transition-colors ${
+									i / waveform.length < progress
+										? "bg-indigo-600"
+										: "bg-indigo-200"
+								}`}
+								style={{ height: `${h * 100}%` }}
+							/>
+						);
+					})}
 				</div>
-			)}
+				<div className="flex justify-between text-[10px] text-indigo-500 font-mono px-1">
+					<span>{formatTime(currentTime)}</span>
+					<span>{formatTime(duration)}</span>
+				</div>
+			</div>
+			<div className="flex items-center gap-1 md:gap-2">
+				<div className="hidden sm:flex gap-1">
+					<button
+						onClick={() => skipTime(-10)}
+						className="p-1.5 text-indigo-600 hover:bg-indigo-100 rounded-full"
+					>
+						<MdReplay10 size={22} />
+					</button>
+					<button
+						onClick={() => skipTime(10)}
+						className="p-1.5 text-indigo-600 hover:bg-indigo-100 rounded-full"
+					>
+						<MdForward10 size={22} />
+					</button>
+				</div>
+				<div className="relative">
+					<button
+						onClick={(e) => {
+							e.stopPropagation();
+							setShowSpeedMenu(!showSpeedMenu);
+						}}
+						className="flex items-center gap-0.5 px-2 py-1 bg-white border border-indigo-200 rounded-lg text-xs font-bold text-indigo-600 hover:bg-indigo-50"
+					>
+						<span>{playbackRate}x</span>
+					</button>
+					{showSpeedMenu && (
+						<div className="absolute top-full right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden z-50 flex flex-col w-16">
+							{speedOptions.map((rate) => (
+								<button
+									key={rate}
+									onClick={() => {
+										setPlaybackRate(rate);
+										setShowSpeedMenu(false);
+									}}
+									className={`px-2 py-1.5 text-xs hover:bg-indigo-50 ${
+										playbackRate === rate
+											? "bg-indigo-100 text-indigo-700"
+											: "text-slate-600"
+									}`}
+								>
+									{rate}x
+								</button>
+							))}
+						</div>
+					)}
+				</div>
+				<button
+					onClick={onClose}
+					className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-full transition-colors"
+				>
+					<MdClose size={22} />
+				</button>
+			</div>
 		</div>
 	);
 };
 
 // ==========================================
-// 2. Enhanced Image Viewer (With Zoom & Pan)
+// Other Helper Components (از کد جدید)
 // ==========================================
 const EnhancedImageViewer = ({ imageUrl, altText, flipImage }) => {
 	const [isLoading, setIsLoading] = useState(true);
 	const [hasError, setHasError] = useState(false);
 	const [showPreview, setShowPreview] = useState(false);
-
-	// Zoom State
 	const [scale, setScale] = useState(1);
 	const [position, setPosition] = useState({ x: 0, y: 0 });
 	const [isDragging, setIsDragging] = useState(false);
@@ -308,8 +310,13 @@ const EnhancedImageViewer = ({ imageUrl, altText, flipImage }) => {
 		setIsLoading(true);
 		setHasError(false);
 	}, [imageUrl]);
+	useEffect(() => {
+		if (!showPreview) {
+			setScale(1);
+			setPosition({ x: 0, y: 0 });
+		}
+	}, [showPreview]);
 
-	// Pan Logic
 	const handleMouseDown = (e) => {
 		if (scale > 1) {
 			setIsDragging(true);
@@ -319,7 +326,6 @@ const EnhancedImageViewer = ({ imageUrl, altText, flipImage }) => {
 			};
 		}
 	};
-
 	const handleMouseMove = (e) => {
 		if (isDragging) {
 			e.preventDefault();
@@ -329,26 +335,100 @@ const EnhancedImageViewer = ({ imageUrl, altText, flipImage }) => {
 			});
 		}
 	};
-
 	const handleMouseUp = () => {
 		setIsDragging(false);
 	};
-
-	// Zoom Logic
 	const zoomIn = () => setScale((prev) => Math.min(prev + 0.5, 4));
 	const zoomOut = () => {
 		setScale((prev) => {
 			const newScale = Math.max(prev - 0.5, 1);
-			if (newScale === 1) setPosition({ x: 0, y: 0 }); // Reset pos if zoomed out
+			if (newScale === 1) setPosition({ x: 0, y: 0 });
 			return newScale;
 		});
+	};
+	const handleWheel = (e) => {
+		e.stopPropagation();
+		if (e.deltaY < 0) setScale((p) => Math.min(p + 0.25, 5));
+		else
+			setScale((p) => {
+				const n = Math.max(p - 0.25, 1);
+				if (n === 1) setPosition({ x: 0, y: 0 });
+				return n;
+			});
 	};
 
 	if (!imageUrl) return null;
 
+	const modalContent = showPreview ? (
+		<div
+			className="fixed inset-0 z-[99999] bg-black/95 backdrop-blur-sm flex items-center justify-center overflow-hidden"
+			onClick={() => setShowPreview(false)}
+			onMouseMove={handleMouseMove}
+			onMouseUp={handleMouseUp}
+			onMouseLeave={handleMouseUp}
+			onWheel={handleWheel}
+		>
+			<div
+				className="absolute top-0 left-0 right-0 p-4 flex justify-between items-center z-50 bg-gradient-to-b from-black/60 to-transparent pointer-events-auto"
+				onClick={(e) => e.stopPropagation()}
+			>
+				<button
+					onClick={() => setShowPreview(false)}
+					className="p-2 bg-white/10 rounded-full text-white hover:bg-white/20 transition-colors"
+				>
+					{" "}
+					<MdClose size={24} />{" "}
+				</button>
+				<div className="flex gap-3">
+					<button
+						onClick={zoomOut}
+						className="p-2 bg-white/10 rounded-full text-white hover:bg-white/20"
+					>
+						{" "}
+						<BiZoomOut size={24} />{" "}
+					</button>
+					<button
+						onClick={zoomIn}
+						className="p-2 bg-white/10 rounded-full text-white hover:bg-white/20"
+					>
+						{" "}
+						<BiZoomIn size={24} />{" "}
+					</button>
+				</div>
+			</div>
+			<div
+				className="w-full h-full flex items-center justify-center p-4"
+				onClick={(e) => e.stopPropagation()}
+			>
+				<img
+					src={imageUrl}
+					alt="Full View"
+					onMouseDown={handleMouseDown}
+					draggable={false}
+					style={{
+						transform: `scale(${scale}) translate(${
+							position.x / scale
+						}px, ${position.y / scale}px) ${
+							flipImage ? "scaleX(-1)" : ""
+						}`,
+						cursor:
+							scale > 1
+								? isDragging
+									? "grabbing"
+									: "grab"
+								: "default",
+						transition: isDragging
+							? "none"
+							: "transform 0.1s ease-out",
+					}}
+					className="max-w-full max-h-full object-contain select-none"
+				/>
+			</div>
+		</div>
+	) : null;
+
 	return (
 		<>
-			{/* Thumbnail */}
 			<div
 				className="relative w-full h-full flex items-center justify-center cursor-zoom-in group rounded-xl overflow-hidden bg-slate-50 border border-slate-100"
 				onClick={(e) => {
@@ -361,11 +441,10 @@ const EnhancedImageViewer = ({ imageUrl, altText, flipImage }) => {
 						<div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
 					</div>
 				)}
-
 				{hasError ? (
 					<div className="flex flex-col items-center text-slate-400 gap-2">
 						<BiErrorCircle size={32} />
-						<span className="text-xs">خطا در بارگذاری</span>
+						<span className="text-xs">خطا</span>
 					</div>
 				) : (
 					<img
@@ -381,86 +460,14 @@ const EnhancedImageViewer = ({ imageUrl, altText, flipImage }) => {
 						} ${isLoading ? "opacity-0" : "opacity-100"}`}
 					/>
 				)}
-
 				<div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors duration-300" />
 			</div>
-
-			{/* Full Screen Modal */}
-			{showPreview && (
-				<div
-					className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm flex items-center justify-center overflow-hidden"
-					onClick={() => setShowPreview(false)} // Close on background click
-					onMouseMove={handleMouseMove}
-					onMouseUp={handleMouseUp}
-					onMouseLeave={handleMouseUp}
-				>
-					{/* Toolbar */}
-					<div
-						className="absolute top-0 left-0 right-0 p-4 flex justify-between items-center z-50 bg-gradient-to-b from-black/60 to-transparent"
-						onClick={(e) => e.stopPropagation()}
-					>
-						<button
-							onClick={() => setShowPreview(false)}
-							className="p-2 bg-white/10 rounded-full text-white hover:bg-white/20 transition-colors"
-						>
-							<MdClose size={24} />
-						</button>
-						<div className="flex gap-3">
-							<button
-								onClick={zoomOut}
-								className="p-2 bg-white/10 rounded-full text-white hover:bg-white/20"
-							>
-								<BiZoomOut size={24} />
-							</button>
-							<button
-								onClick={zoomIn}
-								className="p-2 bg-white/10 rounded-full text-white hover:bg-white/20"
-							>
-								<BiZoomIn size={24} />
-							</button>
-						</div>
-					</div>
-
-					{/* Image Container */}
-					<div
-						className="w-full h-full flex items-center justify-center p-4"
-						onClick={(e) => e.stopPropagation()} // Prevent close when clicking image area (unless handled elsewhere)
-					>
-						<img
-							src={imageUrl}
-							alt="Full View"
-							onMouseDown={handleMouseDown}
-							draggable={false}
-							style={{
-								transform: `scale(${scale}) translate(${
-									position.x / scale
-								}px, ${position.y / scale}px) ${
-									flipImage ? "scaleX(-1)" : ""
-								}`,
-								cursor:
-									scale > 1
-										? isDragging
-											? "grabbing"
-											: "grab"
-										: "default",
-								transition: isDragging
-									? "none"
-									: "transform 0.2s ease-out",
-							}}
-							className="max-w-full max-h-full object-contain select-none"
-						/>
-					</div>
-				</div>
-			)}
+			{showPreview && createPortal(modalContent, document.body)}
 		</>
 	);
 };
 
-// ==========================================
-// 3. Audio Recorder (For Edit Modal)
-// ==========================================
 const AudioRecorder = ({ onAudioRecorded, side, initialAudio }) => {
-	// ... (همان کد قبلی با قابلیت Cleanup)
 	const [isRecording, setIsRecording] = useState(false);
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [audioBlob, setAudioBlob] = useState(null);
@@ -477,7 +484,6 @@ const AudioRecorder = ({ onAudioRecorded, side, initialAudio }) => {
 			}
 		};
 	}, []);
-
 	useEffect(() => {
 		setExistingAudio(initialAudio);
 		setAudioBlob(null);
@@ -504,7 +510,6 @@ const AudioRecorder = ({ onAudioRecorded, side, initialAudio }) => {
 			alert("دسترسی به میکروفون امکان‌پذیر نیست.");
 		}
 	};
-
 	const stopRecording = () => {
 		if (mediaRecorder.current && isRecording) {
 			mediaRecorder.current.stop();
@@ -514,7 +519,6 @@ const AudioRecorder = ({ onAudioRecorded, side, initialAudio }) => {
 				.forEach((track) => track.stop());
 		}
 	};
-
 	const playAudio = () => {
 		const src = audioBlob ? URL.createObjectURL(audioBlob) : existingAudio;
 		if (src) {
@@ -528,19 +532,16 @@ const AudioRecorder = ({ onAudioRecorded, side, initialAudio }) => {
 			audioPlayer.current.onended = () => setIsPlaying(false);
 		}
 	};
-
 	const stopAudio = () => {
 		audioPlayer.current.pause();
 		audioPlayer.current.currentTime = 0;
 		setIsPlaying(false);
 	};
-
 	const deleteAudio = () => {
 		setAudioBlob(null);
 		setExistingAudio(null);
 		onAudioRecorded("DELETE", side);
 	};
-
 	const hasAudio = audioBlob || existingAudio;
 
 	return (
@@ -552,40 +553,48 @@ const AudioRecorder = ({ onAudioRecorded, side, initialAudio }) => {
 						isRecording ? "bg-red-500" : "bg-blue-500"
 					} text-white`}
 				>
-					{isRecording ? <MdStop size={20} /> : <MdMic size={20} />}
+					{" "}
+					{isRecording ? (
+						<MdStop size={20} />
+					) : (
+						<MdMic size={20} />
+					)}{" "}
 				</button>
 			) : (
 				<div className="flex items-center gap-2">
+					{" "}
 					<button
 						onClick={isPlaying ? stopAudio : playAudio}
 						className="p-2 rounded-full bg-blue-500 text-white"
 					>
+						{" "}
 						{isPlaying ? (
 							<MdPause size={20} />
 						) : (
 							<MdPlayArrow size={20} />
-						)}
-					</button>
+						)}{" "}
+					</button>{" "}
 					<button
 						onClick={deleteAudio}
 						className="p-2 rounded-full bg-red-500 text-white"
 					>
-						<MdDelete size={20} />
-					</button>
+						{" "}
+						<MdDelete size={20} />{" "}
+					</button>{" "}
 				</div>
 			)}
 			<span className="text-xs text-gray-600">
+				{" "}
 				{isRecording
 					? "در حال ضبط..."
 					: hasAudio
 					? "فایل صوتی"
-					: "ضبط صدا"}
+					: "ضبط صدا"}{" "}
 			</span>
 		</div>
 	);
 };
 
-// --- ImageUploader Component (For Edit Modal) ---
 const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 	const [selectedImage, setSelectedImage] = useState(null);
 	const [previewUrl, setPreviewUrl] = useState(initialImage);
@@ -608,19 +617,15 @@ const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 		reader.onloadend = () => setPreviewUrl(reader.result);
 		reader.readAsDataURL(file);
 	};
-
 	const handleImageSelect = (e) => {
 		if (e.target.files[0]) processImageFile(e.target.files[0]);
 	};
-
 	const handleDelete = () => {
 		setSelectedImage(null);
 		setPreviewUrl(null);
 		onImageSelected("DELETE", side);
 		if (fileInputRef.current) fileInputRef.current.value = "";
 	};
-
-	// Drag & Drop Handlers
 	const handleDragOver = (e) => {
 		e.preventDefault();
 		e.stopPropagation();
@@ -647,8 +652,6 @@ const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 		if (e.dataTransfer.files && e.dataTransfer.files.length > 0)
 			processImageFile(e.dataTransfer.files[0]);
 	};
-
-	// Paste Handler
 	useEffect(() => {
 		const handlePaste = (e) => {
 			if (!selectedImage && !previewUrl) {
@@ -678,27 +681,31 @@ const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 					onDrop={handleDrop}
 					className="flex items-center gap-2 bg-gray-100 p-2 rounded-lg border-2 border-dashed border-gray-300 cursor-pointer hover:bg-gray-200 transition-colors"
 				>
+					{" "}
 					<button className="p-2 rounded-full bg-blue-500 text-white pointer-events-none">
-						<MdOutlineAddAPhoto size={20} />
-					</button>
+						{" "}
+						<MdOutlineAddAPhoto size={20} />{" "}
+					</button>{" "}
 					<span className="text-xs text-gray-600 pointer-events-none">
-						تصویر (کلیک/Paste)
-					</span>
+						{" "}
+						تصویر (کلیک/Paste){" "}
+					</span>{" "}
 					<input
 						type="file"
 						accept="image/*"
 						className="hidden"
 						ref={fileInputRef}
 						onChange={handleImageSelect}
-					/>
+					/>{" "}
 				</div>
 			) : (
 				<div className="relative w-24 h-24 group">
+					{" "}
 					<img
 						src={previewUrl}
 						alt="Preview"
 						className="w-full h-full object-cover rounded-lg border"
-					/>
+					/>{" "}
 					<button
 						onClick={(e) => {
 							e.stopPropagation();
@@ -706,17 +713,15 @@ const ImageUploader = ({ onImageSelected, side, initialImage }) => {
 						}}
 						className="absolute -top-2 -right-2 p-1 rounded-full bg-red-500 text-white shadow-sm hover:bg-red-600"
 					>
-						<MdDelete size={14} />
-					</button>
+						{" "}
+						<MdDelete size={14} />{" "}
+					</button>{" "}
 				</div>
 			)}
 		</div>
 	);
 };
 
-// ==========================================
-// 4. TTS Component (Web Audio API - Optimized)
-// ==========================================
 const AmericanBritishTTS = ({
 	frontText,
 	backText,
@@ -726,12 +731,10 @@ const AmericanBritishTTS = ({
 }) => {
 	const [loadingAccent, setLoadingAccent] = useState(null);
 	const [playingAccent, setPlayingAccent] = useState(null);
-
 	const audioContextRef = useRef(null);
 	const sourcesRef = useRef([]);
 	const audioBufferCache = useRef({});
 
-	// استخراج متن انگلیسی
 	const getEnglishText = useCallback(() => {
 		const extractText = (html) => {
 			if (!html) return "";
@@ -739,7 +742,6 @@ const AmericanBritishTTS = ({
 			tempDiv.innerHTML = html;
 			return tempDiv.textContent || tempDiv.innerText || "";
 		};
-
 		const currentSide = isFlipped
 			? isReversed
 				? "front"
@@ -747,22 +749,16 @@ const AmericanBritishTTS = ({
 			: isReversed
 			? "back"
 			: "front";
-
 		const currentText = currentSide === "front" ? frontText : backText;
 		const text = extractText(currentText);
-		const isEnglish = (text) => /[a-zA-Z]/.test(text);
-
-		if (isEnglish(text)) return text.trim();
-
+		if (/[a-zA-Z]/.test(text)) return text.trim();
 		const oppositeSide = currentSide === "front" ? "back" : "front";
 		const oppositeText = oppositeSide === "front" ? frontText : backText;
 		const oppositeExtracted = extractText(oppositeText);
-
-		if (isEnglish(oppositeExtracted)) return oppositeExtracted.trim();
+		if (/[a-zA-Z]/.test(oppositeExtracted)) return oppositeExtracted.trim();
 		return null;
 	}, [frontText, backText, isFlipped, isReversed]);
 
-	// تقسیم متن
 	const createChunks = useCallback((text) => {
 		const cleanText = text.replace(/\s+/g, " ").trim();
 		const words = cleanText.split(" ");
@@ -772,7 +768,6 @@ const AmericanBritishTTS = ({
 			.filter((w) => w.length > 0);
 	}, []);
 
-	// دانلود و کش کردن
 	const fetchAndDecodeAudio = async (text, type, context) => {
 		const cacheKey = `${text}_${type}`;
 		if (audioBufferCache.current[cacheKey]) {
@@ -793,16 +788,13 @@ const AmericanBritishTTS = ({
 		}
 	};
 
-	// Pre-load logic
 	useEffect(() => {
 		const text = getEnglishText();
 		if (!text) return;
-
 		const OfflineCtx = window.AudioContext || window.webkitAudioContext;
 		const tempCtx = new OfflineCtx();
 		const chunks = createChunks(text);
 		audioBufferCache.current = {};
-
 		["en-US", "en-GB"].forEach(async (accent) => {
 			const type = accent === "en-US" ? "2" : "1";
 			await Promise.all(
@@ -812,7 +804,6 @@ const AmericanBritishTTS = ({
 		if (tempCtx.state !== "closed") tempCtx.close();
 	}, [getEnglishText, createChunks]);
 
-	// Play Logic
 	const playTTS = useCallback(
 		async (accent) => {
 			const text = getEnglishText();
@@ -820,7 +811,6 @@ const AmericanBritishTTS = ({
 				alert("متن انگلیسی پیدا نشد.");
 				return;
 			}
-
 			if (audioContextRef.current) {
 				await audioContextRef.current.close();
 			}
@@ -830,31 +820,24 @@ const AmericanBritishTTS = ({
 				} catch (e) {}
 			});
 			sourcesRef.current = [];
-
 			setLoadingAccent(accent);
 			setPlayingAccent(accent);
-
 			const AudioCtx = window.AudioContext || window.webkitAudioContext;
 			const context = new AudioCtx();
 			audioContextRef.current = context;
-
 			const chunks = createChunks(text);
 			const type = accent === "en-US" ? "2" : "1";
 			const isSequence = chunks.length > 1;
-
 			const buffers = [];
 			for (const chunk of chunks) {
 				if (context.state === "closed") return;
 				const buffer = await fetchAndDecodeAudio(chunk, type, context);
 				if (buffer) buffers.push(buffer);
 			}
-
 			setLoadingAccent(null);
-
 			let nextStartTime = context.currentTime + 0.1;
 			const speed = isSequence ? 1.2 : 1.0;
 			const overlap = isSequence ? 0.12 : 0;
-
 			buffers.forEach((buffer, index) => {
 				const source = context.createBufferSource();
 				source.buffer = buffer;
@@ -862,10 +845,8 @@ const AmericanBritishTTS = ({
 				source.connect(context.destination);
 				source.start(nextStartTime);
 				sourcesRef.current.push(source);
-
 				const duration = buffer.duration / speed;
 				nextStartTime += duration - overlap;
-
 				if (index === buffers.length - 1) {
 					source.onended = () => {
 						if (audioContextRef.current === context) {
@@ -929,14 +910,9 @@ const AmericanBritishTTS = ({
 						: "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
 				}`}
 			>
-				{loadingAccent === "en-US" ? (
-					<LoadingSpinner />
-				) : (
-					<span>🇺🇸</span>
-				)}
+				{loadingAccent === "en-US" ? <LoadingSpinner /> : <USFlag />}
 				<span>US</span>
 			</button>
-
 			<button
 				onClick={(e) => {
 					e.stopPropagation();
@@ -952,38 +928,13 @@ const AmericanBritishTTS = ({
 						: "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
 				}`}
 			>
-				{loadingAccent === "en-GB" ? (
-					<LoadingSpinner />
-				) : (
-					<span>🇬🇧</span>
-				)}
+				{loadingAccent === "en-GB" ? <LoadingSpinner /> : <UKFlag />}
 				<span>UK</span>
 			</button>
 		</div>
 	);
 };
 
-// --- ProgressBar ---
-const ProgressBar = ({ current, total }) => {
-	const progress = total > 0 ? (current / total) * 100 : 0;
-	return (
-		<div className="w-full mt-2">
-			<div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-				<div
-					className="h-full bg-primary-color transition-all duration-500"
-					style={{ width: `${progress}%` }}
-				></div>
-			</div>
-			<div className="text-center mt-1">
-				<span className="text-[10px] text-slate-400 font-DanaMedium">
-					{current} / {total}
-				</span>
-			</div>
-		</div>
-	);
-};
-
-// --- Storage Modal ---
 const StorageLoadingModal = ({ isOpen, currentCard, totalCards }) => {
 	const progress = totalCards > 0 ? (currentCard / totalCards) * 100 : 0;
 	if (!isOpen) return null;
@@ -1027,7 +978,6 @@ const StorageLoadingModal = ({ isOpen, currentCard, totalCards }) => {
 	);
 };
 
-// --- EditModal Component ---
 const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 	const [frontContent, setFrontContent] = useState("");
 	const [backContent, setBackContent] = useState("");
@@ -1051,42 +1001,30 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 
 	const handleSave = async () => {
 		setIsSaving(true);
-		console.log("Saving changes...", {
-			frontImage,
-			backImage,
-			frontAudio,
-			backAudio,
-		});
-
 		try {
 			const formData = new FormData();
 			formData.append("front_grammar", frontContent);
 			formData.append("back_grammar", backContent);
-
 			if (frontImage === "DELETE") {
 				formData.append("front_photo", new File([""], ""));
 			} else if (frontImage) {
 				formData.append("front_photo", frontImage, frontImage.name);
 			}
-
 			if (backImage === "DELETE") {
 				formData.append("back_photo", new File([""], ""));
 			} else if (backImage) {
 				formData.append("back_photo", backImage, backImage.name);
 			}
-
 			if (frontAudio === "DELETE") {
 				formData.append("front_voice", new File([""], ""));
 			} else if (frontAudio) {
 				formData.append("front_voice", frontAudio, "front.wav");
 			}
-
 			if (backAudio === "DELETE") {
 				formData.append("back_voice", new File([""], ""));
 			} else if (backAudio) {
 				formData.append("back_voice", backAudio, "back.wav");
 			}
-
 			const response = await axios.patch(
 				`https://apiweb.flashcardleitner.com/api/leitner/cards/${card.card.id}/`,
 				formData,
@@ -1099,9 +1037,7 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 					},
 				}
 			);
-
 			if (response.status === 200 || response.status === 201) {
-				console.log("Update Success:", response.data);
 				onUpdate(response.data);
 				onClose();
 			}
@@ -1114,7 +1050,6 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 	};
 
 	if (!isOpen) return null;
-
 	const modules = {
 		toolbar: [
 			[{ header: [1, 2, 3, false] }],
@@ -1141,7 +1076,6 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 						<BiX size={24} />
 					</button>
 				</div>
-
 				<div className="flex border-b">
 					<button
 						onClick={() => setActiveTab("front")}
@@ -1164,7 +1098,6 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 						پشت کارت (جواب)
 					</button>
 				</div>
-
 				<div className="flex-1 overflow-y-auto p-6">
 					<div className={activeTab === "front" ? "block" : "hidden"}>
 						<div className="space-y-2 mb-6">
@@ -1204,53 +1137,45 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 							</div>
 						</div>
 					</div>
-
-					<div className="activeTab === 'back' ? 'block' : 'hidden'">
-						<div
-							className={
-								activeTab === "back" ? "block" : "hidden"
-							}
-						>
-							<div className="space-y-2 mb-6">
+					<div className={activeTab === "back" ? "block" : "hidden"}>
+						<div className="space-y-2 mb-6">
+							<label className="text-sm text-gray-500 font-DanaMedium">
+								متن پشت کارت:
+							</label>
+							<ReactQuill
+								theme="snow"
+								value={backContent}
+								onChange={setBackContent}
+								modules={modules}
+								className="h-40 mb-12"
+							/>
+						</div>
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t">
+							<div className="space-y-2">
 								<label className="text-sm text-gray-500 font-DanaMedium">
-									متن پشت کارت:
+									تصویر پشت کارت:
 								</label>
-								<ReactQuill
-									theme="snow"
-									value={backContent}
-									onChange={setBackContent}
-									modules={modules}
-									className="h-40 mb-12"
+								<ImageUploader
+									key="back-img"
+									onImageSelected={setBackImage}
+									side="back"
+									initialImage={card.card.back_photo}
 								/>
 							</div>
-							<div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t">
-								<div className="space-y-2">
-									<label className="text-sm text-gray-500 font-DanaMedium">
-										تصویر پشت کارت:
-									</label>
-									<ImageUploader
-										key="back-img"
-										onImageSelected={setBackImage}
-										side="back"
-										initialImage={card.card.back_photo}
-									/>
-								</div>
-								<div className="space-y-2">
-									<label className="text-sm text-gray-500 font-DanaMedium">
-										صدای پشت کارت:
-									</label>
-									<AudioRecorder
-										key="back-audio"
-										onAudioRecorded={setBackAudio}
-										side="back"
-										initialAudio={card.card.back_voice}
-									/>
-								</div>
+							<div className="space-y-2">
+								<label className="text-sm text-gray-500 font-DanaMedium">
+									صدای پشت کارت:
+								</label>
+								<AudioRecorder
+									key="back-audio"
+									onAudioRecorded={setBackAudio}
+									side="back"
+									initialAudio={card.card.back_voice}
+								/>
 							</div>
 						</div>
 					</div>
 				</div>
-
 				<div className="p-4 border-t bg-gray-50 rounded-b-2xl flex justify-end gap-3">
 					<button
 						onClick={onClose}
@@ -1276,7 +1201,6 @@ const EditModal = ({ isOpen, onClose, card, onUpdate }) => {
 	);
 };
 
-// --- تابع تبدیل URL به فایل (برای ارسال به API) ---
 const urlToFile = async (url, filename, mimeType) => {
 	if (!url) return null;
 	try {
@@ -1289,36 +1213,25 @@ const urlToFile = async (url, filename, mimeType) => {
 	}
 };
 
-// --- Logic to Convert Flat Decks to Tree (Updated: No Uncategorized Folder) ---
 const buildDeckTree = (decks) => {
 	const rootNodes = [];
 	const nodeMap = {};
-
 	decks.forEach((deck) => {
 		let name = deck.name;
 		let isWriting = false;
 		let cleanName = name;
-
-		// 1. Check Writing Mode (#W#)
 		if (name.startsWith("#W#")) {
 			isWriting = true;
 			cleanName = name.replace(/#W#/g, "").replace(/^\/+|\/+$/g, "");
 		}
-
 		const prefix = isWriting ? "W_" : "R_";
-
-		// 2. Parse Path
 		if (cleanName.includes("/")) {
-			// این دک داخل پوشه است
 			const parts = cleanName.split("/");
 			let currentPath = "";
-
 			parts.forEach((part, index) => {
 				currentPath = currentPath
 					? `${currentPath}/${part}`
 					: `${prefix}${part}`;
-
-				// ایجاد یا دریافت نود
 				if (!nodeMap[currentPath]) {
 					const node = {
 						id: currentPath,
@@ -1327,10 +1240,9 @@ const buildDeckTree = (decks) => {
 						isWritingMode: isWriting,
 						children: [],
 						decks: [],
-						isFolder: true, // نشانگر پوشه بودن
+						isFolder: true,
 					};
 					nodeMap[currentPath] = node;
-
 					if (index === 0) {
 						rootNodes.push(node);
 					} else {
@@ -1343,8 +1255,6 @@ const buildDeckTree = (decks) => {
 						}
 					}
 				}
-
-				// اگر آخرین قسمت است، خود دک را به لیست دک‌های این پوشه اضافه کن
 				if (index === parts.length - 1) {
 					nodeMap[currentPath].decks.push({
 						...deck,
@@ -1353,35 +1263,28 @@ const buildDeckTree = (decks) => {
 				}
 			});
 		} else {
-			// 3. Root Level Deck (بدون پوشه)
-			// تغییر: به جای ساخت پوشه Uncategorized، مستقیماً اضافه می‌شود
 			rootNodes.push({
-				id: deck.id, // شناسه واقعی دک
+				id: deck.id,
 				name: cleanName,
 				isWritingMode: isWriting,
-				isFolder: false, // نشانگر دک بودن (نه پوشه)
+				isFolder: false,
 				displayName: cleanName,
-				// این‌ها برای سازگاری ساختار هستند
 				children: [],
 				decks: [],
 			});
 		}
 	});
-
 	return rootNodes;
 };
 
-// --- Recursive Tree Item Component (Updated) ---
 const DeckTreeItem = ({ node, onSelectDeck, level = 0 }) => {
 	const [isOpen, setIsOpen] = useState(false);
-
-	// اگر نود خودش یک دک واقعی است (پوشه نیست)
 	if (!node.isFolder) {
 		return (
 			<button
 				onClick={() => onSelectDeck(node.id)}
 				className={`flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-100 hover:border-violet-500 hover:bg-violet-50 transition-all group w-full text-right mb-1`}
-				style={{ marginRight: `${level * 16}px` }} // Indentation
+				style={{ marginRight: `${level * 16}px` }}
 			>
 				<BiLayer
 					className={`text-xl ${
@@ -1394,13 +1297,9 @@ const DeckTreeItem = ({ node, onSelectDeck, level = 0 }) => {
 			</button>
 		);
 	}
-
-	// اگر پوشه است
 	const hasChildren = node.children.length > 0 || node.decks.length > 0;
-
 	return (
 		<div className="w-full">
-			{/* Folder Row */}
 			<div
 				onClick={() => hasChildren && setIsOpen(!isOpen)}
 				className={`flex items-center gap-2 p-3 rounded-xl transition-all cursor-pointer select-none hover:bg-slate-50`}
@@ -1413,32 +1312,25 @@ const DeckTreeItem = ({ node, onSelectDeck, level = 0 }) => {
 						<BiChevronLeft size={20} />
 					)}
 				</div>
-
 				<BiFolder
 					className={`text-xl ${
 						node.isWritingMode ? "text-amber-500" : "text-blue-500"
 					}`}
 				/>
-
 				<span className="font-DanaMedium text-slate-700 text-sm flex-1 text-right">
 					{node.name}
 				</span>
 			</div>
-
-			{/* Sub-items */}
 			{isOpen && (
 				<div className="flex flex-col gap-1 mt-1 border-r-2 border-slate-100 mr-4 pr-1">
-					{/* Render Sub-Folders */}
 					{node.children.map((childNode) => (
 						<DeckTreeItem
 							key={childNode.id}
 							node={childNode}
 							onSelectDeck={onSelectDeck}
-							level={0} // Level reset because we utilize border indentation
+							level={0}
 						/>
 					))}
-
-					{/* Render Decks inside this folder */}
 					{node.decks.map((deck) => (
 						<button
 							key={deck.id}
@@ -1458,6 +1350,90 @@ const DeckTreeItem = ({ node, onSelectDeck, level = 0 }) => {
 	);
 };
 
+// --- 5. Card Content Component ---
+const CardContent = ({
+	side,
+	cardData,
+	onPlayAudio,
+	detectLanguage,
+	convertToHttps,
+}) => {
+	const text = cardData[`${side}_grammar`];
+	const image = cardData[`${side}_photo`];
+	const audio = cardData[`${side}_voice`];
+	const lang = detectLanguage(text);
+	const isEnglish = lang === "en";
+	const hasMedia = image || audio;
+
+	return (
+		<>
+			{hasMedia && (
+				<div className="w-full md:w-[40%] flex-shrink-0 bg-slate-50 border-b md:border-b-0 md:border-l border-slate-200 flex flex-col items-center justify-center relative p-4 z-10">
+					{image ? (
+						<div className="w-full h-full flex items-center justify-center">
+							<div className="relative w-full h-[250px] sm:h-[350px] md:h-full max-h-full">
+								<EnhancedImageViewer
+									imageUrl={convertToHttps(image)}
+									altText="Visual"
+								/>
+							</div>
+						</div>
+					) : (
+						<div className="w-full h-40 md:h-full flex items-center justify-center text-slate-300">
+							<IoVolumeMediumOutline
+								size={64}
+								className="opacity-20"
+							/>
+						</div>
+					)}
+					{audio && (
+						<button
+							onClick={(e) => {
+								e.stopPropagation();
+								onPlayAudio(convertToHttps(audio));
+							}}
+							className="absolute bottom-4 right-4 md:bottom-6 md:right-6 bg-white text-indigo-600 w-12 h-12 rounded-full flex items-center justify-center shadow-lg hover:scale-110 hover:bg-indigo-50 border border-indigo-100 transition-all z-20 group"
+							title="پخش صدا"
+						>
+							<IoVolumeMediumOutline
+								size={24}
+								className="group-hover:animate-pulse"
+							/>
+						</button>
+					)}
+				</div>
+			)}
+			<div
+				className={`relative flex-1 ${
+					hasMedia ? "w-full md:w-[60%]" : "w-full"
+				} h-full z-10`}
+			>
+				<div className="w-full h-full overflow-y-auto p-6 md:p-10 scrollbar-thin scrollbar-thumb-slate-300">
+					<div
+						className={`text-slate-800 text-xl md:text-2xl lg:text-3xl leading-loose w-full ql-content ${
+							isEnglish
+								? "font-MorabbaLight text-left tracking-wide"
+								: "font-Dana text-right"
+						}`}
+						style={
+							isEnglish
+								? { wordSpacing: "0.2em", lineHeight: "2.2" }
+								: {}
+						}
+						dir={isEnglish ? "ltr" : "rtl"}
+						dangerouslySetInnerHTML={{
+							__html:
+								text ||
+								'<span class="text-slate-300 text-sm font-Dana">بدون متن</span>',
+						}}
+					/>
+				</div>
+			</div>
+		</>
+	);
+};
+
+// --- 6. Main ReviewCard Component ---
 function ReviewCard() {
 	const navigate = useNavigate();
 	const { encodedStageData } = useParams();
@@ -1482,6 +1458,7 @@ function ReviewCard() {
 		total: 0,
 	});
 	const [processedCardIds, setProcessedCardIds] = useState(new Set());
+	const [activeAudioUrl, setActiveAudioUrl] = useState(null);
 
 	const isStorageStage = stageData?.stageNumber === 1;
 	const modalsOpen =
@@ -1510,28 +1487,27 @@ function ReviewCard() {
 		if (stageData) fetchStages();
 	}, [stageData]);
 
-	// محاسبه بالاترین مرحله
+	useEffect(() => {
+		setIsFlipped(false);
+		setActiveAudioUrl(null);
+	}, [currentCardIndex]);
+
 	const maxStage = useMemo(() => {
 		if (stages && stages.length > 0) {
 			return Math.max(...stages.map((s) => s.stage));
 		}
 		return 0;
 	}, [stages]);
-
-	// بررسی اینکه آیا در مرحله آخر هستیم
 	const isLastStage =
 		stageData && maxStage > 0 && stageData.stageNumber === maxStage;
-
 	const currentCard = stageData?.cards[currentCardIndex];
 	const isCurrentCardProcessed =
 		currentCard && processedCardIds.has(currentCard.id);
-
 	const detectLanguage = useCallback((htmlContent) => {
 		if (!htmlContent) return "fa";
 		const tempDiv = document.createElement("div");
 		tempDiv.innerHTML = htmlContent;
 		const text = tempDiv.textContent || tempDiv.innerText || "";
-
 		const cleanText = text.trim();
 		if (cleanText.length > 0 && /^[a-zA-Z]/.test(cleanText)) {
 			return "en";
@@ -1542,7 +1518,6 @@ function ReviewCard() {
 	useEffect(() => {
 		const handleKeyDown = (e) => {
 			if (modalsOpen) return;
-
 			if (e.code === "Space") {
 				e.preventDefault();
 				if (!isCurrentCardProcessed && !isStorageStage) {
@@ -1557,7 +1532,6 @@ function ReviewCard() {
 				setIsFlipped((prev) => !prev);
 			}
 		};
-
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [
@@ -1571,7 +1545,6 @@ function ReviewCard() {
 	const markCardAsProcessed = (cardId) => {
 		setProcessedCardIds((prev) => new Set(prev).add(cardId));
 	};
-
 	const handleNextCard = () => {
 		if (currentCardIndex < stageData.cards.length - 1) {
 			setCurrentCardIndex((prev) => prev + 1);
@@ -1580,14 +1553,12 @@ function ReviewCard() {
 			navigate(-1);
 		}
 	};
-
 	const handlePreviousCard = () => {
 		if (currentCardIndex > 0) {
 			setCurrentCardIndex((prev) => prev - 1);
 			setIsFlipped(false);
 		}
 	};
-
 	const handleCardUpdate = (updatedCardData) => {
 		if (!stageData || !stageData.cards) return;
 		const newCards = [...stageData.cards];
@@ -1603,11 +1574,9 @@ function ReviewCard() {
 			setStorageProgress({ current: 0, total: multiplier });
 			const availableCards = stageData.cards.slice(currentCardIndex);
 			const cardsToProcess = availableCards.slice(0, multiplier);
-
 			for (let i = 0; i < cardsToProcess.length; i++) {
 				const card = cardsToProcess[i];
 				setStorageProgress({ current: i + 1, total: multiplier });
-
 				if (!processedCardIds.has(card.id)) {
 					const requestBody = {
 						lightner_box_card_id: card.id,
@@ -1626,7 +1595,6 @@ function ReviewCard() {
 			}
 			await new Promise((resolve) => setTimeout(resolve, 300));
 			setShowStorageModal(false);
-
 			const newIndex = currentCardIndex + cardsToProcess.length;
 			if (newIndex < stageData.cards.length) {
 				setCurrentCardIndex(newIndex);
@@ -1642,14 +1610,11 @@ function ReviewCard() {
 
 	const submitReview = async (action) => {
 		if (isCurrentCardProcessed) return;
-
-		// --- اصلاح منطق برای استیج آخر ---
 		if (action === "approve" && isLastStage) {
 			markCardAsProcessed(currentCard.id);
 			handleNextCard();
 			return;
 		}
-
 		try {
 			setIsLoading(true);
 			setLoadingAction(action);
@@ -1661,7 +1626,6 @@ function ReviewCard() {
 							stage: stageData.stageNumber + 1,
 					  }
 					: { lightner_box_card_id: currentCard.id, action: action };
-
 			const response = await postData(
 				`leitner/lightner-boxes/${stageData.stageId}/reviews/`,
 				requestBody
@@ -1701,7 +1665,6 @@ function ReviewCard() {
 			setIsAdmin(false);
 		}
 	};
-
 	const handleDeleteCard = async () => {
 		if (window.confirm("حذف شود؟")) {
 			await deleteData(`leitner/cards/${currentCard.card.id}/`);
@@ -1709,16 +1672,13 @@ function ReviewCard() {
 			handleNextCard();
 		}
 	};
-
 	const handleMasteryConfirm = async () => {
-		// --- اصلاح منطق جام برای استیج آخر ---
 		if (isLastStage) {
 			setShowMasteryConfirm(false);
 			markCardAsProcessed(currentCard.id);
 			handleNextCard();
 			return;
 		}
-
 		const highest = Math.max(...stages.map((s) => s.stage));
 		await postData(`leitner/lightner-boxes/${stageData.stageId}/reviews/`, {
 			lightner_box_card_id: currentCard.id,
@@ -1729,7 +1689,6 @@ function ReviewCard() {
 		setShowMasteryConfirm(false);
 		handleNextCard();
 	};
-
 	const handleGoToStage = async (s) => {
 		try {
 			await postData(
@@ -1749,7 +1708,6 @@ function ReviewCard() {
 			setIsModalOpen(false);
 		}
 	};
-
 	const handleTransferCard = async () => {
 		if (!selectedDeck) return;
 		setIsLoading(true);
@@ -1829,70 +1787,62 @@ function ReviewCard() {
 		}
 	};
 
+	// توابع کمکی از کد دیروز
 	const deckTree = useMemo(() => buildDeckTree(decks), [decks]);
-
 	const convertToHttps = (url) =>
 		url ? url.replace("http://", "https://") : url;
+
 	const getDisplayStageName = (n) =>
 		n === 1 ? "Storage" : n === 2 ? "Free" : `مرحله ${n - 2}`;
 
 	if (!currentCard)
 		return (
 			<div className="h-screen flex items-center justify-center font-Dana">
-				<div className="w-10 h-10 border-4 border-primary-color border-t-transparent rounded-full animate-spin"></div>
+				<div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
 			</div>
 		);
 
 	return (
-		<div className="h-screen bg-slate-50 flex flex-col overflow-hidden font-Dana text-slate-800">
-			<header className="flex-none bg-white border-b border-slate-200 px-4 py-3 z-10 shadow-sm">
+		<div className="h-screen bg-slate-100 flex flex-col overflow-hidden font-Dana text-slate-800">
+			{/* Header (از کد جدید) */}
+			<header className="flex-none bg-white border-b border-slate-200 px-4 py-3 z-20 shadow-sm relative">
 				<div className="flex flex-col md:flex-row md:relative items-center justify-between gap-3 md:gap-0 mb-2 md:h-12">
-					<div className="flex items-center gap-2 z-20 order-1 md:order-1 justify-center w-full md:w-auto">
+					<div className="flex items-center gap-2 z-20 order-1 justify-center w-full md:w-auto">
 						<button
 							onClick={handlePreviousCard}
 							disabled={currentCardIndex === 0}
-							className={`p-2 bg-white text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors shadow-sm ${
-								currentCardIndex === 0
-									? "opacity-50 cursor-not-allowed"
-									: ""
-							}`}
-							title="کارت قبلی"
+							className="p-2 bg-white text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50"
 						>
 							<BiChevronRight size={20} />
 						</button>
 						<button
 							onClick={() => setIsEditModalOpen(true)}
-							className="p-2 bg-white text-emerald-600 border border-emerald-200 rounded-lg hover:bg-emerald-50 transition-colors shadow-sm"
-							title="ویرایش"
+							className="p-2 bg-white text-emerald-600 border border-emerald-200 rounded-lg hover:bg-emerald-50"
 						>
 							<BiEdit size={18} />
 						</button>
 						<button
 							onClick={() => setShowDeckModal(true)}
-							className="p-2 bg-white text-violet-600 border border-violet-200 rounded-lg hover:bg-violet-50 transition-colors shadow-sm"
-							title="انتقال"
+							className="p-2 bg-white text-violet-600 border border-violet-200 rounded-lg hover:bg-violet-50"
 						>
 							<BiTransfer size={18} />
 						</button>
 						<button
 							onClick={() => setIsReversed(!isReversed)}
-							className="p-2 bg-white text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors shadow-sm"
-							title="تغییر جهت"
+							className="p-2 bg-white text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50"
 						>
 							<BiRefresh size={18} />
 						</button>
 						{isAdmin && (
 							<button
 								onClick={handleDeleteCard}
-								className="p-2 bg-white text-rose-500 border border-rose-200 rounded-lg hover:bg-rose-50 transition-colors shadow-sm"
-								title="حذف"
+								className="p-2 bg-white text-rose-500 border border-rose-200 rounded-lg hover:bg-rose-50"
 							>
 								<BiTrash size={18} />
 							</button>
 						)}
 					</div>
-
-					<div className="order-2 md:order-2 w-full md:w-auto flex justify-center md:absolute md:left-1/2 md:top-1/2 md:transform md:-translate-x-1/2 md:-translate-y-1/2 z-10">
+					<div className="order-2 w-full md:w-auto flex justify-center md:absolute md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 z-10">
 						<AmericanBritishTTS
 							frontText={currentCard.card.front_grammar}
 							backText={currentCard.card.back_grammar}
@@ -1901,7 +1851,6 @@ function ReviewCard() {
 							disabled={modalsOpen}
 						/>
 					</div>
-
 					<div className="hidden md:block z-20 order-3">
 						<h1 className="text-base font-DanaDemiBold text-slate-700">
 							مرور کارت‌ها
@@ -1914,155 +1863,67 @@ function ReviewCard() {
 				/>
 			</header>
 
-			{/* ... بقیه قسمت‌های رندر و مودال‌ها بدون تغییر ... */}
-			{/* --- MAIN CARD AREA --- */}
-			<main className="flex-1 w-full p-4 flex flex-col items-center justify-center overflow-hidden relative">
-				<div className="w-full max-w-[95%] xl:max-w-[1400px] h-full card-perspective relative">
-					<div
-						onClick={() => setIsFlipped(!isFlipped)}
-						className={`w-full h-full cursor-pointer card-container transition-transform duration-500 ${
-							isFlipped ? "flipped" : ""
-						}`}
-						style={{ transformStyle: "preserve-3d" }}
-					>
-						{[0, 1].map((faceIndex) => {
-							const isBackFace = faceIndex === 1;
-							const cardClass = isBackFace
-								? "card-back"
-								: "card-front";
-							const logicSide = isBackFace
-								? isReversed
-									? "front"
-									: "back"
-								: isReversed
-								? "back"
-								: "front";
-							const faceContent = {
-								text: currentCard.card[`${logicSide}_grammar`],
-								image: currentCard.card[`${logicSide}_photo`],
-								audio: currentCard.card[`${logicSide}_voice`],
-							};
-							const hasMedia = Boolean(
-								faceContent.image || faceContent.audio
-							);
-
-							// تشخیص زبان برای تنظیم فونت
-							const lang = detectLanguage(faceContent.text);
-							const isEnglish = lang === "en";
-
-							return (
-								<div
-									key={faceIndex}
-									className={`absolute inset-0 w-full h-full bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden flex flex-col md:flex-row backface-hidden ${cardClass}`}
-									style={{
-										backfaceVisibility: "hidden",
-										WebkitBackfaceVisibility: "hidden",
-										transform: isBackFace
-											? "rotateY(180deg)"
-											: "rotateY(0deg)",
-									}}
-								>
-									{hasMedia && (
-										<div
-											className="w-full md:w-[40%] h-[50%] md:h-full bg-slate-50 border-b md:border-b-0 md:border-l border-slate-200 flex flex-col items-center justify-center p-4 relative group"
-											onClick={(e) => e.stopPropagation()}
-										>
-											{faceContent.image ? (
-												<div className="w-full h-full flex flex-col items-center justify-center gap-3 overflow-hidden p-2">
-													<div className="flex-1 w-full min-h-0 relative">
-														<EnhancedImageViewer
-															imageUrl={convertToHttps(
-																faceContent.image
-															)}
-															altText="Visual Aid"
-															flipImage={false}
-														/>
-													</div>
-													{faceContent.audio && (
-														<div className="flex-shrink-0 w-full flex justify-center pb-2">
-															<EnhancedAudioPlayer
-																audioUrl={convertToHttps(
-																	faceContent.audio
-																)}
-															/>
-														</div>
-													)}
-												</div>
-											) : (
-												<div className="w-full h-full flex flex-col items-center justify-center gap-3">
-													{faceContent.audio ? (
-														<div className="scale-110">
-															<EnhancedAudioPlayer
-																audioUrl={convertToHttps(
-																	faceContent.audio
-																)}
-															/>
-														</div>
-													) : (
-														<div className="text-slate-300 text-sm">
-															بدون رسانه
-														</div>
-													)}
-												</div>
-											)}
-										</div>
-									)}
-
-									{/* --- Text Section --- */}
-									<div
-										className={`relative ${
-											hasMedia
-												? "w-full md:w-[60%] h-[50%] md:h-full"
-												: "w-full h-full"
-										}`}
-									>
-										<div className="absolute inset-0 w-full h-full overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent">
-											<div className="min-h-full w-full flex flex-col justify-center p-6 md:p-10">
-												<div
-													// استفاده از MorabbaLight برای انگلیسی
-													className={`text-slate-800 text-xl md:text-2xl lg:text-4xl leading-loose w-full ql-content ${
-														isEnglish
-															? "font-MorabbaLight text-left"
-															: "font-Dana text-right"
-													}`}
-													dir={
-														isEnglish
-															? "ltr"
-															: "rtl"
-													}
-													dangerouslySetInnerHTML={{
-														__html:
-															faceContent.text ||
-															'<span class="text-slate-300 text-sm font-Dana">بدون متن</span>',
-													}}
-												/>
-											</div>
-										</div>
-									</div>
-								</div>
-							);
-						})}
+			{/* Global Audio Player (Wrapper constrains width) */}
+			{activeAudioUrl && (
+				<div className="flex-none z-10 w-full flex justify-center bg-slate-100 pb-2">
+					{/* === START CHANGE HERE === */}
+					<div className="w-full md:w-1/2 max-w-3xl">
+						{/* === END CHANGE HERE === */}
+						<GlobalAudioPlayer
+							audioUrl={activeAudioUrl}
+							onClose={() => setActiveAudioUrl(null)}
+						/>
 					</div>
+				</div>
+			)}
 
-					{isCurrentCardProcessed && (
-						<div className="absolute top-4 left-4 z-10 pointer-events-none">
-							<div className="bg-emerald-100/90 backdrop-blur-sm text-emerald-700 px-4 py-2 rounded-full shadow-sm border border-emerald-200 flex items-center gap-2 font-DanaDemiBold">
-								<BiCheckDouble size={20} />
-								<span>بررسی شده</span>
-							</div>
+			{/* Main Content Area (از کد جدید با انیمیشن Fade) */}
+			<main className="flex-1 w-full p-4 flex flex-col items-center justify-center overflow-hidden relative">
+				<div
+					className="w-full max-w-[95%] xl:max-w-[1400px] h-full relative cursor-pointer"
+					onClick={() => {
+						// اگر صدا در حال پخش بود، آن را متوقف و ببند
+						if (activeAudioUrl) {
+							setActiveAudioUrl(null);
+						}
+						// و سپس کارت را برگردان
+						setIsFlipped((prev) => !prev);
+					}}
+				>
+					{!isFlipped && (
+						<div className="w-full h-full bg-white rounded-2xl shadow-lg border border-slate-200 flex flex-col md:flex-row overflow-hidden animate-fadeIn">
+							<CardContent
+								side={isReversed ? "back" : "front"}
+								cardData={currentCard.card}
+								onPlayAudio={setActiveAudioUrl}
+								detectLanguage={detectLanguage}
+								convertToHttps={convertToHttps}
+							/>
 						</div>
 					)}
-
-					<div className="absolute bottom-4 left-0 right-0 text-center pointer-events-none z-0">
-						<span className="text-xs font-DanaMedium text-slate-400 bg-white/80 backdrop-blur px-4 py-1.5 rounded-full shadow-sm border border-slate-100">
-							برای چرخش کارت کلیک کنید
-						</span>
-					</div>
+					{isFlipped && (
+						<div className="w-full h-full bg-white rounded-2xl shadow-lg border border-slate-200 flex flex-col md:flex-row overflow-hidden animate-fadeIn">
+							<CardContent
+								side={isReversed ? "front" : "back"}
+								cardData={currentCard.card}
+								onPlayAudio={setActiveAudioUrl}
+								detectLanguage={detectLanguage}
+								convertToHttps={convertToHttps}
+							/>
+						</div>
+					)}
+					{!isFlipped && (
+						<div className="absolute bottom-4 left-0 right-0 text-center pointer-events-none z-20">
+							<span className="text-xs font-DanaMedium text-slate-500 bg-slate-200/80 backdrop-blur px-4 py-1.5 rounded-full shadow-sm">
+								برای نمایش پاسخ کلیک کنید
+							</span>
+						</div>
+					)}
 				</div>
 			</main>
 
-			{/* --- BOTTOM ACTION BUTTONS --- */}
-			<footer className="flex-none bg-white border-t border-slate-200 p-4 z-10">
+			{/* Footer Buttons (با منطق کد دیروز) */}
+			<footer className="flex-none bg-white border-t border-slate-200 p-4 z-20">
 				{isStorageStage ? (
 					<div className="flex gap-3 max-w-md mx-auto h-14 font-DanaDemiBold">
 						<button
@@ -2112,7 +1973,7 @@ function ReviewCard() {
 								<button
 									onClick={() => submitReview("disapprove")}
 									disabled={isLoading}
-									className="w-16 h-16 flex items-center justify-center bg-rose-50 text-rose-500 rounded-full hover:bg-rose-100 hover:text-rose-600 transition-all active:scale-90 border border-rose-200 shadow-sm"
+									className="w-16 h-16 flex items-center justify-center bg-rose-50 text-rose-500 rounded-full hover:bg-rose-100 hover:text-rose-600 transition-all border border-rose-200 shadow-sm"
 								>
 									{isLoading &&
 									loadingAction === "disapprove" ? (
@@ -2124,14 +1985,14 @@ function ReviewCard() {
 								<button
 									onClick={() => setShowMasteryConfirm(true)}
 									disabled={isLoading}
-									className="w-14 h-14 flex items-center justify-center bg-amber-50 text-amber-500 rounded-full hover:bg-amber-100 hover:text-amber-600 transition-all active:scale-90 border border-amber-200 shadow-sm"
+									className="w-14 h-14 flex items-center justify-center bg-amber-50 text-amber-500 rounded-full hover:bg-amber-100 hover:text-amber-600 transition-all border border-amber-200 shadow-sm"
 								>
 									<GiTrophyCup size={26} />
 								</button>
 								<button
 									onClick={() => submitReview("approve")}
 									disabled={isLoading}
-									className="w-16 h-16 flex items-center justify-center bg-emerald-50 text-emerald-500 rounded-full hover:bg-emerald-100 hover:text-emerald-600 transition-all active:scale-90 border border-emerald-200 shadow-sm"
+									className="w-16 h-16 flex items-center justify-center bg-emerald-50 text-emerald-500 rounded-full hover:bg-emerald-100 hover:text-emerald-600 transition-all border border-emerald-200 shadow-sm"
 								>
 									{isLoading &&
 									loadingAction === "approve" ? (
@@ -2143,7 +2004,7 @@ function ReviewCard() {
 								<button
 									onClick={() => setIsModalOpen(true)}
 									disabled={isLoading}
-									className="flex-1 h-14 bg-primary-color text-white rounded-xl font-DanaDemiBold hover:bg-blue-700 transition-all active:scale-95 shadow-md ml-4"
+									className="flex-1 h-14 bg-blue-600 text-white rounded-xl font-DanaDemiBold hover:bg-blue-700 transition-all shadow-md ml-4"
 								>
 									برو به
 								</button>
@@ -2153,13 +2014,12 @@ function ReviewCard() {
 				)}
 			</footer>
 
-			{/* --- MODALS (No Change) --- */}
+			{/* Modals (با منطق کد دیروز) */}
 			<StorageLoadingModal
 				isOpen={showStorageModal}
 				currentCard={storageProgress.current}
 				totalCards={storageProgress.total}
 			/>
-
 			{isModalOpen && (
 				<div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 font-Dana">
 					<div className="bg-white w-full max-w-md rounded-2xl shadow-2xl animate-slideUp max-h-[80vh] flex flex-col">
@@ -2167,34 +2027,22 @@ function ReviewCard() {
 							انتخاب مرحله
 						</div>
 						<div className="flex-1 overflow-y-auto p-2 space-y-2">
-							{stages.map((s) => {
-								const intervalDays = s.interval.split(" ")[0];
-								return (
-									<button
-										key={s.stage}
-										onClick={() => handleGoToStage(s.stage)}
-										dir="rtl"
-										className="w-full p-3 flex justify-between items-center bg-slate-50 hover:bg-primary-color/10 rounded-xl border border-transparent hover:border-primary-color/30 transition-all group"
-									>
-										<div className="flex items-center gap-4">
-											<span className="w-8 h-8 bg-primary-color text-white rounded-full flex items-center justify-center text-sm font-DanaMedium group-hover:scale-110 transition-transform">
-												{s.stage}
-											</span>
-											<span className="text-slate-700 font-DanaMedium">
-												{getDisplayStageName(s.stage)}
-											</span>
-										</div>
-										{s.stage > 2 && (
-											<span className="text-sm text-slate-500 font-Dana">
-												{intervalDays === "00:00:00"
-													? "0"
-													: intervalDays}{" "}
-												روز
-											</span>
-										)}
-									</button>
-								);
-							})}
+							{stages.map((s) => (
+								<button
+									key={s.stage}
+									onClick={() => handleGoToStage(s.stage)}
+									className="w-full p-3 flex justify-between items-center bg-slate-50 hover:bg-blue-50/50 rounded-xl border border-transparent hover:border-blue-200 transition-all group"
+								>
+									<div className="flex items-center gap-4">
+										<span className="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center text-sm font-DanaMedium group-hover:scale-110 transition-transform">
+											{s.stage}
+										</span>
+										<span className="text-slate-700 font-DanaMedium">
+											{getDisplayStageName(s.stage)}
+										</span>
+									</div>
+								</button>
+							))}
 						</div>
 						<button
 							onClick={() => setIsModalOpen(false)}
@@ -2205,7 +2053,6 @@ function ReviewCard() {
 					</div>
 				</div>
 			)}
-
 			{showMasteryConfirm && (
 				<div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 font-Dana">
 					<div className="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
@@ -2229,11 +2076,9 @@ function ReviewCard() {
 					</div>
 				</div>
 			)}
-
 			{showDeckModal && (
 				<div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 font-Dana">
 					<div className="bg-white rounded-2xl w-full max-w-md shadow-2xl flex flex-col max-h-[85vh] animate-slideUp">
-						{/* Header */}
 						<div className="p-4 border-b border-slate-100 flex justify-between items-center bg-gray-50 rounded-t-2xl">
 							<span className="font-DanaDemiBold text-slate-700">
 								انتخاب فصل مقصد
@@ -2245,8 +2090,6 @@ function ReviewCard() {
 								<MdClose size={20} />
 							</button>
 						</div>
-
-						{/* Tree View Content */}
 						<div
 							className="flex-1 overflow-y-auto p-2 scrollbar-thin scrollbar-thumb-slate-200"
 							dir="rtl"
@@ -2271,20 +2114,12 @@ function ReviewCard() {
 										<DeckTreeItem
 											key={node.id}
 											node={node}
-											onSelectDeck={(deckId) => {
-												setSelectedDeck(deckId);
-												// بلافاصله عملیات انتقال را انجام می‌دهد (مشابه اپ)
-												// یا می‌توانید این را در دکمه جداگانه نگه دارید،
-												// اما در کد زیر با انتخاب دکمه انتقال فعال می‌شود.
-											}}
-											selectedDeckId={selectedDeck}
+											onSelectDeck={setSelectedDeck}
 										/>
 									))}
 								</div>
 							)}
 						</div>
-
-						{/* Footer Actions */}
 						<div className="p-4 border-t border-slate-100 bg-gray-50 rounded-b-2xl flex gap-3 font-DanaMedium">
 							<button
 								onClick={() => {
@@ -2297,10 +2132,10 @@ function ReviewCard() {
 							</button>
 							<button
 								onClick={handleTransferCard}
-								disabled={!selectedDeck}
+								disabled={!selectedDeck || isLoading}
 								className="flex-1 py-2.5 bg-violet-600 text-white rounded-xl hover:bg-violet-700 shadow-md disabled:opacity-50 disabled:shadow-none transition-all flex items-center justify-center gap-2"
 							>
-								{isLoading ? (
+								{loadingAction === "transfer" ? (
 									<div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
 								) : (
 									<>
@@ -2313,7 +2148,6 @@ function ReviewCard() {
 					</div>
 				</div>
 			)}
-
 			<EditModal
 				isOpen={isEditModalOpen}
 				onClose={() => setIsEditModalOpen(false)}
@@ -2322,15 +2156,31 @@ function ReviewCard() {
 			/>
 
 			<style jsx>{`
-				.card-perspective {
-					perspective: 1500px;
+				@keyframes fadeIn {
+					from {
+						opacity: 0;
+						transform: scale(0.99);
+					}
+					to {
+						opacity: 1;
+						transform: scale(1);
+					}
 				}
-				.card-container.flipped {
-					transform: rotateY(180deg);
+				.animate-fadeIn {
+					animation: fadeIn 0.25s ease-out forwards;
 				}
-				.backface-hidden {
-					backface-visibility: hidden;
-					-webkit-backface-visibility: hidden;
+				@keyframes slideDown {
+					from {
+						transform: translateY(-100%);
+						opacity: 0;
+					}
+					to {
+						transform: translateY(0);
+						opacity: 1;
+					}
+				}
+				.animate-slideDown {
+					animation: slideDown 0.3s ease-out forwards;
 				}
 				@keyframes slideUp {
 					from {
@@ -2342,55 +2192,9 @@ function ReviewCard() {
 						opacity: 1;
 					}
 				}
-				@keyframes fadeIn {
-					from {
-						opacity: 0;
-					}
-					to {
-						opacity: 1;
-					}
-				}
 				.animate-slideUp {
 					animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 				}
-				.animate-fadeIn {
-					animation: fadeIn 0.3s ease-out;
-				}
-
-				/* Quill Content Styles */
-				.ql-content h1 {
-					font-size: 2em;
-					font-weight: bold;
-					margin-bottom: 0.5em;
-				}
-				.ql-content h2 {
-					font-size: 1.5em;
-					font-weight: bold;
-					margin-bottom: 0.5em;
-				}
-				.ql-content h3 {
-					font-size: 1.17em;
-					font-weight: bold;
-					margin-bottom: 0.5em;
-				}
-				.ql-content ul {
-					list-style-type: disc;
-					padding-right: 1.5em;
-				}
-				.ql-content ol {
-					list-style-type: decimal;
-					padding-right: 1.5em;
-				}
-				.ql-content strong {
-					font-weight: bold;
-				}
-				.ql-content em {
-					font-style: italic;
-				}
-				.ql-content u {
-					text-decoration: underline;
-				}
-
 				::-webkit-scrollbar {
 					width: 5px;
 				}
