@@ -1,8 +1,5 @@
-networks:
-  default:
-    name: web_net
-
 services:
+
   db:
     image: postgres:14.1
     container_name: postgres
@@ -13,43 +10,20 @@ services:
       - POSTGRES_USER=user
       - POSTGRES_PASSWORD=user123
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql/data/
 
-  django:
-    build:
-      context: .
-      dockerfile: docker/production.Dockerfile
-    container_name: django
-    command: ./docker/web_entrypoint.sh
+  pgadmin:
+    container_name: pgadmin4_container
+    image: dpage/pgadmin4
     environment:
-      - DATABASE_URL=psql://user:user123@db:5432/backend
-      - EMAIL_HOST_USER=appleitner@gmail.com
-      - EMAIL_HOST_PASSWORD=bjfg ruoh igcf puce
-      - CSRF_TRUSTED_ORIGINS=https://apiweb.flashcardleitner.com,http://127.0.0.1
-      - CORS_ALLOWED_ORIGINS=https://apiweb.flashcardleitner.com,http://127.0.0.1
-      - ALLOWED_HOSTS=apiweb.flashcardleitner.com,127.0.0.1,localhost
-    volumes:
-      - .:/app
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: 'pg_pass'
     ports:
-      - "8000:8000"
-    depends_on:
-      - db
-    restart: on-failure
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=web_net"
-      - "traefik.http.routers.backend.entrypoints=http"
-      - "traefik.http.routers.backend.rule=Host(`apiweb.flashcardleitner.com`)"
-      - "traefik.http.routers.backend.service=backend-secure"
-      - "traefik.http.routers.backend.middlewares=https-redirect"
-      - "traefik.http.routers.backend-secure.entrypoints=https"
-      - "traefik.http.routers.backend-secure.rule=Host(`apiweb.flashcardleitner.com`)"
-      - "traefik.http.routers.backend-secure.tls=true"
-      - "traefik.http.routers.backend-secure.tls.options=default"
-      - "traefik.http.routers.backend-secure.tls.certresolver=mycert"
-      - "traefik.http.routers.backend-secure.service=backend-secure"
-      # - "traefik.http.routers.backend-secure.rule=Headers(`X-Client-Type`, `web`)"
-      - "traefik.http.services.backend-secure.loadbalancer.server.port=8000"
+      - "5050:80"
+
+
 
 volumes:
-  postgres_data:
+    postgres-data:
+    redis-data:
+

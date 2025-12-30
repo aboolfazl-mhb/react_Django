@@ -43,4 +43,4 @@ urlpatterns = [
     path('lightner-boxes/<int:lightner_box_id>/sync/', SyncLightnerBoxAPI.as_view(), name='sync_lightner_box'),
     path('version/', VersionAPI.as_view(), name='version')
 
-]
+]   

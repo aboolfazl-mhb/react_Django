@@ -1584,7 +1584,7 @@ function ReviewCard() {
 						stage: stageData.stageNumber + 1,
 					};
 					const response = await postData(
-						`leitner/lightner-boxes/${stageData.stageId}/reviews/`,
+						`lightner-boxes/${stageData.stageId}/reviews/`,
 						requestBody
 					);
 					if (!response || !response.detail.includes("success"))
@@ -1627,7 +1627,7 @@ function ReviewCard() {
 					  }
 					: { lightner_box_card_id: currentCard.id, action: action };
 			const response = await postData(
-				`leitner/lightner-boxes/${stageData.stageId}/reviews/`,
+				`lightner-boxes/${stageData.stageId}/reviews/`,
 				requestBody
 			);
 			if (response && response.detail.includes("success")) {
@@ -1646,7 +1646,7 @@ function ReviewCard() {
 		if (!stageData) return;
 		try {
 			const response = await getData(
-				`leitner/lightner-boxes/${stageData.stageId}/`
+				`lightner-boxes/${stageData.stageId}/`
 			);
 			setStages(response.stage_intervals || []);
 		} catch (e) {}
@@ -1680,7 +1680,7 @@ function ReviewCard() {
 			return;
 		}
 		const highest = Math.max(...stages.map((s) => s.stage));
-		await postData(`leitner/lightner-boxes/${stageData.stageId}/reviews/`, {
+		await postData(`lightner-boxes/${stageData.stageId}/reviews/`, {
 			lightner_box_card_id: currentCard.id,
 			action: "stage",
 			stage: highest,
@@ -1692,7 +1692,7 @@ function ReviewCard() {
 	const handleGoToStage = async (s) => {
 		try {
 			await postData(
-				`leitner/lightner-boxes/${stageData.stageId}/reviews/`,
+				`lightner-boxes/${stageData.stageId}/reviews/`,
 				{
 					lightner_box_card_id: currentCard.id,
 					action: "stage",
